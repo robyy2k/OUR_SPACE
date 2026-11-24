@@ -11,20 +11,25 @@ void main() {
     AppThemeController.instance.resetToDefault();
   });
 
-  test('1. Paleta oficial OUR SPACE preserva Azul #397BFA, Rosa #F078B5 e Dark Mode #101B38', () {
+  test('1. Paleta oficial OUR SPACE preserva Azul #397BFA, Rosa #F078B5 e Dark Mode AMOLED #000000', () {
     expect(AppColors.primaryBlue, const Color(0xFF397BFA));
     expect(AppColors.primaryPink, const Color(0xFFF078B5));
-    expect(AppColors.darkNavyBackground, const Color(0xFF101B38));
+    expect(AppColors.amoledBlackBackground, const Color(0xFF000000));
+    expect(AppColors.darkNavyBackground, const Color(0xFF000000));
+    expect(AppColors.darkCardSurface, const Color(0xFF0B0E14));
+    expect(AppColors.darkElevatedSurface, const Color(0xFF121620));
+    expect(AppColors.darkSubtleBorder, const Color(0xFF1F2636));
 
     final dark = AppTheme.darkTheme;
     expect(dark.brightness, Brightness.dark);
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF101B38));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF000000));
+    expect(dark.colorScheme.surface, const Color(0xFF000000));
     expect(dark.colorScheme.primary, const Color(0xFF397BFA));
     expect(dark.colorScheme.secondary, const Color(0xFFF078B5));
   });
 
   testWidgets(
-    '2. Logotipo exclusivo OUR SPACE e alternância Claro/Escuro #101B38 funcionam ao vivo na Home',
+    '2. Logotipo exclusivo OUR SPACE e alternância Claro/Escuro AMOLED #000000 funcionam ao vivo na Home',
     (WidgetTester tester) async {
       await tester.pumpWidget(const OurSpaceApp());
       await tester.pumpAndSettle();
@@ -36,7 +41,7 @@ void main() {
       final lightContext = tester.element(find.byType(OurSpaceLogo));
       expect(Theme.of(lightContext).brightness, Brightness.light);
 
-      // Alterna para Dark Mode (#101B38) tocando no botão do cabeçalho
+      // Alterna para Dark Mode AMOLED (#000000) tocando no botão do cabeçalho
       final toggleBtn = find.byKey(const ValueKey('theme_mode_toggle_btn'));
       expect(toggleBtn, findsOneWidget);
       await tester.tap(toggleBtn);
@@ -46,7 +51,7 @@ void main() {
       expect(Theme.of(darkContext).brightness, Brightness.dark);
       expect(
         Theme.of(darkContext).scaffoldBackgroundColor,
-        const Color(0xFF101B38),
+        const Color(0xFF000000),
       );
 
       // Volta para Light Mode

@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_space/app.dart';
 import 'package:our_space/core/models/couple_preview_state.dart';
 import 'package:our_space/core/models/visibility_scope.dart';
+import 'package:our_space/features/couple_experience/data/models/daily_question_model.dart';
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
 import 'package:our_space/features/couple_experience/data/models/partner_guide_model.dart';
 import 'package:our_space/features/couple_experience/data/models/special_date_model.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/partner_guide_screen.dart';
+import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
+import 'package:our_space/features/our_ai/data/services/our_ai_tool_dispatcher_service.dart';
 import 'package:our_space/features/planning/presentation/screens/planning_overview_screen.dart';
 
 void main() {
@@ -432,6 +435,211 @@ void main() {
 
         await tester.pumpWidget(const SizedBox.shrink());
         controller.dispose();
+      },
+    );
+  });
+
+  group(
+      'Etapa 2 — 7. Pergunta Diária do Casal (Sigilo Mútuo, Consentimento Íntimo, Pular e OUR AI)',
+      () {
+    test(
+      '1. Sigilo mútuo antes de ambos responderem, revelação simultânea após o 2º responder, bloqueio de categoria íntima sem consentimento mútuo e limite de 2 pulos/dia',
+      () async {
+        final exp = CoupleExperienceController();
+        addTearDown(exp.dispose);
+        final testDay = DateTime(2026, 11, 24);
+
+        // Sem consentimento mútuo, perguntas íntimas estão bloqueadas
+        expect(
+          exp.isIntimateQuestionUnlockedForCouple(
+            viewerUid: 'uid_a',
+            partnerUid: 'uid_b',
+          ),
+          isFalse,
+        );
+        expect(
+          DailyQuestionCatalog.eligiblePrompts(allowIntimate: false)
+              .any((q) => q.category == DailyQuestionCategory.intima),
+          isFalse,
+        );
+
+        // Apenas 1 parceiro consente -> ainda bloqueado
+        await exp.setIntimateQuestionsConsent(
+          actorUid: 'uid_a',
+          partnerUid: 'uid_b',
+          allow: true,
+          now: testDay,
+        );
+        expect(
+          exp.isIntimateQuestionUnlockedForCouple(
+            viewerUid: 'uid_a',
+            partnerUid: 'uid_b',
+          ),
+          isFalse,
+        );
+        await expectLater(
+          exp.skipDailyQuestion(
+            actorUid: 'uid_a',
+            partnerUid: 'uid_b',
+            preferredCategory: DailyQuestionCategory.intima,
+            now: testDay,
+          ),
+          throwsStateError,
+        );
+
+        // Parceiro A responde primeiro -> Parceiro B NÃO pode ver o texto da resposta de A
+        await exp.submitDailyQuestionAnswer(
+          actorUid: 'uid_a',
+          actorName: 'Lucas',
+          partnerUid: 'uid_b',
+          answerText: 'Minha resposta secreta sobre viagem a Paris!',
+          now: testDay,
+        );
+
+        final viewForB = exp.currentDailyQuestionView(
+          viewerUid: 'uid_b',
+          partnerUid: 'uid_a',
+          viewerName: 'Marina',
+          partnerName: 'Lucas',
+          now: testDay,
+        );
+        expect(viewForB.viewerHasAnswered, isFalse);
+        expect(viewForB.partnerHasAnswered, isTrue);
+        expect(viewForB.isRevealed, isFalse);
+        expect(viewForB.partnerAnswerText, isNull);
+
+        // Parceiro B responde -> Revelação simultânea das duas respostas!
+        await exp.submitDailyQuestionAnswer(
+          actorUid: 'uid_b',
+          actorName: 'Marina',
+          partnerUid: 'uid_a',
+          answerText: 'Eu escolheria um jantar em Roma ao pôr do sol!',
+          now: testDay,
+        );
+
+        final revealedForB = exp.currentDailyQuestionView(
+          viewerUid: 'uid_b',
+          partnerUid: 'uid_a',
+          viewerName: 'Marina',
+          partnerName: 'Lucas',
+          now: testDay,
+        );
+        expect(revealedForB.isRevealed, isTrue);
+        expect(
+          revealedForB.viewerAnswerText,
+          'Eu escolheria um jantar em Roma ao pôr do sol!',
+        );
+        expect(
+          revealedForB.partnerAnswerText,
+          'Minha resposta secreta sobre viagem a Paris!',
+        );
+
+        // Em outro dia, testa pular pergunta (até 2 pulos por dia)
+        final nextDay = DateTime(2026, 11, 25);
+        final q0 = exp.currentDailyQuestionSession(
+          viewerUid: 'uid_a',
+          partnerUid: 'uid_b',
+          now: nextDay,
+        );
+        final q1 = await exp.skipDailyQuestion(
+          actorUid: 'uid_a',
+          partnerUid: 'uid_b',
+          now: nextDay,
+        );
+        expect(q1.questionId, isNot(equals(q0.questionId)));
+        expect(q1.skipCount, 1);
+
+        final q2 = await exp.skipDailyQuestion(
+          actorUid: 'uid_b',
+          partnerUid: 'uid_a',
+          now: nextDay,
+        );
+        expect(q2.questionId, isNot(equals(q1.questionId)));
+        expect(q2.skipCount, 2);
+        expect(q2.remainingSkips, 0);
+
+        // 3º pulo no mesmo dia é bloqueado
+        await expectLater(
+          exp.skipDailyQuestion(
+            actorUid: 'uid_a',
+            partnerUid: 'uid_b',
+            now: nextDay,
+          ),
+          throwsStateError,
+        );
+      },
+    );
+
+    test(
+      '2. Regra de privacidade da OUR AI (read_daily_question_status): nunca vaza resposta não revelada no chat individual nem compartilhado',
+      () async {
+        final workspace = CoupleWorkspaceController();
+        addTearDown(workspace.dispose);
+        final exp = workspace.coupleExperienceController;
+        final dispatcher = OurAiToolDispatcherService();
+
+        final blue = workspace.bluePartnerProfile;
+        final pink = workspace.pinkPartnerProfile;
+
+        // Parceiro Rosa responde primeiro
+        await exp.submitDailyQuestionAnswer(
+          actorUid: pink.uid,
+          actorName: pink.displayName,
+          partnerUid: blue.uid,
+          answerText: 'Segredo super confidencial da Pergunta Diária',
+          now: workspace.currentLocalTime,
+        );
+
+        // Parceiro Azul consulta via OUR AI no Chat Individual e no Chat Compartilhado
+        final indRead = await dispatcher.dispatchStructuredToolCall(
+          toolName: 'read_daily_question_status',
+          rawArguments: const {},
+          bridge: workspace.buildOurAiWorkspaceBridgeForTest(),
+          threadKind: OurAiThreadKind.individual,
+        );
+        expect(indRead.handled, isTrue);
+        expect(
+          indRead.replyText,
+          isNot(contains('Segredo super confidencial')),
+        );
+        expect(indRead.replyText, contains('responda para revelar'));
+
+        final sharedRead = await dispatcher.dispatchStructuredToolCall(
+          toolName: 'read_daily_question_status',
+          rawArguments: const {},
+          bridge: workspace.buildOurAiWorkspaceBridgeForTest(),
+          threadKind: OurAiThreadKind.shared,
+        );
+        expect(sharedRead.handled, isTrue);
+        expect(
+          sharedRead.replyText,
+          isNot(contains('Segredo super confidencial')),
+        );
+
+        // Agora Parceiro Azul também responde -> OUR AI passa a exibir ambas as respostas
+        await exp.submitDailyQuestionAnswer(
+          actorUid: blue.uid,
+          actorName: blue.displayName,
+          partnerUid: pink.uid,
+          answerText: 'Minha resposta oficial revelada',
+          now: workspace.currentLocalTime,
+        );
+
+        final revealedRead = await dispatcher.dispatchStructuredToolCall(
+          toolName: 'read_daily_question_status',
+          rawArguments: const {},
+          bridge: workspace.buildOurAiWorkspaceBridgeForTest(),
+          threadKind: OurAiThreadKind.shared,
+        );
+        expect(revealedRead.handled, isTrue);
+        expect(
+          revealedRead.replyText,
+          contains('Segredo super confidencial da Pergunta Diária'),
+        );
+        expect(
+          revealedRead.replyText,
+          contains('Minha resposta oficial revelada'),
+        );
       },
     );
   });

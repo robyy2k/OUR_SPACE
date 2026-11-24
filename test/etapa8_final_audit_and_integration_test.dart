@@ -170,10 +170,11 @@ void main() {
     test(
         '2. Auditoria estática de segurança, R8 Release e travas financeiras',
         () {
-      // Identidade visual preservada
+      // Identidade visual preservada (AMOLED #000000)
       expect(AppColors.primaryBlue, const Color(0xFF397BFA));
       expect(AppColors.primaryPink, const Color(0xFFF078B5));
-      expect(AppColors.darkNavyBackground, const Color(0xFF101B38));
+      expect(AppColors.amoledBlackBackground, const Color(0xFF000000));
+      expect(AppColors.darkNavyBackground, const Color(0xFF000000));
 
       // Firestore Rules sem regras abertas e com default-deny
       final rules = File('firebase/firestore.rules').readAsStringSync();

@@ -953,6 +953,20 @@ class OurAiToolRegistry {
         'additionalProperties': false,
       },
     ),
+    const OurAiToolDefinition(
+      name: 'read_daily_question_status',
+      kind: OurAiToolKind.read,
+      module: OurAiToolModule.home,
+      description:
+          'Consulta a Pergunta Diária do Casal (Daily Question) e o status de resposta dos integrantes, preservando estritamente o sigilo mútuo antes de ambos responderem.',
+      parametersSchema: {
+        'type': 'object',
+        'properties': {
+          'dateKey': {'type': 'string'},
+        },
+        'additionalProperties': false,
+      },
+    ),
   ]);
 
   static final Map<String, OurAiToolDefinition> _byName = {

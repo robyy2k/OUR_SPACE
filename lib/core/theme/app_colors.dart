@@ -31,32 +31,35 @@ abstract final class AppColors {
   static const Color subtleBorder = Color(0xFFF3E5ED);
 
   // =========================================================================
-  // PALETA OFICIAL DARK MODE OUR SPACE (#101B38)
+  // PALETA OFICIAL DARK MODE AMOLED OUR SPACE (#000000)
   // =========================================================================
 
-  /// Fundo principal do Dark Mode oficial: #101B38
-  static const Color darkNavyBackground = Color(0xFF101B38);
+  /// Preto puro AMOLED oficial do Dark Mode: #000000
+  static const Color amoledBlackBackground = Color(0xFF000000);
 
-  /// Superfície de cards no Dark Mode: #17254A
-  static const Color darkCardSurface = Color(0xFF17254A);
+  /// Fundo principal do Dark Mode oficial (evoluído para Preto Puro AMOLED #000000)
+  static const Color darkNavyBackground = amoledBlackBackground;
 
-  /// Superfície elevada (sheets, barra inferior, pills) no Dark Mode: #1E305E
-  static const Color darkElevatedSurface = Color(0xFF1E305E);
+  /// Superfície de cards no Dark Mode AMOLED: #0B0E14
+  static const Color darkCardSurface = Color(0xFF0B0E14);
 
-  /// Borda sutil no Dark Mode: #283D72
-  static const Color darkSubtleBorder = Color(0xFF283D72);
+  /// Superfície elevada (sheets, barra inferior, pills, inputs) no Dark Mode AMOLED: #121620
+  static const Color darkElevatedSurface = Color(0xFF121620);
 
-  /// Texto principal no Dark Mode: #F3F6FF
-  static const Color darkTextPrimary = Color(0xFFF3F6FF);
+  /// Borda sutil de alto contraste no Dark Mode AMOLED: #1F2636
+  static const Color darkSubtleBorder = Color(0xFF1F2636);
 
-  /// Texto secundário no Dark Mode: #A7B6D9
-  static const Color darkTextSecondary = Color(0xFFA7B6D9);
+  /// Texto principal branco nítido (WCAG AA+) no Dark Mode AMOLED: #F8FAFC
+  static const Color darkTextPrimary = Color(0xFFF8FAFC);
 
-  /// Azul suave no Dark Mode
-  static const Color darkSoftBlue = Color(0xFF1B3060);
+  /// Texto secundário cinza claro legível (WCAG AA+) no Dark Mode AMOLED: #CBD5E1
+  static const Color darkTextSecondary = Color(0xFFCBD5E1);
 
-  /// Rosa suave no Dark Mode
-  static const Color darkSoftPink = Color(0xFF352047);
+  /// Azul suave no Dark Mode AMOLED
+  static const Color darkSoftBlue = Color(0xFF111C35);
+
+  /// Rosa suave no Dark Mode AMOLED
+  static const Color darkSoftPink = Color(0xFF261224);
 
   /// Sombra natural para cards no Dark Mode
   static const List<BoxShadow> darkCardShadow = [

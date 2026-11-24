@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/daily_question_model.dart';
 import '../models/home_layout_config_model.dart';
 import '../models/partner_guide_model.dart';
 import '../models/special_date_model.dart';
@@ -224,5 +225,36 @@ class CoupleExperienceRepository {
         .collection('preferences')
         .doc('home_layout')
         .set(config.toFirestoreMap(), SetOptions(merge: false));
+  }
+
+  // =========================================================================
+  // PERGUNTA DIÁRIA DO CASAL (/couples/{coupleId}/daily_questions/{dateKey})
+  // =========================================================================
+
+  Stream<List<DailyQuestionSessionModel>> watchDailyQuestions(String coupleId) {
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('daily_questions')
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => DailyQuestionSessionModel.fromFirestore(d.id, d.data()))
+          .toList();
+      list.sort((a, b) => b.dateKey.compareTo(a.dateKey));
+      return list;
+    });
+  }
+
+  Future<void> saveDailyQuestionSession({
+    required String coupleId,
+    required DailyQuestionSessionModel session,
+  }) async {
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('daily_questions')
+        .doc(session.dateKey)
+        .set(session.toFirestoreMap(), SetOptions(merge: false));
   }
 }

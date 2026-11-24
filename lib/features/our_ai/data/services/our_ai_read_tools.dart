@@ -1512,4 +1512,71 @@ class OurAiReadTools {
       structuredData: {'count': filtered.length, 'items': structured},
     );
   }
+
+  /// Consulta a Pergunta Diária do Casal (Daily Question) com proteção estrita de sigilo mútuo.
+  ///
+  /// NUNCA revela o texto de nenhuma resposta antes que AMBOS os parceiros tenham respondido
+  /// (`isRevealed == true`), tanto no chat individual quanto no chat compartilhado.
+  OurAiReadToolOutput readDailyQuestionStatus({
+    required OurAiWorkspaceBridge bridge,
+    required OurAiThreadKind threadKind,
+    String? dateKey,
+  }) {
+    OurAiAuthorizationGuard.assertCoupleAccess(bridge: bridge);
+    final fn = bridge.dailyQuestionStatusFn;
+    if (fn == null) {
+      return const OurAiReadToolOutput(
+        toolName: 'read_daily_question_status',
+        replyText:
+            'O módulo de Pergunta Diária do Casal ainda não está disponível neste contexto.',
+        structuredData: {'available': false},
+      );
+    }
+
+    final view = fn(dateKey: dateKey);
+    final buf = StringBuffer()
+      ..writeln(
+        'Pergunta Diária do Casal (${view.dateKey} • ${view.category.label}):',
+      )
+      ..writeln('"${view.questionText}"');
+
+    if (view.isRevealed) {
+      buf
+        ..writeln('• Status: Respondida e revelada pelos dois!')
+        ..writeln('• ${view.viewerName}: "${view.viewerAnswerText ?? ''}"')
+        ..writeln('• ${view.partnerName}: "${view.partnerAnswerText ?? ''}"');
+    } else if (view.partnerHasAnswered && !view.viewerHasAnswered) {
+      buf.writeln(
+        '• Status: ${view.partnerName} já respondeu — responda para revelar! (A resposta permanece em sigilo absoluto até os dois responderem.)',
+      );
+    } else if (view.viewerHasAnswered && !view.partnerHasAnswered) {
+      buf.writeln(
+        '• Status: ${view.viewerName} já respondeu. Aguardando ${view.partnerName} responder para revelar as duas respostas simultaneamente.',
+      );
+    } else {
+      buf.writeln(
+        '• Status: Nenhum dos dois respondeu ainda hoje. Restam ${view.remainingSkips} troca(s) de pergunta disponível(is).',
+      );
+    }
+
+    return OurAiReadToolOutput(
+      toolName: 'read_daily_question_status',
+      replyText: buf.toString().trim(),
+      structuredData: {
+        'available': true,
+        'dateKey': view.dateKey,
+        'questionId': view.questionId,
+        'category': view.category.firestoreValue,
+        'questionText': view.questionText,
+        'viewerHasAnswered': view.viewerHasAnswered,
+        'partnerHasAnswered': view.partnerHasAnswered,
+        'isRevealed': view.isRevealed,
+        // Sigilo absoluto: textos das respostas só são expostos quando AMBOS responderam
+        'viewerAnswerText': view.isRevealed ? view.viewerAnswerText : null,
+        'partnerAnswerText': view.isRevealed ? view.partnerAnswerText : null,
+        'remainingSkips': view.remainingSkips,
+        'isIntimateUnlockedForCouple': view.isIntimateUnlockedForCouple,
+      },
+    );
+  }
 }

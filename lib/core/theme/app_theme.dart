@@ -102,12 +102,14 @@ abstract final class AppTheme {
     );
   }
 
-  /// Dark Mode oficial do OUR SPACE (#101B38 + Azul #397BFA + Rosa #F078B5).
+  /// Dark Mode AMOLED oficial do OUR SPACE (#000000 + Azul #397BFA + Rosa #F078B5).
   static ThemeData get darkTheme {
     const colorScheme = ColorScheme.dark(
       primary: AppColors.primaryBlue,
       secondary: AppColors.primaryPink,
-      surface: AppColors.darkCardSurface,
+      surface: AppColors.amoledBlackBackground,
+      surfaceContainer: AppColors.darkCardSurface,
+      surfaceContainerHigh: AppColors.darkElevatedSurface,
       onPrimary: AppColors.pureWhite,
       onSecondary: AppColors.pureWhite,
       onSurface: AppColors.darkTextPrimary,
@@ -118,7 +120,7 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.darkNavyBackground,
+      scaffoldBackgroundColor: AppColors.amoledBlackBackground,
       colorScheme: colorScheme,
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,

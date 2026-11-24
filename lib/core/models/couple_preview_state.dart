@@ -1192,6 +1192,15 @@ class CoupleWorkspaceController extends ChangeNotifier {
           .where((m) => !m.isDeleted)
           .map((m) => '${m.senderName}: ${m.text}')
           .toList(growable: false),
+      dailyQuestionStatusFn: ({String? dateKey}) =>
+          coupleExperienceController.currentDailyQuestionView(
+        viewerUid: activeViewer.uid,
+        partnerUid: companionViewer.uid,
+        viewerName: activeViewer.displayName,
+        partnerName: companionViewer.displayName,
+        now: currentLocalTime,
+        dateKey: dateKey,
+      ),
     );
   }
 

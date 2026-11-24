@@ -1579,14 +1579,14 @@ void main() {
   test(
     '7. Auditoria 29 ferramentas + frase física exata no Chat Individual/Compartilhado + cancelamento e confirmação + campo ausente',
     () async {
-      // Confere catálogo completo de ferramentas (29 originais + 6 Etapa 3 + 4 Etapa 4 + 6 Etapa 5 = 45)
-      expect(OurAiToolRegistry.allTools, hasLength(45));
+      // Confere catálogo completo de ferramentas (29 originais + 6 Etapa 3 + 4 Etapa 4 + 6 Etapa 5 + 1 Daily Question = 46)
+      expect(OurAiToolRegistry.allTools, hasLength(46));
       final indTools =
           OurAiToolRegistry.toolsForThread(OurAiThreadKind.individual);
       final sharedTools =
           OurAiToolRegistry.toolsForThread(OurAiThreadKind.shared);
-      expect(indTools, hasLength(45));
-      expect(sharedTools, hasLength(44));
+      expect(indTools, hasLength(46));
+      expect(sharedTools, hasLength(45));
       expect(
         indTools.any((t) => t.name == 'create_finance_expense'),
         isTrue,

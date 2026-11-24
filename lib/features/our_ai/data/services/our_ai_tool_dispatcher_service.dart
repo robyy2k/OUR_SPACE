@@ -424,6 +424,12 @@ class OurAiToolDispatcherService {
           costTier: args['costTier'] as String?,
           onlyFavorites: args['onlyFavorites'] == true,
         );
+      case 'read_daily_question_status':
+        return _readTools.readDailyQuestionStatus(
+          bridge: bridge,
+          threadKind: threadKind,
+          dateKey: args['dateKey'] as String?,
+        );
       default:
         throw OurAiToolValidationException('Ferramenta de leitura inválida: $toolName.');
     }
@@ -812,6 +818,24 @@ class OurAiToolDispatcherService {
     required OurAiWorkspaceBridge bridge,
     required OurAiThreadKind threadKind,
   }) {
+    // 0. Consulta: Pergunta Diária do Casal (Daily Question)
+    if (_matchesAny(normText, [
+      'pergunta diaria',
+      'pergunta do dia',
+      'pergunta do casal',
+      'daily question',
+    ])) {
+      final out = _readTools.readDailyQuestionStatus(
+        bridge: bridge,
+        threadKind: threadKind,
+      );
+      return OurAiDispatchResult(
+        handled: true,
+        usedToolName: out.toolName,
+        replyText: out.replyText,
+      );
+    }
+
     // 1. Consulta: resumo da rotina do casal / Início / status ao vivo
     if (_matchesAny(normText, [
       'resumo da rotina',

@@ -31,7 +31,7 @@ class OurSpaceLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkElevatedSurface : AppColors.darkNavyBackground,
+        color: isDark ? AppColors.darkElevatedSurface : AppColors.darkCardSurface,
         borderRadius: BorderRadius.circular(size * 0.34),
         border: Border.all(
           color: isDark

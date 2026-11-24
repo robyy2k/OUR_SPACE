@@ -7,6 +7,7 @@ import '../../../../core/models/audited_record.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../data/models/couple_activity_model.dart';
 import '../../data/models/couple_memory_model.dart';
+import '../../data/models/daily_question_model.dart';
 import '../../data/models/home_layout_config_model.dart';
 import '../../data/models/partner_guide_model.dart';
 import '../../data/models/shared_list_model.dart';
@@ -89,6 +90,14 @@ class CoupleExperienceController extends ChangeNotifier {
   final Map<String, Set<String>> _favoriteSuggestionIdsByUser =
       <String, Set<String>>{};
 
+  /// Sessões da Pergunta Diária do Casal indexadas por `dateKey` (`YYYY-MM-DD`).
+  final Map<String, DailyQuestionSessionModel> _dailyQuestionsByDateKey =
+      <String, DailyQuestionSessionModel>{};
+
+  /// Consentimento individual para perguntas de categoria `intima` (`uid -> bool`).
+  /// A categoria `intima` só é desbloqueada se AMBOS os integrantes consentirem.
+  final Map<String, bool> _intimateQuestionsConsentByUid = <String, bool>{};
+
   StreamSubscription<List<SpecialDateModel>>? _specialDatesSub;
   StreamSubscription<PartnerSharedGuideModel?>? _myGuideSub;
   StreamSubscription<PartnerSharedGuideModel?>? _partnerGuideSub;
@@ -100,6 +109,7 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<List<CoupleMemoryModel>>? _memoriesSub;
   StreamSubscription<List<CoupleActivityModel>>? _activitiesSub;
   StreamSubscription<Set<String>>? _favoriteSuggestionsSub;
+  StreamSubscription<List<DailyQuestionSessionModel>>? _dailyQuestionsSub;
 
   String? get relationshipStartDateIso => _relationshipStartDateIso;
 
@@ -283,6 +293,20 @@ class CoupleExperienceController extends ChangeNotifier {
         },
         onError: (_) {},
       );
+
+      // Pergunta Diária do Casal (/couples/{coupleId}/daily_questions)
+      _dailyQuestionsSub = _repository.watchDailyQuestions(coupleId).listen(
+        (sessions) {
+          for (final session in sessions) {
+            _dailyQuestionsByDateKey[session.dateKey] = session;
+            for (final entry in session.intimateConsentByUid.entries) {
+              _intimateQuestionsConsentByUid[entry.key] = entry.value;
+            }
+          }
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
     }
 
     notifyListeners();
@@ -300,6 +324,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _memoriesSub?.cancel();
     _activitiesSub?.cancel();
     _favoriteSuggestionsSub?.cancel();
+    _dailyQuestionsSub?.cancel();
     _specialDatesSub = null;
     _myGuideSub = null;
     _partnerGuideSub = null;
@@ -311,6 +336,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _memoriesSub = null;
     _activitiesSub = null;
     _favoriteSuggestionsSub = null;
+    _dailyQuestionsSub = null;
   }
 
   // =========================================================================
@@ -1827,6 +1853,361 @@ class CoupleExperienceController extends ChangeNotifier {
       actorUid: actorUid,
       actorName: actorName,
     );
+  }
+
+  // =========================================================================
+  // 9. PERGUNTA DIÁRIA DO CASAL (DAILY QUESTION — SIGILO MÚTUO E CATEGORIAS)
+  // =========================================================================
+
+  String _resolveDailyQuestionDateKey({DateTime? now, String? dateKey}) {
+    if (dateKey != null && CivilDateUtils.parseIso(dateKey) != null) {
+      return dateKey;
+    }
+    final d = now ?? DateTime.now();
+    return CivilDateUtils.formatIso(DateTime(d.year, d.month, d.day));
+  }
+
+  bool hasIntimateQuestionConsent(String uid) =>
+      _intimateQuestionsConsentByUid[uid] == true;
+
+  /// Perguntas da categoria `intima` exigem consentimento explícito de AMBOS os parceiros.
+  bool isIntimateQuestionUnlockedForCouple({
+    required String viewerUid,
+    String? partnerUid,
+  }) {
+    if (!hasIntimateQuestionConsent(viewerUid)) return false;
+    final resolvedPartner = (partnerUid != null && partnerUid.trim().isNotEmpty)
+        ? partnerUid.trim()
+        : (_partnerUid ?? '');
+    if (resolvedPartner.isNotEmpty) {
+      return hasIntimateQuestionConsent(resolvedPartner);
+    }
+    return _intimateQuestionsConsentByUid.entries
+        .any((e) => e.key != viewerUid && e.value == true);
+  }
+
+  /// Obtém ou inicializa deterministicamente a sessão da Pergunta Diária para `dateKey`.
+  DailyQuestionSessionModel currentDailyQuestionSession({
+    required String viewerUid,
+    String? partnerUid,
+    DateTime? now,
+    String? dateKey,
+  }) {
+    final key = _resolveDailyQuestionDateKey(now: now, dateKey: dateKey);
+    final existing = _dailyQuestionsByDateKey[key];
+    final allowIntimate = isIntimateQuestionUnlockedForCouple(
+      viewerUid: viewerUid,
+      partnerUid: partnerUid,
+    );
+
+    if (existing != null) {
+      // Se a pergunta atual for `intima`, mas o consentimento mútuo não estiver ativo
+      // e a pergunta ainda não tiver sido revelada, re-seleciona uma pergunta não-íntima.
+      if (existing.category.isIntimate &&
+          !allowIntimate &&
+          !existing.isRevealedForCouple(
+            viewerUid: viewerUid,
+            partnerUid: partnerUid,
+          )) {
+        final safePrompt = DailyQuestionCatalog.selectForDay(
+          coupleId: _activeCoupleId ?? 'couple_preview_01',
+          dateKey: key,
+          allowIntimate: false,
+          skipCount: existing.skipCount,
+          excludedIds: {...existing.skippedQuestionIds, existing.questionId},
+        );
+        final adjusted = existing.copyWith(
+          questionId: safePrompt.id,
+          category: safePrompt.category,
+          questionText: safePrompt.questionText,
+          intimateConsentByUid: Map<String, bool>.from(
+            _intimateQuestionsConsentByUid,
+          ),
+        );
+        _dailyQuestionsByDateKey[key] = adjusted;
+        return adjusted;
+      }
+      return existing;
+    }
+
+    final coupleId = _activeCoupleId ?? 'couple_preview_01';
+    final prompt = DailyQuestionCatalog.selectForDay(
+      coupleId: coupleId,
+      dateKey: key,
+      allowIntimate: allowIntimate,
+      skipCount: 0,
+    );
+    final created = DailyQuestionSessionModel(
+      dateKey: key,
+      coupleId: coupleId,
+      questionId: prompt.id,
+      category: prompt.category,
+      questionText: prompt.questionText,
+      skipCount: 0,
+      skippedQuestionIds: const <String>[],
+      answers: const <String, DailyQuestionAnswer>{},
+      intimateConsentByUid: Map<String, bool>.from(
+        _intimateQuestionsConsentByUid,
+      ),
+      updatedBy: viewerUid,
+      updatedAt: now ?? DateTime.now(),
+    );
+    _dailyQuestionsByDateKey[key] = created;
+    return created;
+  }
+
+  /// Retorna a projeção segura para a UI ou OUR AI (com sigilo garantido antes de ambos responderem).
+  DailyQuestionViewSnapshot currentDailyQuestionView({
+    required String viewerUid,
+    String? partnerUid,
+    String viewerName = 'Você',
+    String partnerName = 'Seu par',
+    DateTime? now,
+    String? dateKey,
+  }) {
+    final session = currentDailyQuestionSession(
+      viewerUid: viewerUid,
+      partnerUid: partnerUid,
+      now: now,
+      dateKey: dateKey,
+    );
+    return session.buildSafeViewFor(
+      viewerUid: viewerUid,
+      partnerUid: partnerUid ?? _partnerUid,
+      viewerName: viewerName,
+      partnerName: partnerName,
+      globalConsentOverride: _intimateQuestionsConsentByUid,
+    );
+  }
+
+  /// Atualiza o consentimento individual para perguntas íntimas (`intima`).
+  Future<void> setIntimateQuestionsConsent({
+    required String actorUid,
+    String? partnerUid,
+    required bool allow,
+    DateTime? now,
+  }) async {
+    _intimateQuestionsConsentByUid[actorUid] = allow;
+    final key = _resolveDailyQuestionDateKey(now: now);
+    var session = currentDailyQuestionSession(
+      viewerUid: actorUid,
+      partnerUid: partnerUid,
+      now: now,
+      dateKey: key,
+    );
+    final nextConsents = Map<String, bool>.from(session.intimateConsentByUid)
+      ..addAll(_intimateQuestionsConsentByUid)
+      ..[actorUid] = allow;
+
+    final allowIntimateNow = isIntimateQuestionUnlockedForCouple(
+      viewerUid: actorUid,
+      partnerUid: partnerUid,
+    );
+
+    if (!allowIntimateNow &&
+        session.category.isIntimate &&
+        !session.isRevealedForCouple(
+          viewerUid: actorUid,
+          partnerUid: partnerUid,
+        )) {
+      final safePrompt = DailyQuestionCatalog.selectForDay(
+        coupleId: session.coupleId,
+        dateKey: key,
+        allowIntimate: false,
+        skipCount: session.skipCount,
+        excludedIds: {...session.skippedQuestionIds, session.questionId},
+      );
+      session = session.copyWith(
+        questionId: safePrompt.id,
+        category: safePrompt.category,
+        questionText: safePrompt.questionText,
+        answers: const <String, DailyQuestionAnswer>{},
+        intimateConsentByUid: nextConsents,
+        updatedBy: actorUid,
+        updatedAt: now ?? DateTime.now(),
+      );
+    } else {
+      session = session.copyWith(
+        intimateConsentByUid: nextConsents,
+        updatedBy: actorUid,
+        updatedAt: now ?? DateTime.now(),
+      );
+    }
+
+    _dailyQuestionsByDateKey[key] = session;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveDailyQuestionSession(
+        coupleId: _activeCoupleId!,
+        session: session,
+      );
+    }
+  }
+
+  /// Registra ou atualiza a resposta do integrante para a Pergunta Diária.
+  Future<DailyQuestionSessionModel> submitDailyQuestionAnswer({
+    required String actorUid,
+    required String actorName,
+    String? partnerUid,
+    required String answerText,
+    DateTime? now,
+    String? dateKey,
+  }) async {
+    final trimmed = answerText.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Escreva uma resposta antes de enviar.');
+    }
+
+    final timestamp = now ?? DateTime.now();
+    final key = _resolveDailyQuestionDateKey(now: timestamp, dateKey: dateKey);
+    final current = currentDailyQuestionSession(
+      viewerUid: actorUid,
+      partnerUid: partnerUid,
+      now: timestamp,
+      dateKey: key,
+    );
+
+    final nextAnswers = Map<String, DailyQuestionAnswer>.from(current.answers);
+    nextAnswers[actorUid] = DailyQuestionAnswer(
+      uid: actorUid,
+      authorName: actorName.trim().isEmpty ? 'Integrante' : actorName.trim(),
+      answerText: trimmed,
+      answeredAt: timestamp,
+    );
+
+    final nextConsents = Map<String, bool>.from(current.intimateConsentByUid)
+      ..addAll(_intimateQuestionsConsentByUid);
+
+    final updated = current.copyWith(
+      answers: nextAnswers,
+      intimateConsentByUid: nextConsents,
+      updatedBy: actorUid,
+      updatedAt: timestamp,
+    );
+
+    _dailyQuestionsByDateKey[key] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveDailyQuestionSession(
+        coupleId: _activeCoupleId!,
+        session: updated,
+      );
+    }
+    return updated;
+  }
+
+  /// Pula a pergunta do dia (limite de `DailyQuestionCatalog.maxSkipsPerDay` = 2 pulos por dia).
+  Future<DailyQuestionSessionModel> skipDailyQuestion({
+    required String actorUid,
+    String? partnerUid,
+    DailyQuestionCategory? preferredCategory,
+    DateTime? now,
+    String? dateKey,
+  }) async {
+    final timestamp = now ?? DateTime.now();
+    final key = _resolveDailyQuestionDateKey(now: timestamp, dateKey: dateKey);
+    final current = currentDailyQuestionSession(
+      viewerUid: actorUid,
+      partnerUid: partnerUid,
+      now: timestamp,
+      dateKey: key,
+    );
+
+    if (current.isRevealedForCouple(
+      viewerUid: actorUid,
+      partnerUid: partnerUid,
+    )) {
+      throw StateError(
+        'A pergunta de hoje já foi respondida e revelada pelos dois.',
+      );
+    }
+
+    if (current.skipCount >= DailyQuestionCatalog.maxSkipsPerDay) {
+      throw StateError(
+        'Limite de ${DailyQuestionCatalog.maxSkipsPerDay} trocas de pergunta por dia atingido.',
+      );
+    }
+
+    final allowIntimate = isIntimateQuestionUnlockedForCouple(
+      viewerUid: actorUid,
+      partnerUid: partnerUid,
+    );
+    if (preferredCategory != null &&
+        preferredCategory.isIntimate &&
+        !allowIntimate) {
+      throw StateError(
+        'Perguntas íntimas exigem consentimento mútuo dos dois parceiros.',
+      );
+    }
+
+    final nextSkipCount = current.skipCount + 1;
+    final nextSkippedIds = <String>{
+      ...current.skippedQuestionIds,
+      current.questionId,
+    }.toList(growable: false);
+
+    final nextPrompt = DailyQuestionCatalog.selectForDay(
+      coupleId: current.coupleId,
+      dateKey: key,
+      allowIntimate: allowIntimate,
+      skipCount: nextSkipCount,
+      excludedIds: nextSkippedIds.toSet(),
+      preferredCategory: preferredCategory,
+    );
+
+    final nextConsents = Map<String, bool>.from(current.intimateConsentByUid)
+      ..addAll(_intimateQuestionsConsentByUid);
+
+    final updated = current.copyWith(
+      questionId: nextPrompt.id,
+      category: nextPrompt.category,
+      questionText: nextPrompt.questionText,
+      skipCount: nextSkipCount,
+      skippedQuestionIds: nextSkippedIds,
+      answers: const <String, DailyQuestionAnswer>{},
+      intimateConsentByUid: nextConsents,
+      updatedBy: actorUid,
+      updatedAt: timestamp,
+    );
+
+    _dailyQuestionsByDateKey[key] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveDailyQuestionSession(
+        coupleId: _activeCoupleId!,
+        session: updated,
+      );
+    }
+    return updated;
+  }
+
+  /// Lista o histórico de Perguntas Diárias (ordenadas da mais recente para a mais antiga),
+  /// sempre usando `buildSafeViewFor` para garantir sigilo de dias não revelados.
+  List<DailyQuestionViewSnapshot> dailyQuestionHistoryFor({
+    required String viewerUid,
+    String? partnerUid,
+    String viewerName = 'Você',
+    String partnerName = 'Seu par',
+  }) {
+    final sessions = _dailyQuestionsByDateKey.values
+        .where((s) => s.answers.isNotEmpty)
+        .toList()
+      ..sort((a, b) => b.dateKey.compareTo(a.dateKey));
+
+    return sessions
+        .map(
+          (s) => s.buildSafeViewFor(
+            viewerUid: viewerUid,
+            partnerUid: partnerUid ?? _partnerUid,
+            viewerName: viewerName,
+            partnerName: partnerName,
+            globalConsentOverride: _intimateQuestionsConsentByUid,
+          ),
+        )
+        .toList(growable: false);
   }
 
   @override

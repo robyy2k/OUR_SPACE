@@ -301,10 +301,10 @@ void main() {
       final controller = CoupleWorkspaceController();
       addTearDown(controller.dispose);
 
-      expect(OurAiToolRegistry.allTools, hasLength(45));
+      expect(OurAiToolRegistry.allTools, hasLength(46));
       expect(
         OurAiToolRegistry.toolsForThread(OurAiThreadKind.shared),
-        hasLength(44),
+        hasLength(45),
       );
 
       final dispatcher = OurAiToolDispatcherService();

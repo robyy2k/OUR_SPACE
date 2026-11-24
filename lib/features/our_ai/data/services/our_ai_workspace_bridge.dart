@@ -1,6 +1,7 @@
 import '../../../../core/models/visibility_scope.dart';
 import '../../../couple_experience/data/models/couple_activity_model.dart';
 import '../../../couple_experience/data/models/couple_memory_model.dart';
+import '../../../couple_experience/data/models/daily_question_model.dart';
 import '../../../couple_experience/data/models/partner_guide_model.dart';
 import '../../../couple_experience/data/models/shared_list_model.dart';
 import '../../../couple_experience/data/models/special_date_model.dart';
@@ -86,6 +87,7 @@ class OurAiWorkspaceBridge {
     this.daysTogetherSummaryFn,
     this.partnerSharedGuideFn,
     this.recentCoupleChatSnippetsFn,
+    this.dailyQuestionStatusFn,
   });
 
   final String coupleId;
@@ -336,6 +338,8 @@ class OurAiWorkspaceBridge {
   final RelationshipMilestoneSummary? Function()? daysTogetherSummaryFn;
   final PartnerSharedGuideModel? Function()? partnerSharedGuideFn;
   final List<String> Function()? recentCoupleChatSnippetsFn;
+  final DailyQuestionViewSnapshot Function({String? dateKey})?
+      dailyQuestionStatusFn;
 
   bool get hasLinkedPartner =>
       partnerUid.isNotEmpty && !partnerUid.startsWith('pending_');

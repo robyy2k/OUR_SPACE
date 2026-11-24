@@ -20,6 +20,7 @@ import '../../../couple_experience/presentation/screens/memories_and_timeline_sc
 import '../../../couple_experience/presentation/screens/partner_guide_screen.dart';
 import '../../../couple_experience/presentation/screens/shared_lists_screen.dart';
 import '../../../couple_experience/presentation/screens/wishlist_screen.dart';
+import '../../../couple_experience/presentation/widgets/daily_question_card.dart';
 import '../../../couple_experience/presentation/widgets/days_together_card.dart';
 import '../../../couple_experience/presentation/widgets/home_customize_sheet.dart';
 import '../../../couple_experience/presentation/widgets/special_dates_sheet.dart';
@@ -648,6 +649,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     // 3B. Contador de Dias Juntos & Próximo Marco (Etapa 2)
                     DaysTogetherCard(controller: controller),
+                    const SizedBox(height: 14),
+
+                    // 3C. Pergunta Diária do Casal (Daily Question — Sigilo Mútuo)
+                    DailyQuestionHomeCard(controller: controller),
                     const SizedBox(height: 18),
 
                     // Barra de personalização da Home Modular (Etapa 2)
