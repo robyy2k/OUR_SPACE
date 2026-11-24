@@ -1,0 +1,6 @@
+# Copie este arquivo para android/key.properties (nao versionado) e preencha
+# com os dados reais da sua upload/release keystore antes de publicar.
+storePassword=SUBSTITUA_PELA_SENHA_DA_KEYSTORE
+keyPassword=SUBSTITUA_PELA_SENHA_DA_CHAVE
+keyAlias=upload
+storeFile=upload-keystore.jks

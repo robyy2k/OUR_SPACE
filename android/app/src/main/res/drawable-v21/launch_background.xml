@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash screen original OUR SPACE (#101B38 + emblema exclusivo) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/our_space_navy" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/our_space_splash_emblem" />
+    </item>
+</layer-list>

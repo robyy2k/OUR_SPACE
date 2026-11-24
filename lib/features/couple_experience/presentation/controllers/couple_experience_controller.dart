@@ -1,0 +1,1720 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../../core/models/audited_record.dart';
+import '../../../../core/models/visibility_scope.dart';
+import '../../data/models/couple_activity_model.dart';
+import '../../data/models/couple_memory_model.dart';
+import '../../data/models/home_layout_config_model.dart';
+import '../../data/models/partner_guide_model.dart';
+import '../../data/models/shared_list_model.dart';
+import '../../data/models/special_date_model.dart';
+import '../../data/models/wishlist_model.dart';
+import '../../data/repositories/activities_repository.dart';
+import '../../data/repositories/couple_experience_repository.dart';
+import '../../data/repositories/lists_and_wishlist_repository.dart';
+import '../../data/repositories/memories_repository.dart';
+
+/// Controlador das Etapas 2, 3, 4 e 5 — Contador de Dias Juntos, Marcos/Datas Especiais,
+/// Motor Modular da Home, Guia do Parceiro, Listas Compartilhadas, Wishlist com Reserva Secreta,
+/// Memórias do Casal, Linha do Tempo, Atividades, Roleta de Decisões e Sugestões de Encontros.
+class CoupleExperienceController extends ChangeNotifier {
+  CoupleExperienceController({
+    CoupleExperienceRepository? repository,
+    ListsAndWishlistRepository? listsAndWishlistRepository,
+    MemoriesRepository? memoriesRepository,
+    ActivitiesRepository? activitiesRepository,
+  })  : _repository = repository ?? CoupleExperienceRepository(),
+        _listsAndWishlistRepo =
+            listsAndWishlistRepository ?? ListsAndWishlistRepository(),
+        _memoriesRepo = memoriesRepository ?? MemoriesRepository(),
+        _activitiesRepo = activitiesRepository ?? ActivitiesRepository();
+
+  final CoupleExperienceRepository _repository;
+  final ListsAndWishlistRepository _listsAndWishlistRepo;
+  final MemoriesRepository _memoriesRepo;
+  final ActivitiesRepository _activitiesRepo;
+
+  String? _activeCoupleId;
+  String? _activeUserUid;
+  String? _partnerUid;
+
+  /// Data civil (`YYYY-MM-DD`) de início do relacionamento.
+  /// Nunca é inventada: começa `null` até o casal configurar.
+  String? _relationshipStartDateIso;
+
+  /// Marcos e datas especiais em memória/sincronizados.
+  List<SpecialDateModel> _specialDates = <SpecialDateModel>[];
+
+  /// Guias compartilhados por `ownerUid`.
+  final Map<String, PartnerSharedGuideModel> _sharedGuidesByOwner = {};
+
+  /// Notas privadas do Guia por `ownerUid` (nunca misturadas às compartilhadas).
+  final Map<String, PartnerPrivateGuideNotesModel> _privateNotesByOwner = {};
+
+  /// Personalização da Home por `uid`.
+  final Map<String, HomeLayoutConfig> _homeLayoutsByUser = {};
+
+  /// Listas compartilhadas do casal (Etapa 3).
+  List<SharedListModel> _sharedLists = <SharedListModel>[];
+
+  /// Desejos públicos da Wishlist (Etapa 3 — NUNCA contêm `reservedByUid`).
+  List<WishlistItemModel> _wishlistItems = <WishlistItemModel>[];
+
+  /// Reservas secretas em modo local/demo (privado: NUNCA exposto por getters).
+  final Map<String, String> _localReserverByWishId = <String, String>{};
+
+  /// IDs de desejos reservados pelo usuário autenticado atual (vindo da query filtrada do Firestore).
+  Set<String> _myFirestoreReservedWishIds = <String>{};
+
+  /// Trava em memória contra condições de corrida locais em reservas simultâneas.
+  final Set<String> _inFlightReservationWishIds = <String>{};
+
+  /// Memórias do casal (Etapa 4 — somente metadados sincronizados no Firestore).
+  List<CoupleMemoryModel> _memories = <CoupleMemoryModel>[];
+
+  /// Caminhos locais de fotos mantidos exclusivamente no dispositivo de quem selecionou.
+  final Map<String, String> _localPhotoPathByMemoryId = <String, String>{};
+
+  /// Atividades do casal (Etapa 5).
+  List<CoupleActivityModel> _activities = <CoupleActivityModel>[];
+
+  /// IDs de sugestões de encontros favoritadas por usuário (Etapa 5).
+  final Map<String, Set<String>> _favoriteSuggestionIdsByUser =
+      <String, Set<String>>{};
+
+  StreamSubscription<List<SpecialDateModel>>? _specialDatesSub;
+  StreamSubscription<PartnerSharedGuideModel?>? _myGuideSub;
+  StreamSubscription<PartnerSharedGuideModel?>? _partnerGuideSub;
+  StreamSubscription<PartnerPrivateGuideNotesModel>? _privateNotesSub;
+  StreamSubscription<HomeLayoutConfig>? _homeLayoutSub;
+  StreamSubscription<List<SharedListModel>>? _sharedListsSub;
+  StreamSubscription<List<WishlistItemModel>>? _wishlistItemsSub;
+  StreamSubscription<Set<String>>? _myReservationsSub;
+  StreamSubscription<List<CoupleMemoryModel>>? _memoriesSub;
+  StreamSubscription<List<CoupleActivityModel>>? _activitiesSub;
+  StreamSubscription<Set<String>>? _favoriteSuggestionsSub;
+
+  String? get relationshipStartDateIso => _relationshipStartDateIso;
+
+  RelationshipMilestoneSummary? milestoneSummary({DateTime? now}) =>
+      RelationshipMilestoneSummary.compute(_relationshipStartDateIso, now: now);
+
+  /// Atualiza a data vinda diretamente do documento `/couples/{coupleId}` (sync em tempo real).
+  void syncRelationshipStartDateFromCouple(String? startDateIso) {
+    final normalized =
+        CivilDateUtils.parseIso(startDateIso) != null ? startDateIso : null;
+    if (_relationshipStartDateIso == normalized) return;
+    _relationshipStartDateIso = normalized;
+    notifyListeners();
+  }
+
+  /// Conecta os streams do Firestore quando o usuário autenticado entra em um casal.
+  void bindAuthenticatedSession({
+    required String? userUid,
+    required String? coupleId,
+    required String? partnerUid,
+    required String? coupleRelationshipStartDate,
+  }) {
+    final changedSession = _activeUserUid != userUid ||
+        _activeCoupleId != coupleId ||
+        _partnerUid != partnerUid;
+
+    syncRelationshipStartDateFromCouple(coupleRelationshipStartDate);
+
+    if (!changedSession) return;
+
+    _cancelStreams();
+    _activeUserUid = userUid;
+    _activeCoupleId = coupleId;
+    _partnerUid = partnerUid;
+
+    if (userUid == null || userUid.isEmpty) {
+      notifyListeners();
+      return;
+    }
+
+    // Preferências privadas do usuário (Home Modular + Notas Privadas do Guia)
+    _homeLayoutSub = _repository.watchHomeLayout(userUid).listen(
+      (config) {
+        _homeLayoutsByUser[userUid] = config;
+        notifyListeners();
+      },
+      onError: (_) {},
+    );
+
+    _privateNotesSub = _repository.watchPartnerPrivateNotes(userUid).listen(
+      (notes) {
+        _privateNotesByOwner[userUid] = notes;
+        notifyListeners();
+      },
+      onError: (_) {},
+    );
+
+    _favoriteSuggestionsSub =
+        _activitiesRepo.watchFavoriteSuggestionIds(userUid).listen(
+      (ids) {
+        _favoriteSuggestionIdsByUser[userUid] = ids;
+        notifyListeners();
+      },
+      onError: (_) {},
+    );
+
+    if (coupleId != null && coupleId.isNotEmpty) {
+      _specialDatesSub = _repository
+          .watchSpecialDates(coupleId: coupleId, currentUid: userUid)
+          .listen(
+        (items) {
+          _specialDates = items;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+
+      _myGuideSub = _repository
+          .watchPartnerSharedGuide(coupleId: coupleId, ownerUid: userUid)
+          .listen(
+        (guide) {
+          if (guide != null) {
+            _sharedGuidesByOwner[userUid] = guide;
+            notifyListeners();
+          }
+        },
+        onError: (_) {},
+      );
+
+      if (partnerUid != null && partnerUid.isNotEmpty && partnerUid != userUid) {
+        _partnerGuideSub = _repository
+            .watchPartnerSharedGuide(coupleId: coupleId, ownerUid: partnerUid)
+            .listen(
+          (guide) {
+            if (guide != null && guide.isSharedWithPartner) {
+              _sharedGuidesByOwner[partnerUid] = guide;
+            } else {
+              _sharedGuidesByOwner.remove(partnerUid);
+            }
+            notifyListeners();
+          },
+          onError: (_) {
+            // Se o parceiro desativou o compartilhamento, a regra de segurança
+            // bloqueia a leitura — garantimos remoção local imediata.
+            _sharedGuidesByOwner.remove(partnerUid);
+            notifyListeners();
+          },
+        );
+      }
+
+      // Etapa 3: Listas Compartilhadas + Wishlist + Reservas Secretas (somente do usuário atual)
+      _sharedListsSub = _listsAndWishlistRepo.watchSharedLists(coupleId).listen(
+        (lists) {
+          _sharedLists = lists;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+
+      _wishlistItemsSub =
+          _listsAndWishlistRepo.watchWishlistItems(coupleId).listen(
+        (items) {
+          _wishlistItems = items;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+
+      _myReservationsSub = _listsAndWishlistRepo
+          .watchMyReservedWishIds(coupleId: coupleId, currentUid: userUid)
+          .listen(
+        (ids) {
+          _myFirestoreReservedWishIds = ids;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+
+      // Etapa 4: Memórias do Casal (metadados)
+      _memoriesSub = _memoriesRepo
+          .watchMemories(coupleId: coupleId, currentUid: userUid)
+          .listen(
+        (items) {
+          _memories = items;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+
+      // Etapa 5: Experiências e Atividades do Casal
+      _activitiesSub = _activitiesRepo
+          .watchActivities(coupleId: coupleId, currentUid: userUid)
+          .listen(
+        (items) {
+          _activities = items;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+    }
+
+    notifyListeners();
+  }
+
+  void _cancelStreams() {
+    _specialDatesSub?.cancel();
+    _myGuideSub?.cancel();
+    _partnerGuideSub?.cancel();
+    _privateNotesSub?.cancel();
+    _homeLayoutSub?.cancel();
+    _sharedListsSub?.cancel();
+    _wishlistItemsSub?.cancel();
+    _myReservationsSub?.cancel();
+    _memoriesSub?.cancel();
+    _activitiesSub?.cancel();
+    _favoriteSuggestionsSub?.cancel();
+    _specialDatesSub = null;
+    _myGuideSub = null;
+    _partnerGuideSub = null;
+    _privateNotesSub = null;
+    _homeLayoutSub = null;
+    _sharedListsSub = null;
+    _wishlistItemsSub = null;
+    _myReservationsSub = null;
+    _memoriesSub = null;
+    _activitiesSub = null;
+    _favoriteSuggestionsSub = null;
+  }
+
+  // =========================================================================
+  // 1. CONTADOR DE DIAS JUNTOS
+  // =========================================================================
+
+  Future<void> setRelationshipStartDate({
+    required DateTime? date,
+    required String actorUid,
+  }) async {
+    final iso = date == null ? null : CivilDateUtils.formatIso(date);
+    _relationshipStartDateIso = iso;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.updateRelationshipStartDate(
+        coupleId: _activeCoupleId!,
+        startDateIso: iso,
+        actorUid: actorUid,
+      );
+    }
+  }
+
+  // =========================================================================
+  // 2. MARCOS E DATAS ESPECIAIS
+  // =========================================================================
+
+  List<SpecialDateModel> visibleSpecialDatesFor(
+    String viewerUid, {
+    DateTime? now,
+  }) {
+    final filtered = _specialDates.where((item) {
+      if (item.audit.visibility == VisibilityScope.shared) return true;
+      return item.audit.ownerUid == viewerUid;
+    }).toList();
+    filtered.sort(
+      (a, b) => a.daysUntilNext(now: now).compareTo(b.daysUntilNext(now: now)),
+    );
+    return List.unmodifiable(filtered);
+  }
+
+  SpecialDateModel? nextUpcomingSpecialDateFor(
+    String viewerUid, {
+    DateTime? now,
+  }) {
+    final items = visibleSpecialDatesFor(viewerUid, now: now);
+    for (final item in items) {
+      if (item.daysUntilNext(now: now) >= 0) return item;
+    }
+    return items.isEmpty ? null : items.first;
+  }
+
+  Future<SpecialDateModel> saveSpecialDate({
+    String? existingId,
+    required String title,
+    required DateTime date,
+    required SpecialDateCategory category,
+    String description = '',
+    bool isRecurringYearly = true,
+    VisibilityScope visibility = VisibilityScope.shared,
+    required String actorUid,
+  }) async {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) {
+      throw ArgumentError('O título do marco é obrigatório.');
+    }
+    final now = DateTime.now();
+    final id = existingId ?? 'sd_${now.microsecondsSinceEpoch}';
+    final existingIdx = _specialDates.indexWhere((e) => e.id == id);
+
+    final AuditMetadata audit;
+    if (existingIdx >= 0) {
+      final prev = _specialDates[existingIdx];
+      // Impede alterar registro privado de outro usuário
+      if (prev.audit.visibility == VisibilityScope.privateScope &&
+          prev.audit.ownerUid != actorUid) {
+        throw StateError('Sem permissão para editar marco privado do parceiro.');
+      }
+      audit = prev.audit.copyWithUpdate(
+        updatedBy: actorUid,
+        updatedAt: now,
+        newVisibility: prev.audit.ownerUid == actorUid
+            ? visibility
+            : prev.audit.visibility,
+      );
+    } else {
+      audit = AuditMetadata(
+        ownerUid: actorUid,
+        createdBy: actorUid,
+        updatedBy: actorUid,
+        createdAt: now,
+        updatedAt: now,
+        visibility: visibility,
+      );
+    }
+
+    final model = SpecialDateModel(
+      id: id,
+      title: trimmedTitle,
+      dateIso: CivilDateUtils.formatIso(date),
+      category: category,
+      description: description.trim(),
+      isRecurringYearly: isRecurringYearly,
+      audit: audit,
+    );
+
+    if (existingIdx >= 0) {
+      _specialDates = List<SpecialDateModel>.from(_specialDates)
+        ..[existingIdx] = model;
+    } else {
+      _specialDates = [..._specialDates, model];
+    }
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveSpecialDate(
+        coupleId: _activeCoupleId!,
+        specialDate: model,
+      );
+    }
+    return model;
+  }
+
+  Future<void> deleteSpecialDate({
+    required String dateId,
+    required String actorUid,
+  }) async {
+    final existingIdx = _specialDates.indexWhere((e) => e.id == dateId);
+    if (existingIdx >= 0) {
+      final prev = _specialDates[existingIdx];
+      if (prev.audit.visibility == VisibilityScope.privateScope &&
+          prev.audit.ownerUid != actorUid) {
+        throw StateError(
+          'Sem permissão para excluir marco privado do parceiro.',
+        );
+      }
+      _specialDates = List<SpecialDateModel>.from(_specialDates)
+        ..removeAt(existingIdx);
+      notifyListeners();
+    }
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.deleteSpecialDate(
+        coupleId: _activeCoupleId!,
+        dateId: dateId,
+      );
+    }
+  }
+
+  // =========================================================================
+  // 3. MOTOR MODULAR DA HOME (HomeOrder)
+  // =========================================================================
+
+  HomeLayoutConfig homeLayoutFor(String userUid) {
+    return _homeLayoutsByUser[userUid] ?? HomeLayoutConfig.defaults();
+  }
+
+  Future<void> _updateHomeLayout(
+    String userUid,
+    HomeLayoutConfig nextConfig,
+  ) async {
+    _homeLayoutsByUser[userUid] = nextConfig;
+    notifyListeners();
+
+    if (_activeUserUid != null && _activeUserUid == userUid) {
+      await _repository.saveHomeLayout(uid: userUid, config: nextConfig);
+    }
+  }
+
+  Future<void> toggleHomeCardVisibility({
+    required String userUid,
+    required HomeCardId cardId,
+  }) {
+    final current = homeLayoutFor(userUid);
+    return _updateHomeLayout(userUid, current.toggleVisibility(cardId));
+  }
+
+  Future<void> toggleHomeCardWidth({
+    required String userUid,
+    required HomeCardId cardId,
+  }) {
+    final current = homeLayoutFor(userUid);
+    return _updateHomeLayout(userUid, current.toggleWidth(cardId));
+  }
+
+  Future<void> moveHomeCardUp({
+    required String userUid,
+    required HomeCardId cardId,
+  }) {
+    final current = homeLayoutFor(userUid);
+    return _updateHomeLayout(userUid, current.moveUp(cardId));
+  }
+
+  Future<void> moveHomeCardDown({
+    required String userUid,
+    required HomeCardId cardId,
+  }) {
+    final current = homeLayoutFor(userUid);
+    return _updateHomeLayout(userUid, current.moveDown(cardId));
+  }
+
+  Future<void> reorderHomeCards({
+    required String userUid,
+    required int oldIndex,
+    required int newIndex,
+  }) {
+    final current = homeLayoutFor(userUid);
+    return _updateHomeLayout(userUid, current.reorder(oldIndex, newIndex));
+  }
+
+  Future<void> resetHomeLayoutToDefault({required String userUid}) {
+    return _updateHomeLayout(userUid, HomeLayoutConfig.defaults());
+  }
+
+  // =========================================================================
+  // 4. GUIA DO PARCEIRO (Compartilhado vs Privado — Isolamento Estrito)
+  // =========================================================================
+
+  /// Retorna o guia editável do próprio usuário [viewerUid].
+  PartnerSharedGuideModel mySharedGuideFor(String viewerUid) {
+    return _sharedGuidesByOwner[viewerUid] ??
+        PartnerSharedGuideModel.empty(viewerUid);
+  }
+
+  /// Retorna o guia compartilhado do parceiro SOMENTE se ele habilitou compartilhamento.
+  PartnerSharedGuideModel? visiblePartnerGuideFor({
+    required String viewerUid,
+    required String? partnerUid,
+  }) {
+    if (partnerUid == null || partnerUid.isEmpty || partnerUid == viewerUid) {
+      return null;
+    }
+    final guide = _sharedGuidesByOwner[partnerUid];
+    if (guide == null || !guide.isSharedWithPartner) return null;
+    return guide;
+  }
+
+  /// Indica se o parceiro possui dados mas optou por manter privado (`isSharedWithPartner == false`).
+  bool isPartnerGuideHiddenByPrivacy({
+    required String viewerUid,
+    required String? partnerUid,
+  }) {
+    if (partnerUid == null || partnerUid.isEmpty || partnerUid == viewerUid) {
+      return false;
+    }
+    final guide = _sharedGuidesByOwner[partnerUid];
+    return guide != null && !guide.isSharedWithPartner;
+  }
+
+  /// Retorna notas estritamente privadas do próprio usuário [viewerUid].
+  /// Nunca aceita consultar notas privadas de outro UID.
+  PartnerPrivateGuideNotesModel myPrivateNotesFor(String viewerUid) {
+    return _privateNotesByOwner[viewerUid] ??
+        PartnerPrivateGuideNotesModel.empty(viewerUid);
+  }
+
+  /// Salva o guia compartilhado — bloqueia edição por terceiros.
+  Future<void> saveMySharedGuide({
+    required String actorUid,
+    required PartnerSharedGuideModel guide,
+  }) async {
+    if (guide.ownerUid != actorUid) {
+      throw StateError(
+        'Apenas o próprio integrante pode atualizar seu Guia do Parceiro.',
+      );
+    }
+    final stamped = guide.copyWith(updatedAt: DateTime.now());
+    _sharedGuidesByOwner[actorUid] = stamped;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid == actorUid) {
+      await _repository.savePartnerSharedGuide(
+        coupleId: _activeCoupleId!,
+        guide: stamped,
+      );
+    }
+  }
+
+  /// Salva notas estritamente privadas — armazenadas em caminho separado do guia compartilhado.
+  Future<void> saveMyPrivateNotes({
+    required String actorUid,
+    required String privateNotes,
+  }) async {
+    final model = PartnerPrivateGuideNotesModel(
+      ownerUid: actorUid,
+      privateNotes: privateNotes.trim(),
+      updatedAt: DateTime.now(),
+    );
+    _privateNotesByOwner[actorUid] = model;
+    notifyListeners();
+
+    if (_activeUserUid == actorUid) {
+      await _repository.savePartnerPrivateNotes(model);
+    }
+  }
+
+  // =========================================================================
+  // 5. LISTAS COMPARTILHADAS (ETAPA 3)
+  // =========================================================================
+
+  List<SharedListModel> get sharedLists => List.unmodifiable(_sharedLists);
+
+  SharedListModel? findSharedListById(String listId) {
+    for (final list in _sharedLists) {
+      if (list.id == listId) return list;
+    }
+    return null;
+  }
+
+  SharedListModel? findSharedListByTitle(String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    for (final list in _sharedLists) {
+      if (list.title.toLowerCase() == normalized) return list;
+    }
+    for (final list in _sharedLists) {
+      if (list.title.toLowerCase().contains(normalized)) return list;
+    }
+    return null;
+  }
+
+  Future<SharedListModel> saveSharedList({
+    String? existingId,
+    required String title,
+    String description = '',
+    SharedListCategory category = SharedListCategory.compras,
+    required String actorUid,
+  }) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('O nome da lista é obrigatório.');
+    }
+    final now = DateTime.now();
+    final id = existingId ?? 'slist_${now.microsecondsSinceEpoch}';
+    final existingIdx = _sharedLists.indexWhere((l) => l.id == id);
+
+    final SharedListModel model;
+    if (existingIdx >= 0) {
+      model = _sharedLists[existingIdx].copyWith(
+        title: trimmed,
+        description: description.trim(),
+        category: category,
+        updatedBy: actorUid,
+        updatedAt: now,
+      );
+      _sharedLists = List<SharedListModel>.from(_sharedLists)
+        ..[existingIdx] = model;
+    } else {
+      model = SharedListModel(
+        id: id,
+        title: trimmed,
+        description: description.trim(),
+        category: category,
+        ownerUid: actorUid,
+        createdBy: actorUid,
+        updatedBy: actorUid,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _sharedLists = [model, ..._sharedLists];
+    }
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _listsAndWishlistRepo.saveSharedList(
+        coupleId: _activeCoupleId!,
+        list: model,
+      );
+    }
+    return model;
+  }
+
+  Future<void> deleteSharedList(String listId) async {
+    _sharedLists = _sharedLists.where((l) => l.id != listId).toList();
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _listsAndWishlistRepo.deleteSharedList(
+        coupleId: _activeCoupleId!,
+        listId: listId,
+      );
+    }
+  }
+
+  Future<SharedListItemModel> saveSharedListItem({
+    required String listId,
+    String? existingItemId,
+    required String title,
+    String quantity = '',
+    String notes = '',
+    required String actorUid,
+    required String actorName,
+  }) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('O nome do item é obrigatório.');
+    }
+    final listIdx = _sharedLists.indexWhere((l) => l.id == listId);
+    if (listIdx < 0) {
+      throw StateError('Lista não encontrada.');
+    }
+    final list = _sharedLists[listIdx];
+    final now = DateTime.now();
+    final itemId = existingItemId ?? 'sitem_${now.microsecondsSinceEpoch}';
+    final itemIdx = list.items.indexWhere((i) => i.id == itemId);
+
+    final SharedListItemModel item;
+    final List<SharedListItemModel> nextItems;
+    if (itemIdx >= 0) {
+      item = list.items[itemIdx].copyWith(
+        title: trimmed,
+        quantity: quantity.trim(),
+        notes: notes.trim(),
+        updatedAt: now,
+      );
+      nextItems = List<SharedListItemModel>.from(list.items)..[itemIdx] = item;
+    } else {
+      item = SharedListItemModel(
+        id: itemId,
+        listId: listId,
+        title: trimmed,
+        quantity: quantity.trim(),
+        notes: notes.trim(),
+        isCompleted: false,
+        addedByUid: actorUid,
+        addedByName: actorName.trim().isEmpty ? 'Integrante' : actorName.trim(),
+        createdAt: now,
+        updatedAt: now,
+      );
+      nextItems = [...list.items, item];
+    }
+
+    _sharedLists = List<SharedListModel>.from(_sharedLists)
+      ..[listIdx] = list.copyWith(
+        items: nextItems,
+        updatedBy: actorUid,
+        updatedAt: now,
+      );
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _listsAndWishlistRepo.saveSharedListItem(
+        coupleId: _activeCoupleId!,
+        item: item,
+      );
+    }
+    return item;
+  }
+
+  Future<SharedListItemModel> toggleSharedListItem({
+    required String listId,
+    required String itemId,
+    required String actorUid,
+  }) async {
+    final listIdx = _sharedLists.indexWhere((l) => l.id == listId);
+    if (listIdx < 0) throw StateError('Lista não encontrada.');
+    final list = _sharedLists[listIdx];
+    final itemIdx = list.items.indexWhere((i) => i.id == itemId);
+    if (itemIdx < 0) throw StateError('Item não encontrado.');
+
+    final now = DateTime.now();
+    final prev = list.items[itemIdx];
+    final nextCompleted = !prev.isCompleted;
+    final updated = prev.copyWith(
+      isCompleted: nextCompleted,
+      completedByUid: nextCompleted ? actorUid : null,
+      clearCompletedBy: !nextCompleted,
+      updatedAt: now,
+    );
+
+    final nextItems = List<SharedListItemModel>.from(list.items)
+      ..[itemIdx] = updated;
+    _sharedLists = List<SharedListModel>.from(_sharedLists)
+      ..[listIdx] = list.copyWith(
+        items: nextItems,
+        updatedBy: actorUid,
+        updatedAt: now,
+      );
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _listsAndWishlistRepo.saveSharedListItem(
+        coupleId: _activeCoupleId!,
+        item: updated,
+      );
+    }
+    return updated;
+  }
+
+  Future<void> deleteSharedListItem({
+    required String listId,
+    required String itemId,
+    required String actorUid,
+  }) async {
+    final listIdx = _sharedLists.indexWhere((l) => l.id == listId);
+    if (listIdx < 0) return;
+    final list = _sharedLists[listIdx];
+    final nextItems = list.items.where((i) => i.id != itemId).toList();
+    _sharedLists = List<SharedListModel>.from(_sharedLists)
+      ..[listIdx] = list.copyWith(
+        items: nextItems,
+        updatedBy: actorUid,
+        updatedAt: DateTime.now(),
+      );
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _listsAndWishlistRepo.deleteSharedListItem(
+        coupleId: _activeCoupleId!,
+        listId: listId,
+        itemId: itemId,
+      );
+    }
+  }
+
+  // =========================================================================
+  // 6. WISHLIST & SISTEMA DE RESERVA SECRETA (ETAPA 3)
+  // =========================================================================
+
+  List<WishlistItemModel> get wishlistItems => List.unmodifiable(_wishlistItems);
+
+  /// Retorna APENAS o estado visual autorizado para [viewerUid].
+  ///
+  /// GARANTIA DE SIGILO:
+  /// - O dono do desejo (`wish.ownerUid == viewerUid`) NUNCA recebe `myReservation`
+  ///   nem qualquer pista sobre quem reservou — vê apenas `reservedInSecret`.
+  /// - Em contexto compartilhado (`forSharedContext == true`, ex.: Chat Compartilhado OUR AI),
+  ///   NUNCA retorna `myReservation` para evitar vazamento indireto.
+  WishlistReservationDisplayState reservationStateFor({
+    required WishlistItemModel wish,
+    required String viewerUid,
+    bool forSharedContext = false,
+  }) {
+    if (!wish.isReserved) {
+      return WishlistReservationDisplayState.available;
+    }
+    if (wish.ownerUid == viewerUid || forSharedContext) {
+      return WishlistReservationDisplayState.reservedInSecret;
+    }
+    final isMyReservation = _activeCoupleId != null && _activeUserUid == viewerUid
+        ? _myFirestoreReservedWishIds.contains(wish.id)
+        : _localReserverByWishId[wish.id] == viewerUid;
+    return isMyReservation
+        ? WishlistReservationDisplayState.myReservation
+        : WishlistReservationDisplayState.reservedInSecret;
+  }
+
+  bool canViewerReserveWish({
+    required WishlistItemModel wish,
+    required String viewerUid,
+  }) {
+    if (wish.ownerUid == viewerUid) return false;
+    return !wish.isReserved;
+  }
+
+  bool canViewerCancelReservation({
+    required WishlistItemModel wish,
+    required String viewerUid,
+  }) {
+    if (!wish.isReserved || wish.ownerUid == viewerUid) return false;
+    return reservationStateFor(wish: wish, viewerUid: viewerUid) ==
+        WishlistReservationDisplayState.myReservation;
+  }
+
+  Future<WishlistItemModel> saveWishlistItem({
+    String? existingId,
+    required String title,
+    String description = '',
+    WishlistCategory category = WishlistCategory.outros,
+    WishlistPriority priority = WishlistPriority.medium,
+    double? estimatedPrice,
+    String externalLink = '',
+    String imageUrl = '',
+    bool isSharedWish = false,
+    required String actorUid,
+    required String actorName,
+  }) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('O título do desejo é obrigatório.');
+    }
+    final now = DateTime.now();
+    final id = existingId ?? 'wish_${now.microsecondsSinceEpoch}';
+    final existingIdx = _wishlistItems.indexWhere((w) => w.id == id);
+
+    final WishlistItemModel model;
+    if (existingIdx >= 0) {
+      final prev = _wishlistItems[existingIdx];
+      if (prev.ownerUid != actorUid) {
+        throw StateError('Apenas o dono do desejo pode editá-lo.');
+      }
+      model = prev.copyWith(
+        title: trimmed,
+        description: description.trim(),
+        category: category,
+        priority: priority,
+        estimatedPrice: estimatedPrice,
+        clearEstimatedPrice: estimatedPrice == null,
+        externalLink: externalLink.trim(),
+        imageUrl: imageUrl.trim(),
+        isSharedWish: isSharedWish,
+        updatedBy: actorUid,
+        updatedAt: now,
+      );
+      _wishlistItems = List<WishlistItemModel>.from(_wishlistItems)
+        ..[existingIdx] = model;
+    } else {
+      model = WishlistItemModel(
+        id: id,
+        title: trimmed,
+        description: description.trim(),
+        category: category,
+        priority: priority,
+        estimatedPrice: estimatedPrice,
+        externalLink: externalLink.trim(),
+        imageUrl: imageUrl.trim(),
+        isSharedWish: isSharedWish,
+        ownerUid: actorUid,
+        ownerName: actorName.trim().isEmpty ? 'Integrante' : actorName.trim(),
+        isReserved: false,
+        createdBy: actorUid,
+        updatedBy: actorUid,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _wishlistItems = [model, ..._wishlistItems];
+    }
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _listsAndWishlistRepo.saveWishlistItem(
+        coupleId: _activeCoupleId!,
+        item: model,
+      );
+    }
+    return model;
+  }
+
+  Future<void> deleteWishlistItem({
+    required String wishId,
+    required String actorUid,
+  }) async {
+    final idx = _wishlistItems.indexWhere((w) => w.id == wishId);
+    if (idx < 0) return;
+    if (_wishlistItems[idx].ownerUid != actorUid) {
+      throw StateError('Apenas o dono do desejo pode excluí-lo.');
+    }
+    _wishlistItems = List<WishlistItemModel>.from(_wishlistItems)
+      ..removeAt(idx);
+    _localReserverByWishId.remove(wishId);
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _listsAndWishlistRepo.deleteWishlistItem(
+        coupleId: _activeCoupleId!,
+        wishId: wishId,
+      );
+    }
+  }
+
+  /// Reserva em segredo um desejo do parceiro.
+  /// Impede auto-reserva, reservas duplicadas e condições de corrida.
+  Future<void> reserveWishSecretly({
+    required String wishId,
+    required String reserverUid,
+  }) async {
+    if (_inFlightReservationWishIds.contains(wishId)) {
+      throw StateError('Este desejo já está sendo reservado.');
+    }
+    final idx = _wishlistItems.indexWhere((w) => w.id == wishId);
+    if (idx < 0) {
+      throw StateError('Desejo não encontrado.');
+    }
+    final wish = _wishlistItems[idx];
+    if (wish.ownerUid == reserverUid) {
+      throw StateError('Você não pode reservar o seu próprio desejo.');
+    }
+    if (wish.isReserved || _localReserverByWishId.containsKey(wishId)) {
+      throw StateError('Este desejo já foi reservado.');
+    }
+
+    _inFlightReservationWishIds.add(wishId);
+    try {
+      if (_activeCoupleId != null && _activeUserUid != null) {
+        await _listsAndWishlistRepo.reserveWishSecretly(
+          coupleId: _activeCoupleId!,
+          wishId: wishId,
+          reserverUid: reserverUid,
+        );
+        _myFirestoreReservedWishIds = {..._myFirestoreReservedWishIds, wishId};
+      } else {
+        _localReserverByWishId[wishId] = reserverUid;
+      }
+
+      // Atualiza APENAS `isReserved` no modelo público (NUNCA altera `updatedBy`!).
+      final latestIdx = _wishlistItems.indexWhere((w) => w.id == wishId);
+      if (latestIdx >= 0) {
+        _wishlistItems = List<WishlistItemModel>.from(_wishlistItems)
+          ..[latestIdx] = _wishlistItems[latestIdx].copyWith(isReserved: true);
+      }
+      notifyListeners();
+    } finally {
+      _inFlightReservationWishIds.remove(wishId);
+    }
+  }
+
+  /// Cancela a própria reserva secreta. Bloqueia cancelamento por terceiros ou pelo dono do desejo.
+  Future<void> cancelSecretReservation({
+    required String wishId,
+    required String actorUid,
+  }) async {
+    if (_inFlightReservationWishIds.contains(wishId)) {
+      throw StateError('Operação de reserva já em andamento.');
+    }
+    final idx = _wishlistItems.indexWhere((w) => w.id == wishId);
+    if (idx < 0) {
+      throw StateError('Desejo não encontrado.');
+    }
+    final wish = _wishlistItems[idx];
+    if (!canViewerCancelReservation(wish: wish, viewerUid: actorUid)) {
+      throw StateError('Apenas quem reservou pode cancelar esta reserva.');
+    }
+
+    _inFlightReservationWishIds.add(wishId);
+    try {
+      if (_activeCoupleId != null && _activeUserUid != null) {
+        await _listsAndWishlistRepo.cancelSecretReservation(
+          coupleId: _activeCoupleId!,
+          wishId: wishId,
+          actorUid: actorUid,
+        );
+        _myFirestoreReservedWishIds = Set<String>.from(_myFirestoreReservedWishIds)
+          ..remove(wishId);
+      } else {
+        _localReserverByWishId.remove(wishId);
+      }
+
+      final latestIdx = _wishlistItems.indexWhere((w) => w.id == wishId);
+      if (latestIdx >= 0) {
+        _wishlistItems = List<WishlistItemModel>.from(_wishlistItems)
+          ..[latestIdx] = _wishlistItems[latestIdx].copyWith(isReserved: false);
+      }
+      notifyListeners();
+    } finally {
+      _inFlightReservationWishIds.remove(wishId);
+    }
+  }
+
+  // =========================================================================
+  // 7. MEMÓRIAS DO CASAL & LINHA DO TEMPO (ETAPA 4)
+  // =========================================================================
+
+  List<CoupleMemoryModel> visibleMemoriesFor(
+    String viewerUid, {
+    CoupleMemoryCategory? category,
+    bool onlyFavorites = false,
+    String query = '',
+    String? yearMonthKey,
+    bool newestFirst = true,
+    bool forSharedContext = false,
+  }) {
+    final q = query.trim().toLowerCase();
+    final filtered = _memories.where((m) {
+      final canSee = m.audit.visibility == VisibilityScope.shared ||
+          (!forSharedContext && m.audit.ownerUid == viewerUid);
+      if (!canSee) return false;
+      if (category != null && m.category != category) return false;
+      if (onlyFavorites && !m.isFavorite) return false;
+      if (yearMonthKey != null &&
+          yearMonthKey.trim().isNotEmpty &&
+          m.yearMonthKey != yearMonthKey.trim()) {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final haystack =
+            '${m.title} ${m.description} ${m.location} ${m.category.label}'
+                .toLowerCase();
+        if (!haystack.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    filtered.sort((a, b) {
+      final cmp = a.eventDateIso.compareTo(b.eventDateIso);
+      return newestFirst ? -cmp : cmp;
+    });
+    return List.unmodifiable(filtered);
+  }
+
+  List<CoupleMemoryModel> memoriesLinkedToSpecialDate({
+    required String specialDateId,
+    required String viewerUid,
+  }) {
+    return visibleMemoriesFor(viewerUid)
+        .where((m) => m.linkedSpecialDateId == specialDateId)
+        .toList(growable: false);
+  }
+
+  /// Retorna o caminho local da foto SOMENTE se ela pertencer ao dispositivo atual
+  /// (mesmo `viewerUid`) e o arquivo ainda existir localmente.
+  String? localPhotoPathForMemory({
+    required CoupleMemoryModel memory,
+    required String viewerUid,
+  }) {
+    if (!memory.hasLocalPhoto) return null;
+    if (memory.localPhotoOwnerUid != viewerUid) return null;
+    final path = _localPhotoPathByMemoryId[memory.id];
+    if (path == null || path.isEmpty) return null;
+    return File(path).existsSync() ? path : null;
+  }
+
+  List<RelationshipTimelineEntry> buildTimelineFor(
+    String viewerUid, {
+    bool newestFirst = true,
+    DateTime? now,
+    bool forSharedContext = false,
+  }) {
+    final visibleDates = visibleSpecialDatesFor(viewerUid, now: now).where((d) {
+      if (!forSharedContext) return true;
+      return d.audit.visibility == VisibilityScope.shared;
+    }).toList(growable: false);
+
+    final visibleMems = visibleMemoriesFor(
+      viewerUid,
+      newestFirst: newestFirst,
+      forSharedContext: forSharedContext,
+    );
+
+    return RelationshipTimelineBuilder.build(
+      relationshipStartDateIso: _relationshipStartDateIso,
+      specialDates: visibleDates,
+      memories: visibleMems,
+      newestFirst: newestFirst,
+      now: now,
+    );
+  }
+
+  Future<CoupleMemoryModel> saveMemory({
+    String? existingId,
+    required String title,
+    String description = '',
+    required DateTime eventDate,
+    CoupleMemoryCategory category = CoupleMemoryCategory.others,
+    String location = '',
+    bool isFavorite = false,
+    String? linkedSpecialDateId,
+    VisibilityScope visibility = VisibilityScope.shared,
+    MemoryLocalPhotoInfo? localPhoto,
+    bool clearLocalPhoto = false,
+    required String actorUid,
+    required String actorName,
+  }) async {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) {
+      throw ArgumentError('O título da memória é obrigatório.');
+    }
+    final now = DateTime.now();
+    final id = existingId ?? 'mem_${now.microsecondsSinceEpoch}';
+    final existingIdx = _memories.indexWhere((m) => m.id == id);
+
+    final AuditMetadata audit;
+    Map<String, String> reactions = const <String, String>{};
+    bool hasLocalPhoto = false;
+    String localPhotoFileName = '';
+    String localPhotoOwnerUid = '';
+    String localPhotoSha256 = '';
+
+    if (existingIdx >= 0) {
+      final prev = _memories[existingIdx];
+      if (prev.audit.visibility == VisibilityScope.privateScope &&
+          prev.audit.ownerUid != actorUid) {
+        throw StateError('Sem permissão para editar memória privada do parceiro.');
+      }
+      audit = prev.audit.copyWithUpdate(
+        updatedBy: actorUid,
+        updatedAt: now,
+        newVisibility: prev.audit.ownerUid == actorUid
+            ? visibility
+            : prev.audit.visibility,
+      );
+      reactions = prev.reactions;
+      hasLocalPhoto = prev.hasLocalPhoto;
+      localPhotoFileName = prev.localPhotoFileName;
+      localPhotoOwnerUid = prev.localPhotoOwnerUid;
+      localPhotoSha256 = prev.localPhotoSha256;
+    } else {
+      audit = AuditMetadata(
+        ownerUid: actorUid,
+        createdBy: actorUid,
+        updatedBy: actorUid,
+        createdAt: now,
+        updatedAt: now,
+        visibility: visibility,
+      );
+    }
+
+    if (clearLocalPhoto) {
+      hasLocalPhoto = false;
+      localPhotoFileName = '';
+      localPhotoOwnerUid = '';
+      localPhotoSha256 = '';
+      _localPhotoPathByMemoryId.remove(id);
+    } else if (localPhoto != null) {
+      hasLocalPhoto = true;
+      localPhotoFileName = localPhoto.fileName;
+      localPhotoOwnerUid = localPhoto.ownerUid;
+      localPhotoSha256 = localPhoto.sha256;
+      if (localPhoto.localFilePath != null &&
+          localPhoto.localFilePath!.isNotEmpty) {
+        _localPhotoPathByMemoryId[id] = localPhoto.localFilePath!;
+      }
+    }
+
+    final model = CoupleMemoryModel(
+      id: id,
+      title: trimmedTitle,
+      description: description.trim(),
+      eventDateIso: CivilDateUtils.formatIso(eventDate),
+      category: category,
+      location: location.trim(),
+      reactions: reactions,
+      isFavorite: isFavorite,
+      linkedSpecialDateId: linkedSpecialDateId,
+      hasLocalPhoto: hasLocalPhoto,
+      localPhotoFileName: localPhotoFileName,
+      localPhotoOwnerUid: localPhotoOwnerUid,
+      localPhotoSha256: localPhotoSha256,
+      createdByName: existingIdx >= 0
+          ? _memories[existingIdx].createdByName
+          : (actorName.trim().isEmpty ? 'Integrante' : actorName.trim()),
+      audit: audit,
+    );
+
+    if (existingIdx >= 0) {
+      _memories = List<CoupleMemoryModel>.from(_memories)..[existingIdx] = model;
+    } else {
+      _memories = [model, ..._memories];
+    }
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _memoriesRepo.saveMemory(
+        coupleId: _activeCoupleId!,
+        memory: model,
+      );
+    }
+    return model;
+  }
+
+  Future<CoupleMemoryModel> toggleMemoryFavorite({
+    required String memoryId,
+    required String actorUid,
+  }) async {
+    final idx = _memories.indexWhere((m) => m.id == memoryId);
+    if (idx < 0) throw StateError('Memória não encontrada.');
+    final prev = _memories[idx];
+    if (prev.audit.visibility == VisibilityScope.privateScope &&
+        prev.audit.ownerUid != actorUid) {
+      throw StateError('Sem permissão para alterar memória privada do parceiro.');
+    }
+    final updated = prev.copyWith(
+      isFavorite: !prev.isFavorite,
+      audit: prev.audit.copyWithUpdate(updatedBy: actorUid),
+    );
+    _memories = List<CoupleMemoryModel>.from(_memories)..[idx] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _memoriesRepo.saveMemory(
+        coupleId: _activeCoupleId!,
+        memory: updated,
+      );
+    }
+    return updated;
+  }
+
+  Future<CoupleMemoryModel> setMemoryReaction({
+    required String memoryId,
+    required String actorUid,
+    required String? emoji,
+  }) async {
+    final idx = _memories.indexWhere((m) => m.id == memoryId);
+    if (idx < 0) throw StateError('Memória não encontrada.');
+    final prev = _memories[idx];
+    if (prev.audit.visibility == VisibilityScope.privateScope &&
+        prev.audit.ownerUid != actorUid) {
+      throw StateError('Sem permissão para reagir à memória privada do parceiro.');
+    }
+    final nextReactions = Map<String, String>.from(prev.reactions);
+    if (emoji == null || emoji.trim().isEmpty || nextReactions[actorUid] == emoji.trim()) {
+      nextReactions.remove(actorUid);
+    } else {
+      nextReactions[actorUid] = emoji.trim();
+    }
+    final updated = prev.copyWith(
+      reactions: nextReactions,
+      audit: prev.audit.copyWithUpdate(updatedBy: actorUid),
+    );
+    _memories = List<CoupleMemoryModel>.from(_memories)..[idx] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _memoriesRepo.saveMemory(
+        coupleId: _activeCoupleId!,
+        memory: updated,
+      );
+    }
+    return updated;
+  }
+
+  Future<void> deleteMemory({
+    required String memoryId,
+    required String actorUid,
+  }) async {
+    final idx = _memories.indexWhere((m) => m.id == memoryId);
+    if (idx >= 0) {
+      final prev = _memories[idx];
+      if (prev.audit.visibility == VisibilityScope.privateScope &&
+          prev.audit.ownerUid != actorUid) {
+        throw StateError('Sem permissão para excluir memória privada do parceiro.');
+      }
+      _memories = List<CoupleMemoryModel>.from(_memories)..removeAt(idx);
+      _localPhotoPathByMemoryId.remove(memoryId);
+      notifyListeners();
+    }
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _memoriesRepo.deleteMemory(
+        coupleId: _activeCoupleId!,
+        memoryId: memoryId,
+      );
+    }
+  }
+
+  // =========================================================================
+  // 8. ETAPA 5 — ATIVIDADES DO CASAL, ROLETA E SUGESTÕES DE ENCONTROS
+  // =========================================================================
+
+  List<CoupleActivityModel> visibleActivitiesFor(
+    String viewerUid, {
+    CoupleActivityCategory? category,
+    CoupleActivityStatus? status,
+    String query = '',
+    bool forSharedContext = false,
+  }) {
+    final normalizedQuery = query.trim().toLowerCase();
+    final filtered = _activities.where((a) {
+      if (forSharedContext) {
+        if (a.audit.visibility != VisibilityScope.shared) return false;
+      } else {
+        if (a.audit.visibility == VisibilityScope.privateScope &&
+            a.audit.ownerUid != viewerUid) {
+          return false;
+        }
+      }
+      if (category != null && a.category != category) return false;
+      if (status != null && a.status != status) return false;
+      if (normalizedQuery.isNotEmpty) {
+        final hay =
+            '${a.title} ${a.description} ${a.location} ${a.category.label} ${a.suggestedByName}'
+                .toLowerCase();
+        if (!hay.contains(normalizedQuery)) return false;
+      }
+      return true;
+    }).toList();
+
+    filtered.sort((a, b) {
+      // Planejadas com data mais próxima primeiro, depois em andamento, ideias e concluídas
+      int rank(CoupleActivityStatus s) {
+        switch (s) {
+          case CoupleActivityStatus.inProgress:
+            return 0;
+          case CoupleActivityStatus.planned:
+            return 1;
+          case CoupleActivityStatus.idea:
+            return 2;
+          case CoupleActivityStatus.completed:
+            return 3;
+        }
+      }
+
+      final cmpRank = rank(a.status).compareTo(rank(b.status));
+      if (cmpRank != 0) return cmpRank;
+      if (a.plannedDateIso != null && b.plannedDateIso != null) {
+        final cmpDate = a.plannedDateIso!.compareTo(b.plannedDateIso!);
+        if (cmpDate != 0) return cmpDate;
+      } else if (a.plannedDateIso != null) {
+        return -1;
+      } else if (b.plannedDateIso != null) {
+        return 1;
+      }
+      return b.audit.updatedAt.compareTo(a.audit.updatedAt);
+    });
+
+    return List.unmodifiable(filtered);
+  }
+
+  List<CoupleActivityModel> completedActivitiesHistoryFor(
+    String viewerUid, {
+    bool forSharedContext = false,
+  }) {
+    final completed = visibleActivitiesFor(
+      viewerUid,
+      status: CoupleActivityStatus.completed,
+      forSharedContext: forSharedContext,
+    ).toList();
+    completed.sort((a, b) {
+      final aDate = a.completedAt ?? a.audit.updatedAt;
+      final bDate = b.completedAt ?? b.audit.updatedAt;
+      return bDate.compareTo(aDate);
+    });
+    return List.unmodifiable(completed);
+  }
+
+  CoupleActivityModel? nextPlannedActivityFor(
+    String viewerUid, {
+    DateTime? now,
+    bool forSharedContext = false,
+  }) {
+    final todayIso = CivilDateUtils.formatIso(now ?? DateTime.now());
+    final planned = visibleActivitiesFor(
+      viewerUid,
+      forSharedContext: forSharedContext,
+    ).where((a) =>
+        a.status == CoupleActivityStatus.planned ||
+        a.status == CoupleActivityStatus.inProgress);
+
+    CoupleActivityModel? bestUpcoming;
+    CoupleActivityModel? fallback;
+    for (final a in planned) {
+      fallback ??= a;
+      final iso = a.plannedDateIso;
+      if (iso != null && iso.compareTo(todayIso) >= 0) {
+        if (bestUpcoming == null ||
+            iso.compareTo(bestUpcoming.plannedDateIso!) < 0) {
+          bestUpcoming = a;
+        }
+      }
+    }
+    return bestUpcoming ?? fallback;
+  }
+
+  CoupleActivityModel? findActivityById(String activityId) {
+    for (final a in _activities) {
+      if (a.id == activityId) return a;
+    }
+    return null;
+  }
+
+  CoupleActivityModel? findActivityByCalendarEventId(String calendarEventId) {
+    for (final a in _activities) {
+      if (a.linkedCalendarEventId == calendarEventId) return a;
+    }
+    return null;
+  }
+
+  Future<CoupleActivityModel> saveActivity({
+    String? existingId,
+    required String title,
+    String description = '',
+    CoupleActivityCategory category = CoupleActivityCategory.romanticDates,
+    String imageUrl = '',
+    int estimatedDurationMinutes = 120,
+    double? estimatedCost,
+    String location = '',
+    DateTime? plannedDate,
+    bool clearPlannedDate = false,
+    String? linkedCalendarEventId,
+    CoupleActivityPriority priority = CoupleActivityPriority.medium,
+    CoupleActivityStatus status = CoupleActivityStatus.idea,
+    VisibilityScope visibility = VisibilityScope.shared,
+    required String actorUid,
+    required String actorName,
+  }) async {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) {
+      throw ArgumentError('O título da atividade é obrigatório.');
+    }
+
+    final existingIdx = existingId == null
+        ? -1
+        : _activities.indexWhere((a) => a.id == existingId);
+    final now = DateTime.now();
+
+    if (existingIdx >= 0) {
+      final prev = _activities[existingIdx];
+      if (prev.audit.visibility == VisibilityScope.privateScope &&
+          prev.audit.ownerUid != actorUid) {
+        throw StateError('Sem permissão para editar atividade privada do parceiro.');
+      }
+    }
+
+    final id = existingIdx >= 0
+        ? _activities[existingIdx].id
+        : 'act_${now.microsecondsSinceEpoch}';
+
+    final prev = existingIdx >= 0 ? _activities[existingIdx] : null;
+    final audit = prev != null
+        ? AuditMetadata(
+            ownerUid: prev.audit.ownerUid,
+            createdBy: prev.audit.createdBy,
+            updatedBy: actorUid,
+            createdAt: prev.audit.createdAt,
+            updatedAt: now,
+            visibility: visibility,
+          )
+        : AuditMetadata(
+            ownerUid: actorUid,
+            createdBy: actorUid,
+            updatedBy: actorUid,
+            createdAt: now,
+            updatedAt: now,
+            visibility: visibility,
+          );
+
+    final String? plannedDateIso;
+    if (clearPlannedDate) {
+      plannedDateIso = null;
+    } else if (plannedDate != null) {
+      plannedDateIso = CivilDateUtils.formatIso(plannedDate);
+    } else {
+      plannedDateIso = prev?.plannedDateIso;
+    }
+
+    final DateTime? completedAt;
+    if (status == CoupleActivityStatus.completed) {
+      completedAt = prev?.completedAt ?? now;
+    } else {
+      completedAt = null;
+    }
+
+    final model = CoupleActivityModel(
+      id: id,
+      title: trimmedTitle,
+      description: description.trim(),
+      category: category,
+      imageUrl: imageUrl.trim(),
+      estimatedDurationMinutes: estimatedDurationMinutes.clamp(5, 10080),
+      estimatedCost: estimatedCost != null && estimatedCost >= 0
+          ? estimatedCost
+          : null,
+      location: location.trim(),
+      plannedDateIso: plannedDateIso,
+      linkedCalendarEventId: linkedCalendarEventId ?? prev?.linkedCalendarEventId,
+      priority: priority,
+      status: status,
+      suggestedByUid: prev?.suggestedByUid ?? actorUid,
+      suggestedByName: prev?.suggestedByName ??
+          (actorName.trim().isEmpty ? 'Integrante' : actorName.trim()),
+      completedAt: completedAt,
+      audit: audit,
+    );
+
+    if (existingIdx >= 0) {
+      _activities = List<CoupleActivityModel>.from(_activities)
+        ..[existingIdx] = model;
+    } else {
+      _activities = [model, ..._activities];
+    }
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _activitiesRepo.saveActivity(
+        coupleId: _activeCoupleId!,
+        activity: model,
+      );
+    }
+    return model;
+  }
+
+  Future<CoupleActivityModel> updateActivityStatus({
+    required String activityId,
+    required CoupleActivityStatus status,
+    required String actorUid,
+  }) async {
+    final idx = _activities.indexWhere((a) => a.id == activityId);
+    if (idx < 0) throw StateError('Atividade não encontrada.');
+    final prev = _activities[idx];
+    if (prev.audit.visibility == VisibilityScope.privateScope &&
+        prev.audit.ownerUid != actorUid) {
+      throw StateError('Sem permissão para alterar atividade privada do parceiro.');
+    }
+
+    final now = DateTime.now();
+    final updated = prev.copyWith(
+      status: status,
+      completedAt: status == CoupleActivityStatus.completed
+          ? (prev.completedAt ?? now)
+          : null,
+      clearCompletedAt: status != CoupleActivityStatus.completed,
+      audit: prev.audit.copyWithUpdate(updatedBy: actorUid),
+    );
+
+    _activities = List<CoupleActivityModel>.from(_activities)..[idx] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _activitiesRepo.saveActivity(
+        coupleId: _activeCoupleId!,
+        activity: updated,
+      );
+    }
+    return updated;
+  }
+
+  Future<CoupleActivityModel> planActivityOnDate({
+    required String activityId,
+    required DateTime date,
+    required String actorUid,
+    Future<String> Function(CoupleActivityModel activity, DateTime date)?
+        syncCalendarEventFn,
+  }) async {
+    final idx = _activities.indexWhere((a) => a.id == activityId);
+    if (idx < 0) throw StateError('Atividade não encontrada.');
+    final prev = _activities[idx];
+    if (prev.audit.visibility == VisibilityScope.privateScope &&
+        prev.audit.ownerUid != actorUid) {
+      throw StateError('Sem permissão para planejar atividade privada do parceiro.');
+    }
+
+    final iso = CivilDateUtils.formatIso(date);
+    String? linkedEventId = prev.linkedCalendarEventId;
+    if (syncCalendarEventFn != null) {
+      linkedEventId = await syncCalendarEventFn(prev, date);
+    }
+
+    final updated = prev.copyWith(
+      plannedDateIso: iso,
+      linkedCalendarEventId: linkedEventId,
+      status: prev.status == CoupleActivityStatus.completed
+          ? CoupleActivityStatus.completed
+          : CoupleActivityStatus.planned,
+      audit: prev.audit.copyWithUpdate(updatedBy: actorUid),
+    );
+
+    _activities = List<CoupleActivityModel>.from(_activities)..[idx] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _activitiesRepo.saveActivity(
+        coupleId: _activeCoupleId!,
+        activity: updated,
+      );
+    }
+    return updated;
+  }
+
+  Future<void> deleteActivity({
+    required String activityId,
+    required String actorUid,
+  }) async {
+    final idx = _activities.indexWhere((a) => a.id == activityId);
+    if (idx >= 0) {
+      final prev = _activities[idx];
+      if (prev.audit.visibility == VisibilityScope.privateScope &&
+          prev.audit.ownerUid != actorUid) {
+        throw StateError('Sem permissão para excluir atividade privada do parceiro.');
+      }
+      _activities = List<CoupleActivityModel>.from(_activities)..removeAt(idx);
+      notifyListeners();
+    }
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _activitiesRepo.deleteActivity(
+        coupleId: _activeCoupleId!,
+        activityId: activityId,
+      );
+    }
+  }
+
+  Set<String> favoriteSuggestionIdsFor(String userUid) =>
+      Set<String>.unmodifiable(_favoriteSuggestionIdsByUser[userUid] ?? const {});
+
+  bool isSuggestionFavorited({
+    required String userUid,
+    required String suggestionId,
+  }) =>
+      (_favoriteSuggestionIdsByUser[userUid] ?? const <String>{})
+          .contains(suggestionId);
+
+  Future<bool> toggleFavoriteSuggestion({
+    required String userUid,
+    required String suggestionId,
+  }) async {
+    final next = Set<String>.from(
+      _favoriteSuggestionIdsByUser[userUid] ?? const <String>{},
+    );
+    final bool isNowFavorite;
+    if (next.contains(suggestionId)) {
+      next.remove(suggestionId);
+      isNowFavorite = false;
+    } else {
+      next.add(suggestionId);
+      isNowFavorite = true;
+    }
+    _favoriteSuggestionIdsByUser[userUid] = next;
+    notifyListeners();
+
+    if (_activeUserUid != null) {
+      await _activitiesRepo.saveFavoriteSuggestionIds(
+        uid: userUid,
+        suggestionIds: next,
+      );
+    }
+    return isNowFavorite;
+  }
+
+  Future<CoupleActivityModel> addActivityFromSuggestion({
+    required DateSuggestionIdeaModel suggestion,
+    required String actorUid,
+    required String actorName,
+    DateTime? plannedDate,
+  }) {
+    return saveActivity(
+      title: suggestion.name,
+      description: '${suggestion.description} (Ideia genérica — personalize como quiser.)',
+      category: suggestion.category,
+      estimatedDurationMinutes: suggestion.estimatedDurationMinutes,
+      plannedDate: plannedDate,
+      status: plannedDate != null
+          ? CoupleActivityStatus.planned
+          : CoupleActivityStatus.idea,
+      priority: CoupleActivityPriority.medium,
+      visibility: VisibilityScope.shared,
+      actorUid: actorUid,
+      actorName: actorName,
+    );
+  }
+
+  @override
+  void dispose() {
+    _cancelStreams();
+    super.dispose();
+  }
+}

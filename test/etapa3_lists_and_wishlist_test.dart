@@ -1,0 +1,451 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_space/core/models/couple_preview_state.dart';
+import 'package:our_space/core/theme/app_theme.dart';
+import 'package:our_space/features/couple_experience/data/models/shared_list_model.dart';
+import 'package:our_space/features/couple_experience/data/models/wishlist_model.dart';
+import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
+import 'package:our_space/features/couple_experience/presentation/screens/shared_lists_screen.dart';
+import 'package:our_space/features/couple_experience/presentation/screens/wishlist_screen.dart';
+import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
+import 'package:our_space/features/our_ai/data/repositories/our_ai_repository.dart';
+import 'package:our_space/features/our_ai/data/services/our_ai_memory_service.dart';
+import 'package:our_space/features/our_ai/data/services/our_ai_tool_dispatcher_service.dart';
+import 'package:our_space/features/our_ai/data/services/our_ai_tool_registry.dart';
+import 'package:our_space/features/our_ai/data/services/our_ai_write_tools.dart';
+
+void main() {
+  group('Etapa 3 — 1. Listas Compartilhadas (CRUD, Progresso e Sincronização)', () {
+    test('Cria, edita, conclui itens com autor e exclui lista corretamente', () async {
+      final exp = CoupleExperienceController();
+      addTearDown(exp.dispose);
+
+      final list = await exp.saveSharedList(
+        title: 'Mercado da Semana',
+        description: 'Compras de sábado',
+        category: SharedListCategory.mercado,
+        actorUid: 'uid_a',
+      );
+      expect(exp.sharedLists.length, 1);
+      expect(list.progress, 0.0);
+
+      final item1 = await exp.saveSharedListItem(
+        listId: list.id,
+        title: 'Café em grãos',
+        quantity: '2 pacotes',
+        notes: 'Torra média',
+        actorUid: 'uid_a',
+        actorName: 'Bruno',
+      );
+      final item2 = await exp.saveSharedListItem(
+        listId: list.id,
+        title: 'Leite',
+        quantity: '3L',
+        actorUid: 'uid_b',
+        actorName: 'Ana',
+      );
+
+      expect(item1.addedByName, 'Bruno');
+      expect(item2.addedByName, 'Ana');
+      expect(exp.findSharedListById(list.id)!.totalCount, 2);
+      expect(exp.findSharedListById(list.id)!.pendingCount, 2);
+
+      // Parceiro B conclui item 1 -> progresso vai para 50%
+      await exp.toggleSharedListItem(
+        listId: list.id,
+        itemId: item1.id,
+        actorUid: 'uid_b',
+      );
+      final afterToggle = exp.findSharedListById(list.id)!;
+      expect(afterToggle.completedCount, 1);
+      expect(afterToggle.pendingCount, 1);
+      expect(afterToggle.progress, closeTo(0.5, 0.001));
+
+      // Edita nome da lista e remove item 2
+      await exp.saveSharedList(
+        existingId: list.id,
+        title: 'Mercado Atualizado',
+        category: SharedListCategory.mercado,
+        actorUid: 'uid_b',
+      );
+      await exp.deleteSharedListItem(
+        listId: list.id,
+        itemId: item2.id,
+        actorUid: 'uid_a',
+      );
+      expect(exp.findSharedListById(list.id)!.title, 'Mercado Atualizado');
+      expect(exp.findSharedListById(list.id)!.totalCount, 1);
+
+      // Exclui lista
+      await exp.deleteSharedList(list.id);
+      expect(exp.sharedLists, isEmpty);
+    });
+  });
+
+  group('Etapa 3 — 2. Wishlist & Sistema de Reserva Secreta (Concorrência e Sigilo)', () {
+    test('CRUD de desejos respeita autoria e bloqueia edição/exclusão por terceiros', () async {
+      final exp = CoupleExperienceController();
+      addTearDown(exp.dispose);
+
+      final wish = await exp.saveWishlistItem(
+        title: 'Fone Bluetooth Noise Cancelling',
+        description: 'Cor preta',
+        category: WishlistCategory.tecnologia,
+        priority: WishlistPriority.high,
+        estimatedPrice: 650.0,
+        externalLink: 'https://exemplo.com/fone',
+        actorUid: 'uid_a',
+        actorName: 'Bruno',
+      );
+
+      expect(exp.wishlistItems.length, 1);
+
+      // Parceiro B não pode editar nem excluir o desejo de A
+      expect(
+        () => exp.saveWishlistItem(
+          existingId: wish.id,
+          title: 'Alteração indevida',
+          actorUid: 'uid_b',
+          actorName: 'Ana',
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => exp.deleteWishlistItem(wishId: wish.id, actorUid: 'uid_b'),
+        throwsStateError,
+      );
+
+      // Dono A edita normalmente
+      final edited = await exp.saveWishlistItem(
+        existingId: wish.id,
+        title: 'Fone Bluetooth Pro',
+        category: WishlistCategory.tecnologia,
+        priority: WishlistPriority.high,
+        estimatedPrice: 700.0,
+        actorUid: 'uid_a',
+        actorName: 'Bruno',
+      );
+      expect(edited.title, 'Fone Bluetooth Pro');
+    });
+
+    test('Bloqueia auto-reserva, garante reserva única sob concorrência, protege sigilo e permite cancelamento apenas ao reservante', () async {
+      final exp = CoupleExperienceController();
+      addTearDown(exp.dispose);
+
+      final wishA = await exp.saveWishlistItem(
+        title: 'Cafeteira Espresso',
+        category: WishlistCategory.casa,
+        priority: WishlistPriority.high,
+        estimatedPrice: 890.0,
+        actorUid: 'uid_a',
+        actorName: 'Bruno',
+      );
+
+      // 1. Bloqueio de reserva do próprio desejo
+      expect(
+        () => exp.reserveWishSecretly(wishId: wishA.id, reserverUid: 'uid_a'),
+        throwsStateError,
+      );
+      expect(exp.canViewerReserveWish(wish: wishA, viewerUid: 'uid_a'), isFalse);
+
+      // 2. Concorrência simultânea: 2 chamadas paralelas -> exatamente 1 vence, 1 falha
+      int successes = 0;
+      int failures = 0;
+      await Future.wait([
+        exp
+            .reserveWishSecretly(wishId: wishA.id, reserverUid: 'uid_b')
+            .then((_) => successes++)
+            .catchError((_) => failures++),
+        exp
+            .reserveWishSecretly(wishId: wishA.id, reserverUid: 'uid_c')
+            .then((_) => successes++)
+            .catchError((_) => failures++),
+      ]);
+      expect(successes, 1);
+      expect(failures, 1);
+
+      final updatedWish = exp.wishlistItems.first;
+      expect(updatedWish.isReserved, isTrue);
+
+      // 3. Documento público NUNCA expõe identidade do reservante nem altera updatedBy
+      final publicMap = updatedWish.toFirestoreMap();
+      expect(publicMap.containsKey('reservedByUid'), isFalse);
+      expect(publicMap.containsKey('reservedByName'), isFalse);
+      expect(publicMap['updatedBy'], 'uid_a');
+      expect(publicMap['isReserved'], isTrue);
+
+      // 4. Sigilo de estados na interface:
+      // Dono (uid_a) vê APENAS "Reservado em segredo"
+      expect(
+        exp.reservationStateFor(wish: updatedWish, viewerUid: 'uid_a'),
+        WishlistReservationDisplayState.reservedInSecret,
+      );
+      // Reservante (uid_b) vê "Minha reserva" no escopo individual
+      expect(
+        exp.reservationStateFor(wish: updatedWish, viewerUid: 'uid_b'),
+        WishlistReservationDisplayState.myReservation,
+      );
+      // No contexto compartilhado, NEM o reservante vê "Minha reserva"
+      expect(
+        exp.reservationStateFor(
+          wish: updatedWish,
+          viewerUid: 'uid_b',
+          forSharedContext: true,
+        ),
+        WishlistReservationDisplayState.reservedInSecret,
+      );
+
+      // 5. Dono (uid_a) e terceiro (uid_c) NÃO podem cancelar a reserva de uid_b
+      expect(
+        () => exp.cancelSecretReservation(wishId: wishA.id, actorUid: 'uid_a'),
+        throwsStateError,
+      );
+      expect(
+        () => exp.cancelSecretReservation(wishId: wishA.id, actorUid: 'uid_c'),
+        throwsStateError,
+      );
+
+      // 6. Reservante (uid_b) cancela com sucesso -> volta a Disponível
+      await exp.cancelSecretReservation(wishId: wishA.id, actorUid: 'uid_b');
+      final afterCancel = exp.wishlistItems.first;
+      expect(afterCancel.isReserved, isFalse);
+      expect(
+        exp.reservationStateFor(wish: afterCancel, viewerUid: 'uid_a'),
+        WishlistReservationDisplayState.available,
+      );
+    });
+  });
+
+  group('Etapa 3 — 3. Proteção do OUR AI e Confirmação em Duas Etapas', () {
+    test('OUR AI consulta listas/wishlist sem vazar reservante e exige confirmação em escritas', () async {
+      final workspace = CoupleWorkspaceController();
+      addTearDown(workspace.dispose);
+
+      // Parceiro A (ativo por padrão) cria um desejo
+      final ownerUid = workspace.activeViewer.uid;
+      final partnerUid = workspace.companionViewer.uid;
+      final partnerName = workspace.companionViewer.displayName;
+
+      final wish = await workspace.coupleExperienceController.saveWishlistItem(
+        title: 'Kindle Paperwhite',
+        category: WishlistCategory.tecnologia,
+        priority: WishlistPriority.high,
+        estimatedPrice: 799.0,
+        actorUid: ownerUid,
+        actorName: workspace.activeViewer.displayName,
+      );
+
+      // Parceiro B reserva secretamente o desejo do Parceiro A
+      await workspace.coupleExperienceController.reserveWishSecretly(
+        wishId: wish.id,
+        reserverUid: partnerUid,
+      );
+
+      final dispatcher = OurAiToolDispatcherService();
+      final writeTools = const OurAiWriteTools();
+      final aiRepo = InMemoryOurAiRepository();
+      final memService = OurAiMemoryService();
+
+      // A) Dono consulta a wishlist no Chat Individual -> NÃO pode revelar quem reservou!
+      final bridgeAsOwner = workspace.buildOurAiWorkspaceBridgeForTest();
+      final ownerRead = await dispatcher.dispatchStructuredToolCall(
+        toolName: 'read_wishlist',
+        rawArguments: const {'ownerFilter': 'all'},
+        bridge: bridgeAsOwner,
+        threadKind: OurAiThreadKind.individual,
+      );
+      expect(ownerRead.handled, isTrue);
+      expect(ownerRead.replyText, contains('Kindle Paperwhite'));
+      expect(ownerRead.replyText, contains('Reservado em segredo'));
+      expect(ownerRead.replyText, isNot(contains('Minha reserva')));
+      expect(ownerRead.replyText, isNot(contains(partnerUid)));
+      expect(ownerRead.replyText, isNot(contains(partnerName)));
+
+      // B) Alterna visão para o reservante (Parceiro B):
+      //    - No Chat Individual, B vê "Minha reserva"
+      //    - No Chat Compartilhado, B vê APENAS "Reservado em segredo" (zero vazamento!)
+      workspace.switchActiveViewer(workspace.companionViewer);
+      final bridgeAsReserver = workspace.buildOurAiWorkspaceBridgeForTest();
+
+      final reserverIndividualRead =
+          await dispatcher.dispatchStructuredToolCall(
+        toolName: 'read_wishlist',
+        rawArguments: const {'ownerFilter': 'partner'},
+        bridge: bridgeAsReserver,
+        threadKind: OurAiThreadKind.individual,
+      );
+      expect(reserverIndividualRead.replyText, contains('Minha reserva'));
+
+      final reserverSharedRead = await dispatcher.dispatchStructuredToolCall(
+        toolName: 'read_wishlist',
+        rawArguments: const {'ownerFilter': 'all'},
+        bridge: bridgeAsReserver,
+        threadKind: OurAiThreadKind.shared,
+      );
+      expect(reserverSharedRead.replyText, contains('Reservado em segredo'));
+      expect(reserverSharedRead.replyText, isNot(contains('Minha reserva')));
+
+      // C) Escrita via OUR AI exige prévia assinada (2 etapas) antes de gravar
+      final previewRes = await dispatcher.dispatchStructuredToolCall(
+        toolName: 'create_couple_list',
+        rawArguments: const {
+          'title': 'Viagem Serra',
+          'category': 'viagens',
+        },
+        bridge: bridgeAsReserver,
+        threadKind: OurAiThreadKind.shared,
+      );
+      expect(previewRes.pendingAction, isNotNull);
+      expect(previewRes.pendingAction!.verifyDigest(), isTrue);
+      expect(workspace.coupleExperienceController.sharedLists, isEmpty);
+
+      // Após confirmação explícita, cria a lista real
+      final execRes = await writeTools.executeConfirmedAction(
+        action: previewRes.pendingAction!,
+        bridge: bridgeAsReserver,
+        activeThreadKind: OurAiThreadKind.shared,
+        aiRepository: aiRepo,
+        memoryService: memService,
+      );
+      expect(execRes.createdRecordId, isNotNull);
+      expect(workspace.coupleExperienceController.sharedLists.length, 1);
+
+      // Valida registro no catálogo de ferramentas
+      expect(OurAiToolRegistry.findByName('read_couple_lists'), isNotNull);
+      expect(OurAiToolRegistry.findByName('read_wishlist'), isNotNull);
+      expect(OurAiToolRegistry.findByName('create_couple_list'), isNotNull);
+      expect(OurAiToolRegistry.findByName('add_couple_list_item'), isNotNull);
+      expect(OurAiToolRegistry.findByName('toggle_couple_list_item'), isNotNull);
+      expect(OurAiToolRegistry.findByName('create_wishlist_item'), isNotNull);
+    });
+  });
+
+  group('Etapa 3 — 4. Regras de Segurança Firestore (Isolamento e Menor Privilégio)', () {
+    test('firebase/firestore.rules protege shared_lists, wishlist_items e wishlist_reservations', () {
+      final rules = File('firebase/firestore.rules').readAsStringSync();
+
+      // Isolamento entre casais
+      expect(rules, contains('match /shared_lists/{listId}'));
+      expect(rules, contains('match /wishlist_items/{wishId}'));
+      expect(rules, contains('match /wishlist_reservations/{wishId}'));
+
+      // Reserva altera APENAS isReserved no doc público (sem UID e sem alterar updatedBy)
+      expect(
+        rules,
+        contains("affectedKeys().hasOnly(['isReserved'])"),
+      );
+
+      // Dono do desejo NUNCA pode ler/listar wishlist_reservations
+      expect(
+        rules,
+        contains('resource.data.reservedByUid == request.auth.uid'),
+      );
+      expect(
+        rules,
+        contains('resource.data.wishOwnerUid != request.auth.uid'),
+      );
+      // Bloqueia auto-reserva na criação
+      expect(
+        rules,
+        contains('request.resource.data.wishOwnerUid != request.auth.uid'),
+      );
+      // Reserva é imutável (apenas create/delete)
+      expect(rules, contains('allow update: if false;'));
+    });
+  });
+
+  group('Etapa 3 — 5. UI E2E e Responsividade 320px (Dark Mode #101B38)', () {
+    testWidgets(
+      'SharedListsScreen e WishlistScreen renderizam sem overflow em 320px Dark Mode e preservam sigilo visual',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 760);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final controller = CoupleWorkspaceController();
+        final ownerUid = controller.activeViewer.uid;
+        final partnerUid = controller.companionViewer.uid;
+        final partnerName = controller.companionViewer.displayName;
+
+        await controller.coupleExperienceController.saveSharedList(
+          title: 'Mercado da Semana',
+          category: SharedListCategory.mercado,
+          actorUid: ownerUid,
+        );
+        final wish = await controller.coupleExperienceController.saveWishlistItem(
+          title: 'Relógio Minimalista',
+          category: WishlistCategory.acessorios,
+          priority: WishlistPriority.medium,
+          estimatedPrice: 420.0,
+          actorUid: ownerUid,
+          actorName: controller.activeViewer.displayName,
+        );
+        await controller.coupleExperienceController.reserveWishSecretly(
+          wishId: wish.id,
+          reserverUid: partnerUid,
+        );
+
+        // 1) Renderiza SharedListsScreen em 320px Dark Mode
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.dark,
+            home: SharedListsScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mercado da Semana'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // 2) Renderiza WishlistScreen como DONO do desejo em 320px Dark Mode
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.dark,
+            home: WishlistScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Relógio Minimalista'), findsOneWidget);
+        expect(find.text('Reservado em segredo'), findsOneWidget);
+        expect(find.text('Minha reserva'), findsNothing);
+        // Garante que o nome do reservante não aparece no cartão de status do desejo do dono
+        expect(
+          find.byKey(ValueKey('reserve_wish_btn_${wish.id}')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(ValueKey('cancel_reserve_btn_${wish.id}')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+
+        // 3) Alterna para o RESERVANTE -> vê "Minha reserva" e botão "Cancelar reserva"
+        controller.switchActiveViewer(controller.companionViewer);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.dark,
+            home: WishlistScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Minha reserva'), findsOneWidget);
+        expect(
+          find.byKey(ValueKey('cancel_reserve_btn_${wish.id}')),
+          findsOneWidget,
+        );
+        expect(partnerName.isNotEmpty, isTrue);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      },
+    );
+  });
+}

@@ -1,0 +1,2331 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // FUNÇÕES AUXILIARES DE AUTENTICAÇÃO E AUDITORIA
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidVisibility(visibility) {
+      return visibility in ['shared', 'individual_transparent', 'private'];
+    }
+
+    function hasValidAuditOnCreate() {
+      return request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    function hasValidAuditOnUpdate() {
+      return request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    function couplePath(coupleId) {
+      return /databases/$(database)/documents/couples/$(coupleId);
+    }
+
+    function userPath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    function invitePath(inviteCode) {
+      return /databases/$(database)/documents/invitations/$(inviteCode);
+    }
+
+    function memberPath(coupleId, userId) {
+      return /databases/$(database)/documents/couple_members/$(coupleId + '_' + userId);
+    }
+
+    function isCoupleMember(coupleId) {
+      return isSignedIn()
+        && coupleId is string
+        && (request.auth.uid in get(couplePath(coupleId)).data.memberUids);
+    }
+
+    function isCoupleMemberAfter(coupleId) {
+      return isSignedIn()
+        && coupleId is string
+        && (request.auth.uid in getAfter(couplePath(coupleId)).data.memberUids);
+    }
+
+    // Valida atomicamente a entrada do 2º integrante usando `let` para consumir apenas 4 leituras
+    function isValidAtomicPartnerJoin(coupleId, inviteCode, ownerUid) {
+      let invBefore = get(invitePath(inviteCode)).data;
+      let invAfter = getAfter(invitePath(inviteCode)).data;
+      let memberAfter = getAfter(memberPath(coupleId, request.auth.uid)).data;
+      let userAfter = getAfter(userPath(request.auth.uid)).data;
+
+      return invBefore.status == 'pending'
+        && invBefore.coupleId == coupleId
+        && invBefore.createdBy == ownerUid
+        && request.time < invBefore.expiresAt
+        && (invBefore.targetEmail == null || invBefore.targetEmail == request.auth.token.email)
+        && invAfter.status == 'accepted'
+        && invAfter.usedBy == request.auth.uid
+        && invAfter.updatedBy == request.auth.uid
+        && memberAfter.role == 'partner'
+        && memberAfter.userId == request.auth.uid
+        && memberAfter.coupleId == coupleId
+        && userAfter.coupleId == coupleId;
+    }
+
+    // Valida atomicamente a geração de um novo activeInviteCode pelo criador do casal
+    function isValidAtomicInviteRegistration(coupleId, inviteCode) {
+      let invAfter = getAfter(invitePath(inviteCode)).data;
+      return invAfter.coupleId == coupleId
+        && invAfter.status == 'pending'
+        && invAfter.createdBy == request.auth.uid;
+    }
+
+    // Valida atomicamente o consumo do convite na coleção invitations
+    function isValidAtomicInviteAcceptance(coupleId) {
+      let coupleAfter = getAfter(couplePath(coupleId)).data;
+      return coupleAfter.memberUids.size() == 2
+        && coupleAfter.partnerUid == request.auth.uid
+        && (request.auth.uid in coupleAfter.memberUids)
+        && coupleAfter.activeInviteCode == null
+        && coupleAfter.status == 'complete';
+    }
+
+    // Valida atomicamente a criação de couple_members
+    function isValidMemberCreation(coupleId, role) {
+      let coupleAfter = getAfter(couplePath(coupleId)).data;
+      return (request.auth.uid in coupleAfter.memberUids) && (
+        (
+          role == 'creator'
+          && coupleAfter.ownerUid == request.auth.uid
+          && coupleAfter.memberUids.size() == 1
+        )
+        ||
+        (
+          role == 'partner'
+          && coupleAfter.partnerUid == request.auth.uid
+          && coupleAfter.memberUids.size() == 2
+          && coupleAfter.ownerUid != request.auth.uid
+        )
+      );
+    }
+
+    // Verifica se o documento de subcoleção do casal pode ser lido pelo usuário autenticado.
+    function canReadScopedDoc(coupleId) {
+      return isCoupleMember(coupleId) && (
+        resource.data.visibility == 'shared' ||
+        resource.data.visibility == 'individual_transparent' ||
+        (resource.data.visibility == 'private' && resource.data.ownerUid == request.auth.uid)
+      );
+    }
+
+    // Leitura pontual (get): se resource == null (doc ainda inexistente), permite verificar
+    // existência apenas para integrantes do casal, mantendo sigilo para não-membros e docs privados.
+    function canGetScopedDoc(coupleId) {
+      return isCoupleMember(coupleId) && (
+        resource == null ||
+        resource.data.visibility == 'shared' ||
+        resource.data.visibility == 'individual_transparent' ||
+        (resource.data.visibility == 'private' && resource.data.ownerUid == request.auth.uid)
+      );
+    }
+
+    // Verifica se o documento de subcoleção do casal pode ser alterado/excluído.
+    function canModifyScopedDoc(coupleId) {
+      return isCoupleMember(coupleId) && (
+        resource.data.visibility == 'shared' ||
+        resource.data.ownerUid == request.auth.uid
+      );
+    }
+
+    function hasValidScopedBaseOnCreate(coupleId) {
+      return isCoupleMember(coupleId)
+        && hasValidAuditOnCreate()
+        && request.resource.data.coupleId == coupleId
+        && request.resource.data.ownerUid == request.auth.uid
+        && isValidVisibility(request.resource.data.visibility);
+    }
+
+    function hasValidScopedBaseOnUpdate(coupleId) {
+      return canModifyScopedDoc(coupleId)
+        && hasValidAuditOnUpdate()
+        && request.resource.data.coupleId == resource.data.coupleId
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && (
+          request.resource.data.visibility == resource.data.visibility ||
+          resource.data.ownerUid == request.auth.uid
+        )
+        && isValidVisibility(request.resource.data.visibility);
+    }
+
+    // =========================================================================
+    // 1. USERS (/users/{userId})
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && (
+        request.auth.uid == userId ||
+        (resource.data.coupleId is string && isCoupleMember(resource.data.coupleId))
+      );
+
+      allow list: if isSignedIn() && (
+        request.auth.uid == userId ||
+        (resource.data.coupleId is string && isCoupleMember(resource.data.coupleId))
+      );
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && hasValidAuditOnCreate()
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoUrl',
+          'coupleId',
+          'partnerTheme',
+          'createdBy',
+          'createdAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.partnerTheme in ['blue', 'pink']
+        && (
+          request.resource.data.coupleId == null ||
+          isCoupleMemberAfter(request.resource.data.coupleId)
+        );
+
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && hasValidAuditOnUpdate()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'photoUrl',
+          'coupleId',
+          'partnerTheme',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.partnerTheme in ['blue', 'pink']
+        && (
+          request.resource.data.coupleId == resource.data.coupleId ||
+          (
+            resource.data.coupleId == null &&
+            isCoupleMemberAfter(request.resource.data.coupleId)
+          )
+        );
+
+      allow delete: if false;
+
+      // Tokens FCM do dispositivo pertencente exclusivamente ao usuário proprietário.
+      match /fcm_tokens/{tokenId} {
+        allow get, list, delete: if isSignedIn() && request.auth.uid == userId;
+        allow create, update: if isSignedIn()
+          && request.auth.uid == userId
+          && request.resource.data.userId == userId
+          && request.resource.data.token is string
+          && request.resource.data.updatedAt is timestamp;
+      }
+
+      // Preferências estritamente privadas do usuário (Home Modular, notas privadas do Guia, sugestões favoritas e comunicação).
+      match /preferences/{prefId} {
+        allow get, list, delete: if isSignedIn()
+          && request.auth.uid == userId
+          && prefId in [
+            'home_layout',
+            'partner_guide_private',
+            'favorite_suggestions',
+            'communication_prefs'
+          ];
+
+        allow create, update: if isSignedIn()
+          && request.auth.uid == userId
+          && (
+            (
+              prefId == 'home_layout'
+              && request.resource.data.keys().hasOnly([
+                'cardOrder',
+                'hiddenCardIds',
+                'widthOverrides',
+                'updatedAt'
+              ])
+              && request.resource.data.cardOrder is list
+              && request.resource.data.cardOrder.size() <= 20
+              && request.resource.data.hiddenCardIds is list
+              && request.resource.data.hiddenCardIds.size() <= 20
+              && (!('widthOverrides' in request.resource.data) || request.resource.data.widthOverrides is map)
+              && request.resource.data.updatedAt is timestamp
+            )
+            ||
+            (
+              prefId == 'partner_guide_private'
+              && request.resource.data.keys().hasOnly([
+                'ownerUid',
+                'privateNotes',
+                'updatedAt'
+              ])
+              && request.resource.data.ownerUid == userId
+              && request.resource.data.privateNotes is string
+              && request.resource.data.privateNotes.size() <= 2000
+              && request.resource.data.updatedAt is timestamp
+            )
+            ||
+            (
+              prefId == 'favorite_suggestions'
+              && request.resource.data.keys().hasOnly([
+                'suggestionIds',
+                'updatedAt'
+              ])
+              && request.resource.data.suggestionIds is list
+              && request.resource.data.suggestionIds.size() <= 100
+              && request.resource.data.updatedAt is timestamp
+            )
+            ||
+            (
+              prefId == 'communication_prefs'
+              && request.resource.data.keys().hasOnly([
+                'notifyNewMessage',
+                'notifyMessageReply',
+                'notifyMessageReaction',
+                'notifySharedActivity',
+                'notifyNewMemory',
+                'notifyNewSpecialDate',
+                'notifyCoupleUpdate',
+                'deviceLocalRemindersEnabled',
+                'showLastActivity',
+                'updatedAt'
+              ])
+              && request.resource.data.notifyNewMessage is bool
+              && request.resource.data.notifyMessageReply is bool
+              && request.resource.data.notifyMessageReaction is bool
+              && request.resource.data.notifySharedActivity is bool
+              && request.resource.data.notifyNewMemory is bool
+              && request.resource.data.notifyNewSpecialDate is bool
+              && request.resource.data.notifyCoupleUpdate is bool
+              && request.resource.data.deviceLocalRemindersEnabled is bool
+              && request.resource.data.showLastActivity is bool
+              && request.resource.data.updatedAt is timestamp
+            )
+          );
+      }
+    }
+
+    // =========================================================================
+    // 2. COUPLES (/couples/{coupleId})
+    // =========================================================================
+    match /couples/{coupleId} {
+      // CORREÇÃO 1: Somente integrantes em memberUids podem ler o documento do casal.
+      allow read: if isSignedIn()
+        && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn()
+        && hasValidAuditOnCreate()
+        && request.resource.data.keys().hasOnly([
+          'coupleId',
+          'name',
+          'ownerUid',
+          'partnerUid',
+          'memberUids',
+          'activeInviteCode',
+          'status',
+          'nextJointDayOff',
+          'createdBy',
+          'createdAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.coupleId == coupleId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.partnerUid == null
+        && request.resource.data.memberUids is list
+        && request.resource.data.memberUids.size() == 1
+        && request.resource.data.memberUids[0] == request.auth.uid
+        && request.resource.data.activeInviteCode == null
+        && request.resource.data.status == 'waiting_partner'
+        && getAfter(userPath(request.auth.uid)).data.coupleId == coupleId
+        && getAfter(memberPath(coupleId, request.auth.uid)).data.role == 'creator';
+
+      allow update: if isSignedIn()
+        && hasValidAuditOnUpdate()
+        && request.resource.data.coupleId == resource.data.coupleId
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.memberUids is list
+        && request.resource.data.memberUids.size() <= 2
+        && (
+          // FLUXO A: Entrada atômica do 2º integrante mediante consumo de convite válido
+          (
+            resource.data.memberUids.size() == 1
+            && resource.data.partnerUid == null
+            && resource.data.status == 'waiting_partner'
+            && resource.data.activeInviteCode is string
+            && !(request.auth.uid in resource.data.memberUids)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'partnerUid',
+              'memberUids',
+              'activeInviteCode',
+              'status',
+              'updatedBy',
+              'updatedAt'
+            ])
+            && request.resource.data.partnerUid == request.auth.uid
+            && request.resource.data.memberUids.size() == 2
+            && request.resource.data.memberUids[0] == resource.data.ownerUid
+            && request.resource.data.memberUids[1] == request.auth.uid
+            && request.resource.data.activeInviteCode == null
+            && request.resource.data.status == 'complete'
+            && isValidAtomicPartnerJoin(coupleId, resource.data.activeInviteCode, resource.data.ownerUid)
+          )
+          ||
+          // FLUXO B: Atualização de metadados permitidos por integrante já membro
+          (
+            (request.auth.uid in resource.data.memberUids)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'name',
+              'activeInviteCode',
+              'nextJointDayOff',
+              'relationshipStartDate',
+              'updatedBy',
+              'updatedAt'
+            ])
+            && request.resource.data.name is string
+            && request.resource.data.name.size() >= 2
+            && request.resource.data.name.size() <= 80
+            && (
+              !('relationshipStartDate' in request.resource.data)
+              || request.resource.data.relationshipStartDate == null
+              || (
+                request.resource.data.relationshipStartDate is string
+                && request.resource.data.relationshipStartDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+              )
+            )
+            && (
+              request.resource.data.activeInviteCode == resource.data.activeInviteCode
+              || request.resource.data.activeInviteCode == null
+              || (
+                resource.data.ownerUid == request.auth.uid
+                && resource.data.memberUids.size() == 1
+                && request.resource.data.activeInviteCode is string
+                && isValidAtomicInviteRegistration(coupleId, request.resource.data.activeInviteCode)
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // =======================================================================
+      // CORREÇÃO 4: SUBCOLEÇÕES EXPLÍCITAS COM VALIDAÇÃO DE CAMPOS
+      // =======================================================================
+
+      match /transactions/{transactionId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'title',
+            'category',
+            'amount',
+            'isIncome',
+            'transactionDate',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == transactionId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.category is string
+          && request.resource.data.amount is number
+          && request.resource.data.amount >= 0
+          && request.resource.data.isIncome is bool
+          && request.resource.data.transactionDate is timestamp;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'category',
+            'amount',
+            'isIncome',
+            'transactionDate',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.category is string
+          && request.resource.data.amount is number
+          && request.resource.data.amount >= 0
+          && request.resource.data.isIncome is bool
+          && request.resource.data.transactionDate is timestamp;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /goals/{goalId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'title',
+            'subtitle',
+            'currentAmount',
+            'targetAmount',
+            'deadline',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == goalId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.subtitle is string
+          && request.resource.data.currentAmount is number
+          && request.resource.data.currentAmount >= 0
+          && request.resource.data.targetAmount is number
+          && request.resource.data.targetAmount > 0;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'subtitle',
+            'currentAmount',
+            'targetAmount',
+            'deadline',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.subtitle is string
+          && request.resource.data.currentAmount is number
+          && request.resource.data.currentAmount >= 0
+          && request.resource.data.targetAmount is number
+          && request.resource.data.targetAmount > 0;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+
+        match /contributions/{contributionId} {
+          allow read: if isCoupleMember(coupleId) && (
+            get(/databases/$(database)/documents/couples/$(coupleId)/goals/$(goalId)).data.visibility == 'shared' ||
+            get(/databases/$(database)/documents/couples/$(coupleId)/goals/$(goalId)).data.visibility == 'individual_transparent' ||
+            get(/databases/$(database)/documents/couples/$(coupleId)/goals/$(goalId)).data.ownerUid == request.auth.uid
+          );
+
+          allow create: if isCoupleMember(coupleId)
+            && (
+              get(/databases/$(database)/documents/couples/$(coupleId)/goals/$(goalId)).data.visibility == 'shared' ||
+              get(/databases/$(database)/documents/couples/$(coupleId)/goals/$(goalId)).data.ownerUid == request.auth.uid
+            )
+            && request.resource.data.keys().hasOnly([
+              'id',
+              'goalId',
+              'coupleId',
+              'authorUid',
+              'authorName',
+              'amount',
+              'isWithdrawal',
+              'description',
+              'operationDate',
+              'createdAt',
+              'updatedAt'
+            ])
+            && request.resource.data.id == contributionId
+            && request.resource.data.goalId == goalId
+            && request.resource.data.coupleId == coupleId
+            && request.resource.data.authorUid == request.auth.uid
+            && request.resource.data.amount is number
+            && request.resource.data.amount > 0
+            && request.resource.data.isWithdrawal is bool;
+
+          allow update, delete: if isCoupleMember(coupleId)
+            && resource.data.authorUid == request.auth.uid;
+        }
+      }
+
+      match /goal_categories/{categoryId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'name',
+            'iconKey',
+            'colorHex',
+            'isDefault',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == categoryId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.iconKey is string
+          && request.resource.data.colorHex is string
+          && request.resource.data.isDefault is bool;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'iconKey',
+            'colorHex',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.iconKey is string
+          && request.resource.data.colorHex is string;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /calendar_events/{eventId} {
+        allow get: if canGetScopedDoc(coupleId);
+        allow list: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'title',
+            'notes',
+            'eventType',
+            'eventDate',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == eventId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.notes is string
+          && request.resource.data.eventType is string
+          && request.resource.data.eventDate is timestamp;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'notes',
+            'eventType',
+            'eventDate',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.notes is string
+          && request.resource.data.eventType is string
+          && request.resource.data.eventDate is timestamp;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /tasks/{taskId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'title',
+            'isCompleted',
+            'dueDate',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == taskId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 140
+          && request.resource.data.isCompleted is bool;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'isCompleted',
+            'dueDate',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 140
+          && request.resource.data.isCompleted is bool;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /finance_categories/{categoryId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'name',
+            'iconKey',
+            'colorHex',
+            'isDefault',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == categoryId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.iconKey is string
+          && request.resource.data.colorHex is string
+          && request.resource.data.isDefault is bool;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'iconKey',
+            'colorHex',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.iconKey is string
+          && request.resource.data.colorHex is string;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /finance_budgets/{budgetId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'monthKey',
+            'overallMonthlyLimit',
+            'categoryLimits',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == budgetId
+          && request.resource.data.monthKey is string
+          && request.resource.data.monthKey.size() == 7
+          && request.resource.data.overallMonthlyLimit is number
+          && request.resource.data.overallMonthlyLimit >= 0
+          && request.resource.data.categoryLimits is map;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'overallMonthlyLimit',
+            'categoryLimits',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.overallMonthlyLimit is number
+          && request.resource.data.overallMonthlyLimit >= 0
+          && request.resource.data.categoryLimits is map;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /work_shifts/{shiftId} {
+        allow get: if canGetScopedDoc(coupleId);
+        allow list: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'memberUid',
+            'memberName',
+            'shiftType',
+            'startTimeMinutes',
+            'endTimeMinutes',
+            'breakDurationMinutes',
+            'shiftDate',
+            'notes',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == shiftId
+          && request.resource.data.memberUid is string
+          && request.resource.data.memberName is string
+          && request.resource.data.shiftType in ['work', 'dayOff', 'onCall', 'vacation', 'remote']
+          && request.resource.data.startTimeMinutes is int
+          && request.resource.data.endTimeMinutes is int
+          && request.resource.data.breakDurationMinutes is int
+          && request.resource.data.shiftDate is timestamp
+          && request.resource.data.notes is string;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'shiftType',
+            'startTimeMinutes',
+            'endTimeMinutes',
+            'breakDurationMinutes',
+            'shiftDate',
+            'notes',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.shiftType in ['work', 'dayOff', 'onCall', 'vacation', 'remote']
+          && request.resource.data.startTimeMinutes is int
+          && request.resource.data.endTimeMinutes is int
+          && request.resource.data.breakDurationMinutes is int
+          && request.resource.data.shiftDate is timestamp
+          && request.resource.data.notes is string;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /task_lists/{listId} {
+        allow get: if canGetScopedDoc(coupleId);
+        allow list: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'name',
+            'description',
+            'colorHex',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == listId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 80
+          && request.resource.data.description is string
+          && request.resource.data.colorHex is string;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'description',
+            'colorHex',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 80;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      match /trips/{tripId} {
+        allow get: if canGetScopedDoc(coupleId);
+        allow list: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'name',
+            'destination',
+            'departureDate',
+            'returnDate',
+            'plannedBudget',
+            'notes',
+            'visibility',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == tripId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 120
+          && request.resource.data.destination is string
+          && request.resource.data.departureDate is timestamp
+          && request.resource.data.returnDate is timestamp
+          && request.resource.data.plannedBudget is number
+          && request.resource.data.plannedBudget >= 0
+          && request.resource.data.notes is string;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'destination',
+            'departureDate',
+            'returnDate',
+            'plannedBudget',
+            'notes',
+            'visibility',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.name is string
+          && request.resource.data.plannedBudget is number
+          && request.resource.data.plannedBudget >= 0;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      // Avaliações pós-encontro ("Como foi nosso encontro?"):
+      // Cada integrante só cria/atualiza sua própria resposta e não lê a resposta
+      // selada do parceiro antes que ambos respondam.
+      match /encounter_evaluations/{evalDocId} {
+        allow get: if canGetScopedDoc(coupleId) && (
+          resource == null ||
+          resource.data.visibility == 'shared' ||
+          resource.data.ownerUid == request.auth.uid ||
+          (
+            resource.data.encounterKey is string &&
+            exists(/databases/$(database)/documents/couples/$(coupleId)/encounter_evaluations/$(resource.data.encounterKey + '_' + request.auth.uid))
+          )
+        );
+        allow list: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.id == evalDocId
+          && request.resource.data.encounterKey is string
+          && evalDocId == (request.resource.data.encounterKey + '_' + request.auth.uid)
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.encounterKey == resource.data.encounterKey
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5;
+
+        allow delete: if isCoupleMember(coupleId) && resource.data.ownerUid == request.auth.uid;
+      }
+
+      // Solicitações de notificação push real processadas por Cloud Functions / FCM.
+      match /notification_requests/{reqId} {
+        allow get, list: if isCoupleMember(coupleId);
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.id == reqId
+          && request.resource.data.title is string
+          && request.resource.data.body is string;
+        allow update, delete: if false;
+      }
+
+      // =======================================================================
+      // ETAPA 2 — MARCOS/DATAS ESPECIAIS E GUIA DO PARCEIRO (Menor Privilégio)
+      // =======================================================================
+
+      match /special_dates/{dateId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'title',
+            'dateIso',
+            'category',
+            'description',
+            'isRecurringYearly',
+            'visibility',
+            'ownerUid',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.id == dateId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.dateIso is string
+          && request.resource.data.dateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.category in [
+            'relationship_start',
+            'birthday',
+            'anniversary',
+            'first_date',
+            'custom'
+          ]
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 500
+          && request.resource.data.isRecurringYearly is bool;
+
+        allow update: if isCoupleMember(coupleId)
+          && hasValidAuditOnUpdate()
+          && (
+            resource.data.visibility == 'shared'
+            || resource.data.ownerUid == request.auth.uid
+          )
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.visibility in ['shared', 'private']
+          && (
+            request.resource.data.visibility == 'shared'
+            || request.resource.data.ownerUid == request.auth.uid
+          )
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.dateIso is string
+          && request.resource.data.dateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.category in [
+            'relationship_start',
+            'birthday',
+            'anniversary',
+            'first_date',
+            'custom'
+          ]
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 500
+          && request.resource.data.isRecurringYearly is bool;
+
+        allow delete: if isCoupleMember(coupleId)
+          && (
+            resource.data.visibility == 'shared'
+            || resource.data.ownerUid == request.auth.uid
+          );
+      }
+
+      // Guia do Parceiro compartilhável: cada integrante escreve apenas no próprio doc.
+      // O parceiro só pode ler se `isSharedWithPartner == true`.
+      match /partner_guides/{ownerUid} {
+        allow get: if isCoupleMember(coupleId)
+          && (
+            request.auth.uid == ownerUid
+            || (resource != null && resource.data.isSharedWithPartner == true)
+          );
+
+        allow list: if isCoupleMember(coupleId)
+          && (
+            request.auth.uid == ownerUid
+            || resource.data.isSharedWithPartner == true
+          );
+
+        allow create, update: if isCoupleMember(coupleId)
+          && request.auth.uid == ownerUid
+          && request.resource.data.keys().hasOnly([
+            'ownerUid',
+            'shirtSize',
+            'pantsSize',
+            'shoeSize',
+            'favoriteFood',
+            'favoriteDrink',
+            'favoriteCoffee',
+            'preferences',
+            'allergies',
+            'importantNotes',
+            'isSharedWithPartner',
+            'updatedAt'
+          ])
+          && request.resource.data.ownerUid == ownerUid
+          && request.resource.data.shirtSize is string
+          && request.resource.data.shirtSize.size() <= 40
+          && request.resource.data.pantsSize is string
+          && request.resource.data.pantsSize.size() <= 40
+          && request.resource.data.shoeSize is string
+          && request.resource.data.shoeSize.size() <= 40
+          && request.resource.data.favoriteFood is string
+          && request.resource.data.favoriteFood.size() <= 160
+          && request.resource.data.favoriteDrink is string
+          && request.resource.data.favoriteDrink.size() <= 160
+          && request.resource.data.favoriteCoffee is string
+          && request.resource.data.favoriteCoffee.size() <= 160
+          && request.resource.data.preferences is string
+          && request.resource.data.preferences.size() <= 500
+          && request.resource.data.allergies is string
+          && request.resource.data.allergies.size() <= 300
+          && request.resource.data.importantNotes is string
+          && request.resource.data.importantNotes.size() <= 600
+          && request.resource.data.isSharedWithPartner is bool
+          && request.resource.data.updatedAt is timestamp;
+
+        allow delete: if isCoupleMember(coupleId)
+          && request.auth.uid == ownerUid;
+      }
+
+      // =======================================================================
+      // ETAPA 3 — LISTAS COMPARTILHADAS E WISHLIST COM RESERVA SECRETA
+      // =======================================================================
+
+      match /shared_lists/{listId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'title',
+            'description',
+            'category',
+            'visibility',
+            'ownerUid',
+            'createdBy',
+            'updatedBy',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == listId
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 400
+          && request.resource.data.category in [
+            'compras',
+            'mercado',
+            'casa',
+            'viagens',
+            'tarefas',
+            'personalizada'
+          ];
+
+        allow update: if isCoupleMember(coupleId)
+          && hasValidAuditOnUpdate()
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 400
+          && request.resource.data.category in [
+            'compras',
+            'mercado',
+            'casa',
+            'viagens',
+            'tarefas',
+            'personalizada'
+          ];
+
+        allow delete: if isCoupleMember(coupleId);
+
+        match /items/{itemId} {
+          allow get, list: if isCoupleMember(coupleId);
+
+          allow create: if isCoupleMember(coupleId)
+            && request.resource.data.keys().hasOnly([
+              'id',
+              'listId',
+              'title',
+              'quantity',
+              'notes',
+              'isCompleted',
+              'addedByUid',
+              'addedByName',
+              'completedByUid',
+              'createdAt',
+              'updatedAt'
+            ])
+            && request.resource.data.id == itemId
+            && request.resource.data.listId == listId
+            && request.resource.data.title is string
+            && request.resource.data.title.size() >= 1
+            && request.resource.data.title.size() <= 140
+            && request.resource.data.quantity is string
+            && request.resource.data.quantity.size() <= 40
+            && request.resource.data.notes is string
+            && request.resource.data.notes.size() <= 300
+            && request.resource.data.isCompleted is bool
+            && request.resource.data.addedByUid == request.auth.uid
+            && request.resource.data.addedByName is string
+            && request.resource.data.addedByName.size() >= 1
+            && request.resource.data.addedByName.size() <= 80
+            && (request.resource.data.completedByUid == null || request.resource.data.completedByUid == request.auth.uid)
+            && request.resource.data.createdAt is timestamp
+            && request.resource.data.updatedAt is timestamp;
+
+          allow update: if isCoupleMember(coupleId)
+            && request.resource.data.keys().hasOnly([
+              'id',
+              'listId',
+              'title',
+              'quantity',
+              'notes',
+              'isCompleted',
+              'addedByUid',
+              'addedByName',
+              'completedByUid',
+              'createdAt',
+              'updatedAt'
+            ])
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.listId == resource.data.listId
+            && request.resource.data.addedByUid == resource.data.addedByUid
+            && request.resource.data.addedByName == resource.data.addedByName
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.title is string
+            && request.resource.data.title.size() >= 1
+            && request.resource.data.title.size() <= 140
+            && request.resource.data.quantity is string
+            && request.resource.data.quantity.size() <= 40
+            && request.resource.data.notes is string
+            && request.resource.data.notes.size() <= 300
+            && request.resource.data.isCompleted is bool
+            && (request.resource.data.completedByUid == null || request.resource.data.completedByUid == request.auth.uid)
+            && request.resource.data.updatedAt is timestamp;
+
+          allow delete: if isCoupleMember(coupleId);
+        }
+      }
+
+      // Desejos públicos da Wishlist — NUNCA armazenam identidade do reservante.
+      match /wishlist_items/{wishId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && hasValidAuditOnCreate()
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'title',
+            'description',
+            'category',
+            'priority',
+            'estimatedPrice',
+            'externalLink',
+            'imageUrl',
+            'isSharedWish',
+            'ownerUid',
+            'ownerName',
+            'isReserved',
+            'createdBy',
+            'updatedBy',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == wishId
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.isReserved == false
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 500
+          && request.resource.data.category in [
+            'tecnologia',
+            'roupas',
+            'acessorios',
+            'experiencias',
+            'viagens',
+            'casa',
+            'outros'
+          ]
+          && request.resource.data.priority in ['low', 'medium', 'high']
+          && (request.resource.data.estimatedPrice == null || (request.resource.data.estimatedPrice is number && request.resource.data.estimatedPrice >= 0))
+          && request.resource.data.externalLink is string
+          && request.resource.data.externalLink.size() <= 500
+          && request.resource.data.imageUrl is string
+          && request.resource.data.imageUrl.size() <= 500
+          && request.resource.data.isSharedWish is bool
+          && request.resource.data.ownerName is string
+          && request.resource.data.ownerName.size() >= 1
+          && request.resource.data.ownerName.size() <= 80;
+
+        allow update: if isCoupleMember(coupleId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (
+            // RAMO A: Dono editando os metadados do próprio desejo (não altera isReserved)
+            (
+              request.auth.uid == resource.data.ownerUid
+              && hasValidAuditOnUpdate()
+              && request.resource.data.isReserved == resource.data.isReserved
+              && request.resource.data.title is string
+              && request.resource.data.title.size() >= 1
+              && request.resource.data.title.size() <= 120
+              && request.resource.data.description is string
+              && request.resource.data.description.size() <= 500
+              && request.resource.data.category in [
+                'tecnologia',
+                'roupas',
+                'acessorios',
+                'experiencias',
+                'viagens',
+                'casa',
+                'outros'
+              ]
+              && request.resource.data.priority in ['low', 'medium', 'high']
+              && (request.resource.data.estimatedPrice == null || (request.resource.data.estimatedPrice is number && request.resource.data.estimatedPrice >= 0))
+              && request.resource.data.externalLink is string
+              && request.resource.data.externalLink.size() <= 500
+              && request.resource.data.imageUrl is string
+              && request.resource.data.imageUrl.size() <= 500
+              && request.resource.data.isSharedWish is bool
+            )
+            ||
+            // RAMO B: Outro integrante reservando ou cancelando reserva atomicamente
+            // (altera APENAS isReserved, sem gravar UID nem alterar updatedBy)
+            (
+              request.auth.uid != resource.data.ownerUid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isReserved'])
+              && (
+                (
+                  resource.data.isReserved == false
+                  && request.resource.data.isReserved == true
+                  && existsAfter(/databases/$(database)/documents/couples/$(coupleId)/wishlist_reservations/$(wishId))
+                  && getAfter(/databases/$(database)/documents/couples/$(coupleId)/wishlist_reservations/$(wishId)).data.reservedByUid == request.auth.uid
+                )
+                ||
+                (
+                  resource.data.isReserved == true
+                  && request.resource.data.isReserved == false
+                  && exists(/databases/$(database)/documents/couples/$(coupleId)/wishlist_reservations/$(wishId))
+                  && get(/databases/$(database)/documents/couples/$(coupleId)/wishlist_reservations/$(wishId)).data.reservedByUid == request.auth.uid
+                  && !existsAfter(/databases/$(database)/documents/couples/$(coupleId)/wishlist_reservations/$(wishId))
+                )
+              )
+            )
+          );
+
+        allow delete: if isCoupleMember(coupleId)
+          && request.auth.uid == resource.data.ownerUid;
+      }
+
+      // Reservas secretas — ISOLAMENTO ESTRITO:
+      // - Somente o próprio reservante lê ou cancela sua reserva.
+      // - O dono do desejo NUNCA pode ler ou listar este documento.
+      // - Proibido reservar o próprio desejo (`wishOwnerUid != request.auth.uid`).
+      match /wishlist_reservations/{wishId} {
+        allow get: if isCoupleMember(coupleId)
+          && resource != null
+          && resource.data.reservedByUid == request.auth.uid
+          && resource.data.wishOwnerUid != request.auth.uid;
+
+        allow list: if isCoupleMember(coupleId)
+          && resource.data.reservedByUid == request.auth.uid
+          && resource.data.wishOwnerUid != request.auth.uid;
+
+        allow create: if isCoupleMember(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'wishId',
+            'wishOwnerUid',
+            'reservedByUid',
+            'createdAt'
+          ])
+          && request.resource.data.wishId == wishId
+          && request.resource.data.reservedByUid == request.auth.uid
+          && request.resource.data.wishOwnerUid is string
+          && request.resource.data.wishOwnerUid != request.auth.uid
+          && request.resource.data.createdAt is timestamp
+          && exists(/databases/$(database)/documents/couples/$(coupleId)/wishlist_items/$(wishId))
+          && get(/databases/$(database)/documents/couples/$(coupleId)/wishlist_items/$(wishId)).data.ownerUid == request.resource.data.wishOwnerUid
+          && get(/databases/$(database)/documents/couples/$(coupleId)/wishlist_items/$(wishId)).data.isReserved == false;
+
+        allow update: if false;
+
+        allow delete: if isCoupleMember(coupleId)
+          && resource.data.reservedByUid == request.auth.uid;
+      }
+
+      // =======================================================================
+      // ETAPA 4 — MEMÓRIAS DO CASAL (SOMENTE METADADOS LEVES, SEM STORAGE)
+      // =======================================================================
+
+      match /couple_memories/{memoryId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'title',
+            'description',
+            'eventDateIso',
+            'category',
+            'location',
+            'reactions',
+            'isFavorite',
+            'linkedSpecialDateId',
+            'hasLocalPhoto',
+            'localPhotoFileName',
+            'localPhotoOwnerUid',
+            'localPhotoSha256',
+            'createdByName',
+            'visibility',
+            'ownerUid',
+            'createdBy',
+            'updatedBy',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == memoryId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 1500
+          && request.resource.data.eventDateIso is string
+          && request.resource.data.eventDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.category in [
+            'primeiro_encontro',
+            'viagens',
+            'passeios',
+            'conquistas',
+            'datas_especiais',
+            'presentes',
+            'momentos_engracados',
+            'dia_a_dia',
+            'outros'
+          ]
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 120
+          && request.resource.data.reactions is map
+          && request.resource.data.isFavorite is bool
+          && (request.resource.data.linkedSpecialDateId == null || request.resource.data.linkedSpecialDateId is string)
+          && request.resource.data.hasLocalPhoto is bool
+          && request.resource.data.localPhotoFileName is string
+          && request.resource.data.localPhotoFileName.size() <= 160
+          && request.resource.data.localPhotoOwnerUid is string
+          && request.resource.data.localPhotoOwnerUid.size() <= 128
+          && request.resource.data.localPhotoSha256 is string
+          && request.resource.data.localPhotoSha256.size() <= 64
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() >= 1
+          && request.resource.data.createdByName.size() <= 80;
+
+        allow update: if isCoupleMember(coupleId)
+          && hasValidAuditOnUpdate()
+          && (
+            resource.data.visibility == 'shared'
+            || resource.data.ownerUid == request.auth.uid
+          )
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.visibility in ['shared', 'private']
+          && (
+            request.resource.data.visibility == 'shared'
+            || request.resource.data.ownerUid == request.auth.uid
+          )
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 1500
+          && request.resource.data.eventDateIso is string
+          && request.resource.data.eventDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.category in [
+            'primeiro_encontro',
+            'viagens',
+            'passeios',
+            'conquistas',
+            'datas_especiais',
+            'presentes',
+            'momentos_engracados',
+            'dia_a_dia',
+            'outros'
+          ]
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 120
+          && request.resource.data.reactions is map
+          && request.resource.data.isFavorite is bool
+          && (request.resource.data.linkedSpecialDateId == null || request.resource.data.linkedSpecialDateId is string)
+          && request.resource.data.hasLocalPhoto is bool
+          && request.resource.data.localPhotoFileName is string
+          && request.resource.data.localPhotoFileName.size() <= 160
+          && request.resource.data.localPhotoOwnerUid is string
+          && request.resource.data.localPhotoOwnerUid.size() <= 128
+          && request.resource.data.localPhotoSha256 is string
+          && request.resource.data.localPhotoSha256.size() <= 64;
+
+        allow delete: if isCoupleMember(coupleId)
+          && (
+            resource.data.visibility == 'shared'
+            || resource.data.ownerUid == request.auth.uid
+          );
+      }
+
+      // =======================================================================
+      // ETAPA 5 — EXPERIÊNCIAS E ATIVIDADES DO CASAL
+      // =======================================================================
+
+      match /couple_activities/{activityId} {
+        allow read: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'title',
+            'description',
+            'category',
+            'imageUrl',
+            'estimatedDurationMinutes',
+            'estimatedCost',
+            'location',
+            'plannedDateIso',
+            'linkedCalendarEventId',
+            'priority',
+            'status',
+            'suggestedByUid',
+            'suggestedByName',
+            'completedAt',
+            'visibility',
+            'ownerUid',
+            'createdBy',
+            'updatedBy',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == activityId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 800
+          && request.resource.data.category in [
+            'encontros_romanticos',
+            'gastronomia',
+            'passeios',
+            'viagens',
+            'filmes_e_series',
+            'jogos',
+            'atividades_em_casa',
+            'aventura',
+            'outros'
+          ]
+          && request.resource.data.imageUrl is string
+          && request.resource.data.imageUrl.size() <= 500
+          && request.resource.data.estimatedDurationMinutes is int
+          && request.resource.data.estimatedDurationMinutes >= 5
+          && request.resource.data.estimatedDurationMinutes <= 10080
+          && (request.resource.data.estimatedCost == null || (request.resource.data.estimatedCost is number && request.resource.data.estimatedCost >= 0))
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 140
+          && (
+            request.resource.data.plannedDateIso == null
+            || (request.resource.data.plannedDateIso is string && request.resource.data.plannedDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+          )
+          && (request.resource.data.linkedCalendarEventId == null || request.resource.data.linkedCalendarEventId is string)
+          && request.resource.data.priority in ['low', 'medium', 'high']
+          && request.resource.data.status in ['ideia', 'planejada', 'em_andamento', 'concluida']
+          && request.resource.data.suggestedByUid == request.auth.uid
+          && request.resource.data.suggestedByName is string
+          && request.resource.data.suggestedByName.size() >= 1
+          && request.resource.data.suggestedByName.size() <= 80
+          && (request.resource.data.completedAt == null || request.resource.data.completedAt is timestamp);
+
+        allow update: if isCoupleMember(coupleId)
+          && hasValidAuditOnUpdate()
+          && (
+            resource.data.visibility == 'shared'
+            || resource.data.ownerUid == request.auth.uid
+          )
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.suggestedByUid == resource.data.suggestedByUid
+          && request.resource.data.visibility in ['shared', 'private']
+          && (
+            request.resource.data.visibility == 'shared'
+            || request.resource.data.ownerUid == request.auth.uid
+          )
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 800
+          && request.resource.data.category in [
+            'encontros_romanticos',
+            'gastronomia',
+            'passeios',
+            'viagens',
+            'filmes_e_series',
+            'jogos',
+            'atividades_em_casa',
+            'aventura',
+            'outros'
+          ]
+          && request.resource.data.priority in ['low', 'medium', 'high']
+          && request.resource.data.status in ['ideia', 'planejada', 'em_andamento', 'concluida'];
+
+        allow delete: if isCoupleMember(coupleId)
+          && (
+            resource.data.visibility == 'shared'
+            || resource.data.ownerUid == request.auth.uid
+          );
+      }
+
+      // =======================================================================
+      // ETAPA 6 — COMUNICAÇÃO, CHAT DO CASAL, PRESENÇA E NOTIFICAÇÕES INTERNAS
+      // =======================================================================
+
+      match /couple_chat_messages/{messageId} {
+        allow read: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'senderUid',
+            'senderName',
+            'text',
+            'createdAt',
+            'editedAt',
+            'isDeleted',
+            'replyToMessageId',
+            'replyToSenderName',
+            'replyToPreview',
+            'reactions',
+            'favoritedByUids',
+            'readByUids',
+            'sharedContent'
+          ])
+          && request.resource.data.id == messageId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() >= 1
+          && request.resource.data.senderName.size() <= 80
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.isDeleted == false
+          && request.resource.data.reactions is map
+          && request.resource.data.favoritedByUids is list
+          && request.resource.data.readByUids is list;
+
+        // Autor pode editar o próprio texto ou marcar soft-delete;
+        // o parceiro só pode atualizar reações, favoritos e confirmação de leitura.
+        allow update: if isCoupleMember(coupleId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.senderUid == resource.data.senderUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (
+            (
+              resource.data.senderUid == request.auth.uid
+              && request.resource.data.text is string
+              && request.resource.data.text.size() >= 1
+              && request.resource.data.text.size() <= 2000
+              && request.resource.data.isDeleted is bool
+            )
+            ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'reactions',
+                'favoritedByUids',
+                'readByUids'
+              ])
+            )
+          );
+
+        allow delete: if isCoupleMember(coupleId)
+          && resource.data.senderUid == request.auth.uid;
+      }
+
+      match /partner_presence/{memberUid} {
+        allow read: if isCoupleMember(coupleId);
+
+        allow create, update: if isCoupleMember(coupleId)
+          && request.auth.uid == memberUid
+          && request.resource.data.keys().hasOnly([
+            'uid',
+            'isOnlineFlag',
+            'lastActiveAt',
+            'showLastActivity',
+            'updatedAt'
+          ])
+          && request.resource.data.uid == memberUid
+          && request.resource.data.isOnlineFlag is bool
+          && request.resource.data.lastActiveAt is timestamp
+          && request.resource.data.showLastActivity is bool
+          && request.resource.data.updatedAt is timestamp;
+
+        allow delete: if false;
+      }
+
+      match /in_app_notifications/{notificationId} {
+        allow read: if isCoupleMember(coupleId)
+          && resource.data.recipientUid == request.auth.uid;
+
+        allow create: if isCoupleMember(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'recipientUid',
+            'actorUid',
+            'actorName',
+            'type',
+            'title',
+            'body',
+            'dedupKey',
+            'targetRoute',
+            'targetRecordId',
+            'isRead',
+            'createdAt'
+          ])
+          && request.resource.data.id == notificationId
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.recipientUid is string
+          && request.resource.data.recipientUid != request.auth.uid
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 140
+          && request.resource.data.body is string
+          && request.resource.data.body.size() <= 300
+          && request.resource.data.isRead == false
+          && request.resource.data.createdAt is timestamp;
+
+        allow update: if isCoupleMember(coupleId)
+          && resource.data.recipientUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+          && request.resource.data.isRead is bool;
+
+        allow delete: if isCoupleMember(coupleId)
+          && resource.data.recipientUid == request.auth.uid;
+      }
+
+      // =======================================================================
+      // SUBCOLEÇÕES DA OUR AI (Fase 2 — Isolamento Estrito Individual vs Casal)
+      // =======================================================================
+
+      // 1) Mensagens do Chat Individual (estritamente privadas por integrante)
+      match /ai_private_messages/{msgId} {
+        allow get: if isCoupleMember(coupleId) && (
+          resource == null ||
+          (resource.data.visibility == 'private' && resource.data.ownerUid == request.auth.uid)
+        );
+        allow list: if isCoupleMember(coupleId)
+          && resource.data.visibility == 'private'
+          && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.visibility == 'private'
+          && request.resource.data.id == msgId
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'visibility',
+            'threadKind',
+            'senderUid',
+            'senderRole',
+            'senderName',
+            'text',
+            'replyToMessageId',
+            'attachmentJson',
+            'pendingActionJson',
+            'actionStatus',
+            'tokenUsageJson',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.threadKind == 'individual'
+          && request.resource.data.senderUid in [request.auth.uid, 'our_ai']
+          && request.resource.data.senderRole in ['partner_blue', 'partner_pink', 'assistant']
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() >= 1
+          && request.resource.data.senderName.size() <= 80
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 4000
+          && (
+            request.resource.data.actionStatus == null ||
+            request.resource.data.actionStatus in ['pending', 'confirmed', 'cancelled', 'failed']
+          );
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && resource.data.ownerUid == request.auth.uid
+          && resource.data.visibility == 'private'
+          && request.resource.data.visibility == 'private'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'actionStatus',
+            'pendingActionJson',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && (
+            request.resource.data.actionStatus == null ||
+            request.resource.data.actionStatus in ['pending', 'confirmed', 'cancelled', 'failed']
+          );
+
+        allow delete: if isCoupleMember(coupleId) && resource.data.ownerUid == request.auth.uid;
+      }
+
+      // 2) Mensagens do Chat Compartilhado (casal + OUR AI na mesma conversa)
+      match /ai_shared_messages/{msgId} {
+        allow get: if canGetScopedDoc(coupleId) && (
+          resource == null ||
+          resource.data.visibility == 'shared'
+        );
+        allow list: if isCoupleMember(coupleId)
+          && resource.data.visibility == 'shared';
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.id == msgId
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'visibility',
+            'threadKind',
+            'senderUid',
+            'senderRole',
+            'senderName',
+            'aiRequested',
+            'text',
+            'replyToMessageId',
+            'attachmentJson',
+            'pendingActionJson',
+            'actionStatus',
+            'tokenUsageJson',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.threadKind == 'shared'
+          && request.resource.data.senderUid in [request.auth.uid, 'our_ai']
+          && request.resource.data.senderRole in ['partner_blue', 'partner_pink', 'assistant']
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() >= 1
+          && request.resource.data.senderName.size() <= 80
+          && request.resource.data.aiRequested is bool
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 4000
+          && (
+            request.resource.data.actionStatus == null ||
+            request.resource.data.actionStatus in ['pending', 'confirmed', 'cancelled', 'failed']
+          );
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && resource.data.visibility == 'shared'
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'actionStatus',
+            'pendingActionJson',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && (
+            request.resource.data.actionStatus == null ||
+            request.resource.data.actionStatus in ['pending', 'confirmed', 'cancelled', 'failed']
+          );
+
+        allow delete: if canModifyScopedDoc(coupleId) && resource.data.visibility == 'shared';
+      }
+
+      // 3) Memória Individual Privada (isolada por ownerUid; nunca acessível ao parceiro)
+      match /ai_memories_private/{memId} {
+        allow get: if isCoupleMember(coupleId) && (
+          resource == null ||
+          (resource.data.visibility == 'private' && resource.data.ownerUid == request.auth.uid)
+        );
+        allow list: if isCoupleMember(coupleId)
+          && resource.data.visibility == 'private'
+          && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.visibility == 'private'
+          && request.resource.data.id == memId
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'visibility',
+            'category',
+            'content',
+            'sourceThreadKind',
+            'isPinned',
+            'confidence',
+            'lastUsedAt',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.category in ['preference', 'routine', 'finance_rule', 'relationship', 'goal_context', 'constraint']
+          && request.resource.data.content is string
+          && request.resource.data.content.size() >= 1
+          && request.resource.data.content.size() <= 280
+          && request.resource.data.sourceThreadKind == 'individual'
+          && request.resource.data.isPinned is bool
+          && request.resource.data.confidence is number
+          && request.resource.data.confidence >= 0
+          && request.resource.data.confidence <= 1
+          && request.resource.data.lastUsedAt is timestamp;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && resource.data.ownerUid == request.auth.uid
+          && resource.data.visibility == 'private'
+          && request.resource.data.visibility == 'private'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'category',
+            'content',
+            'isPinned',
+            'confidence',
+            'lastUsedAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.category in ['preference', 'routine', 'finance_rule', 'relationship', 'goal_context', 'constraint']
+          && request.resource.data.content is string
+          && request.resource.data.content.size() >= 1
+          && request.resource.data.content.size() <= 280
+          && request.resource.data.isPinned is bool
+          && request.resource.data.confidence is number
+          && request.resource.data.confidence >= 0
+          && request.resource.data.confidence <= 1
+          && request.resource.data.lastUsedAt is timestamp;
+
+        allow delete: if isCoupleMember(coupleId) && resource.data.ownerUid == request.auth.uid;
+      }
+
+      // 4) Memória Compartilhada do Casal (acessível e editável pelos dois integrantes)
+      match /ai_memories_shared/{memId} {
+        allow get: if canGetScopedDoc(coupleId) && (
+          resource == null ||
+          resource.data.visibility == 'shared'
+        );
+        allow list: if isCoupleMember(coupleId)
+          && resource.data.visibility == 'shared';
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.id == memId
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'visibility',
+            'category',
+            'content',
+            'sourceThreadKind',
+            'isPinned',
+            'confidence',
+            'lastUsedAt',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.category in ['preference', 'routine', 'finance_rule', 'relationship', 'goal_context', 'constraint']
+          && request.resource.data.content is string
+          && request.resource.data.content.size() >= 1
+          && request.resource.data.content.size() <= 280
+          && request.resource.data.sourceThreadKind in ['individual', 'shared']
+          && request.resource.data.isPinned is bool
+          && request.resource.data.confidence is number
+          && request.resource.data.confidence >= 0
+          && request.resource.data.confidence <= 1
+          && request.resource.data.lastUsedAt is timestamp;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && resource.data.visibility == 'shared'
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'category',
+            'content',
+            'isPinned',
+            'confidence',
+            'lastUsedAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.category in ['preference', 'routine', 'finance_rule', 'relationship', 'goal_context', 'constraint']
+          && request.resource.data.content is string
+          && request.resource.data.content.size() >= 1
+          && request.resource.data.content.size() <= 280
+          && request.resource.data.isPinned is bool
+          && request.resource.data.confidence is number
+          && request.resource.data.confidence >= 0
+          && request.resource.data.confidence <= 1
+          && request.resource.data.lastUsedAt is timestamp;
+
+        allow delete: if canModifyScopedDoc(coupleId) && resource.data.visibility == 'shared';
+      }
+
+      // 5) Resumos rolantes de contexto por thread ('shared' ou 'private_<uid>')
+      match /ai_thread_summaries/{summaryId} {
+        allow get: if canGetScopedDoc(coupleId);
+        allow list: if canReadScopedDoc(coupleId);
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.id == summaryId
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'visibility',
+            'threadKind',
+            'summaryText',
+            'coveredMessageCount',
+            'lastMessageCreatedAt',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && (
+            (request.resource.data.visibility == 'shared' && summaryId == 'shared' && request.resource.data.threadKind == 'shared') ||
+            (request.resource.data.visibility == 'private' && summaryId == ('private_' + request.auth.uid) && request.resource.data.threadKind == 'individual')
+          )
+          && request.resource.data.summaryText is string
+          && request.resource.data.summaryText.size() <= 3000
+          && request.resource.data.coveredMessageCount is int
+          && request.resource.data.coveredMessageCount >= 0
+          && request.resource.data.lastMessageCreatedAt is timestamp;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && request.resource.data.visibility == resource.data.visibility
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'summaryText',
+            'coveredMessageCount',
+            'lastMessageCreatedAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.summaryText is string
+          && request.resource.data.summaryText.size() <= 3000
+          && request.resource.data.coveredMessageCount is int
+          && request.resource.data.coveredMessageCount >= resource.data.coveredMessageCount
+          && request.resource.data.lastMessageCreatedAt is timestamp;
+
+        allow delete: if canModifyScopedDoc(coupleId);
+      }
+
+      // 6) Contabilização mensal de uso, tokens e custo estimado (monotônica / não deletável)
+      match /ai_usage_monthly/{monthKey} {
+        allow get: if canGetScopedDoc(coupleId) && (
+          resource == null ||
+          resource.data.visibility == 'shared'
+        );
+        allow list: if isCoupleMember(coupleId)
+          && resource.data.visibility == 'shared';
+
+        allow create: if hasValidScopedBaseOnCreate(coupleId)
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.id == monthKey
+          && monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'ownerUid',
+            'visibility',
+            'monthKey',
+            'requestCount',
+            'inputTokens',
+            'cachedInputTokens',
+            'outputTokens',
+            'reasoningTokens',
+            'estimatedCostUsd',
+            'estimatedCostBrl',
+            'byMemberJson',
+            'lastModelUsed',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.monthKey == monthKey
+          && request.resource.data.requestCount is int
+          && request.resource.data.requestCount >= 0
+          && request.resource.data.inputTokens is int
+          && request.resource.data.inputTokens >= 0
+          && request.resource.data.cachedInputTokens is int
+          && request.resource.data.cachedInputTokens >= 0
+          && request.resource.data.outputTokens is int
+          && request.resource.data.outputTokens >= 0
+          && request.resource.data.reasoningTokens is int
+          && request.resource.data.reasoningTokens >= 0
+          && request.resource.data.estimatedCostUsd is number
+          && request.resource.data.estimatedCostUsd >= 0
+          && request.resource.data.estimatedCostBrl is number
+          && request.resource.data.estimatedCostBrl >= 0
+          && request.resource.data.byMemberJson is string
+          && request.resource.data.lastModelUsed is string;
+
+        allow update: if hasValidScopedBaseOnUpdate(coupleId)
+          && resource.data.visibility == 'shared'
+          && request.resource.data.visibility == 'shared'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'requestCount',
+            'inputTokens',
+            'cachedInputTokens',
+            'outputTokens',
+            'reasoningTokens',
+            'estimatedCostUsd',
+            'estimatedCostBrl',
+            'byMemberJson',
+            'lastModelUsed',
+            'updatedBy',
+            'updatedAt'
+          ])
+          && request.resource.data.requestCount is int
+          && request.resource.data.requestCount >= resource.data.requestCount
+          && request.resource.data.inputTokens is int
+          && request.resource.data.inputTokens >= resource.data.inputTokens
+          && request.resource.data.cachedInputTokens is int
+          && request.resource.data.cachedInputTokens >= resource.data.cachedInputTokens
+          && request.resource.data.outputTokens is int
+          && request.resource.data.outputTokens >= resource.data.outputTokens
+          && request.resource.data.reasoningTokens is int
+          && request.resource.data.reasoningTokens >= resource.data.reasoningTokens
+          && request.resource.data.estimatedCostUsd is number
+          && request.resource.data.estimatedCostUsd >= resource.data.estimatedCostUsd
+          && request.resource.data.estimatedCostBrl is number
+          && request.resource.data.estimatedCostBrl >= resource.data.estimatedCostBrl
+          && request.resource.data.byMemberJson is string
+          && request.resource.data.lastModelUsed is string;
+
+        allow delete: if false;
+      }
+    }
+
+    // =========================================================================
+    // 3. INVITATIONS (/invitations/{inviteCode})
+    // =========================================================================
+    match /invitations/{inviteCode} {
+      // Listagem estritamente restrita ao próprio criador do convite
+      allow list: if isSignedIn()
+        && resource.data.createdBy == request.auth.uid;
+
+      // Leitura individual pelo código exato
+      allow get: if isSignedIn() && (
+        resource.data.createdBy == request.auth.uid ||
+        resource.data.usedBy == request.auth.uid ||
+        (
+          resource.data.status == 'pending'
+          && request.time < resource.data.expiresAt
+          && (
+            resource.data.targetEmail == null ||
+            resource.data.targetEmail == request.auth.token.email
+          )
+        )
+      );
+
+      allow create: if isSignedIn()
+        && hasValidAuditOnCreate()
+        && inviteCode.size() >= 10
+        && inviteCode.size() <= 40
+        && request.resource.data.keys().hasOnly([
+          'code',
+          'coupleId',
+          'coupleName',
+          'creatorName',
+          'targetEmail',
+          'status',
+          'usedBy',
+          'usedAt',
+          'expiresAt',
+          'createdBy',
+          'createdAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.code == inviteCode
+        && request.resource.data.coupleId is string
+        && request.resource.data.coupleName is string
+        && request.resource.data.creatorName is string
+        && (request.resource.data.targetEmail == null || request.resource.data.targetEmail is string)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.usedBy == null
+        && request.resource.data.usedAt == null
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && get(couplePath(request.resource.data.coupleId)).data.ownerUid == request.auth.uid
+        && get(couplePath(request.resource.data.coupleId)).data.memberUids.size() == 1
+        && getAfter(couplePath(request.resource.data.coupleId)).data.activeInviteCode == inviteCode;
+
+      allow update: if isSignedIn()
+        && hasValidAuditOnUpdate()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'usedBy',
+          'usedAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && (
+          // Aceite atômico de uso único pelo 2º integrante
+          (
+            request.auth.uid != resource.data.createdBy
+            && request.time < resource.data.expiresAt
+            && (
+              resource.data.targetEmail == null ||
+              resource.data.targetEmail == request.auth.token.email
+            )
+            && request.resource.data.status == 'accepted'
+            && request.resource.data.usedBy == request.auth.uid
+            && request.resource.data.usedAt is timestamp
+            && isValidAtomicInviteAcceptance(resource.data.coupleId)
+          )
+          ||
+          // Revogação pelo criador
+          (
+            request.auth.uid == resource.data.createdBy
+            && request.resource.data.status == 'revoked'
+            && request.resource.data.usedBy == null
+            && request.resource.data.usedAt == null
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 4. COUPLE_MEMBERS (/couple_members/{memberDocId})
+    // =========================================================================
+    match /couple_members/{memberDocId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isCoupleMember(resource.data.coupleId)
+      );
+
+      allow create: if isSignedIn()
+        && hasValidAuditOnCreate()
+        && request.resource.data.keys().hasOnly([
+          'coupleId',
+          'userId',
+          'role',
+          'displayName',
+          'partnerTheme',
+          'createdBy',
+          'createdAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.coupleId is string
+        && request.resource.data.userId == request.auth.uid
+        && memberDocId == (request.resource.data.coupleId + '_' + request.auth.uid)
+        && request.resource.data.displayName is string
+        && request.resource.data.partnerTheme in ['blue', 'pink']
+        && isValidMemberCreation(request.resource.data.coupleId, request.resource.data.role);
+
+      allow update: if isSignedIn()
+        && hasValidAuditOnUpdate()
+        && resource.data.userId == request.auth.uid
+        && isCoupleMember(resource.data.coupleId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'partnerTheme',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.partnerTheme in ['blue', 'pink'];
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 5. ACTIVITY_LOGS (/activity_logs/{logId})
+    // =========================================================================
+    match /activity_logs/{logId} {
+      allow read: if isSignedIn()
+        && isCoupleMember(resource.data.coupleId)
+        && (
+          resource.data.visibility == 'shared' ||
+          resource.data.visibility == 'individual_transparent' ||
+          (resource.data.visibility == 'private' && resource.data.ownerUid == request.auth.uid)
+        );
+
+      allow create: if isSignedIn()
+        && hasValidAuditOnCreate()
+        && request.resource.data.keys().hasOnly([
+          'id',
+          'coupleId',
+          'ownerUid',
+          'actionTitle',
+          'moduleName',
+          'visibility',
+          'createdBy',
+          'createdAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.id == logId
+        && request.resource.data.coupleId is string
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.actionTitle is string
+        && request.resource.data.actionTitle.size() >= 2
+        && request.resource.data.actionTitle.size() <= 160
+        && request.resource.data.moduleName is string
+        && isValidVisibility(request.resource.data.visibility)
+        && (
+          isCoupleMember(request.resource.data.coupleId) ||
+          isCoupleMemberAfter(request.resource.data.coupleId)
+        );
+
+      allow update, delete: if false;
+    }
+
+    // Negação explícita padrão
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

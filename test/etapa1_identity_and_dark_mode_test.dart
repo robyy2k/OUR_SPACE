@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_space/app.dart';
+import 'package:our_space/core/theme/app_colors.dart';
+import 'package:our_space/core/theme/app_theme.dart';
+import 'package:our_space/core/theme/app_theme_controller.dart';
+import 'package:our_space/core/widgets/our_space_logo.dart';
+
+void main() {
+  tearDown(() {
+    AppThemeController.instance.resetToDefault();
+  });
+
+  test('1. Paleta oficial OUR SPACE preserva Azul #397BFA, Rosa #F078B5 e Dark Mode #101B38', () {
+    expect(AppColors.primaryBlue, const Color(0xFF397BFA));
+    expect(AppColors.primaryPink, const Color(0xFFF078B5));
+    expect(AppColors.darkNavyBackground, const Color(0xFF101B38));
+
+    final dark = AppTheme.darkTheme;
+    expect(dark.brightness, Brightness.dark);
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF101B38));
+    expect(dark.colorScheme.primary, const Color(0xFF397BFA));
+    expect(dark.colorScheme.secondary, const Color(0xFFF078B5));
+  });
+
+  testWidgets(
+    '2. Logotipo exclusivo OUR SPACE e alternância Claro/Escuro #101B38 funcionam ao vivo na Home',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const OurSpaceApp());
+      await tester.pumpAndSettle();
+
+      // Verifica presença do logotipo exclusivo
+      expect(find.byType(OurSpaceLogo), findsOneWidget);
+
+      // Inicia em Light Mode
+      final lightContext = tester.element(find.byType(OurSpaceLogo));
+      expect(Theme.of(lightContext).brightness, Brightness.light);
+
+      // Alterna para Dark Mode (#101B38) tocando no botão do cabeçalho
+      final toggleBtn = find.byKey(const ValueKey('theme_mode_toggle_btn'));
+      expect(toggleBtn, findsOneWidget);
+      await tester.tap(toggleBtn);
+      await tester.pumpAndSettle();
+
+      final darkContext = tester.element(find.byType(OurSpaceLogo));
+      expect(Theme.of(darkContext).brightness, Brightness.dark);
+      expect(
+        Theme.of(darkContext).scaffoldBackgroundColor,
+        const Color(0xFF101B38),
+      );
+
+      // Volta para Light Mode
+      await tester.tap(toggleBtn);
+      await tester.pumpAndSettle();
+      final restoredContext = tester.element(find.byType(OurSpaceLogo));
+      expect(Theme.of(restoredContext).brightness, Brightness.light);
+    },
+  );
+
+  testWidgets(
+    '3. Layout responsivo em 320px renderiza sem overflow no Dark Mode #101B38',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const OurSpaceApp(
+          themeModeOverride: ThemeMode.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(OurSpaceLogo), findsOneWidget);
+      expect(find.text('OUR SPACE'), findsOneWidget);
+    },
+  );
+}

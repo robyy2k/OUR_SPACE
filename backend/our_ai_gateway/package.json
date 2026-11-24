@@ -1,0 +1,22 @@
+{
+  "name": "our-space-ai-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Edge Gateway Web-Standard (Cloudflare Workers Free Tier) da OUR AI para o OUR SPACE",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/gateway.test.ts test/miniflare_workerd.test.ts",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
+  },
+  "dependencies": {
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261110.1",
+    "miniflare": "^5.20261110.1-beta",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.160.1"
+  }
+}

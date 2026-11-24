@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1073744183431",
+    "project_id": "our-space-20d65",
+    "storage_bucket": "our-space-20d65.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1073744183431:android:903d0c50faec1c4b4b7822",
+        "android_client_info": {
+          "package_name": "br.com.ourspace.our_space"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCCJRCwYt87rx4lQMEWe3pnW9Bj6kMAriM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

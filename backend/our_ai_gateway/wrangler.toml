@@ -1,0 +1,59 @@
+# Cloudflare Workers Free Tier — Gateway OUR AI (OUR SPACE)
+# Arquitetura Web-Standard portável; não utiliza Firebase Blaze nem expõe segredos no APK.
+
+name = "our-space-ai-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "our-space-20d65"
+FIREBASE_PROJECT_NUMBER = "1073744183431"
+
+# Provedor oficial Google Gemini ativo (modo simulado mantido apenas como fallback explícito de desenvolvimento).
+AI_PROVIDER_MODE = "gemini_live"
+ALLOW_LIVE_AI = "true"
+# Modo "monitor" valida criptograficamente todo token App Check enviado (rejeitando tokens inválidos),
+# mas permite requisições autenticadas com Firebase ID Token válido caso o Play Integrity entre em cooldown
+# em APKs instalados via sideload fora da Google Play. Mude para "strict" após cadastrar o SHA-256 no Play Integrity.
+APP_CHECK_ENFORCEMENT_MODE = "monitor"
+
+# Modelo comprovado com a chave real (45 ferramentas): 200 em ~1-1,6 s. gemini-2.5-* retornam 404 nesta chave;
+# gemini-3.5-flash/3.6-flash levam 13-45 s (raciocínio interno); gemini-pro/4-* retornam 429 (sem cota).
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+# Vazio => a única nova tentativa após 503 repete o mesmo modelo comprovado. Só é usado como alternativa em 404.
+GEMINI_FALLBACK_MODELS = ""
+# Prazos: total 40 s, 25 s por tentativa, no máximo 2 tentativas, backoff curto de ~0,9 s, sem retry após timeout.
+GEMINI_TIMEOUT_MS = "40000"
+GEMINI_ATTEMPT_TIMEOUT_MS = "25000"
+GEMINI_RETRY_BACKOFF_MS = "900"
+GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+
+# Preços de referência Gemini 2.5 Flash (USD por 1M tokens — apenas para métricas informativas, sem bloqueio)
+GEMINI_INPUT_COST_PER_1M = "0.15"
+GEMINI_CACHED_INPUT_COST_PER_1M = "0.0375"
+GEMINI_OUTPUT_COST_PER_1M = "0.60"
+USD_TO_BRL_RATE = "6.10"
+
+# Controles técnicos anti-abuso por requisição (sem teto financeiro mensal interno)
+MAX_RPM_PER_UID = "8"
+MAX_DAILY_REQUESTS_PER_UID = "60"
+MAX_DAILY_REQUESTS_PER_COUPLE = "120"
+MAX_OUTPUT_TOKENS = "1500"
+
+[[kv_namespaces]]
+binding = "AI_GATEWAY_KV"
+id = "bed50cf511d5455fb1c4af3e00ec99df"
+
+# Coordenador transacional global de requisições, concorrência e idempotência com SQLite em Durable Object
+# Compatível com Cloudflare Workers Free Tier (`new_sqlite_classes`).
+[[durable_objects.bindings]]
+name = "AI_BUDGET_DO"
+class_name = "OurAiBudgetCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OurAiBudgetCoordinator"]
+
+# IMPORTANTE: NUNCA coloque GEMINI_API_KEY neste arquivo, no Flutter, no APK ou no Firebase!
+# Defina exclusivamente via secret criptografado no Cloudflare Worker:
+#   npx wrangler secret put GEMINI_API_KEY

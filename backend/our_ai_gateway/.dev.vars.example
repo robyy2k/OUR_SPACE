@@ -1,0 +1,5 @@
+# Copie para `.dev.vars` apenas localmente (arquivo `.dev.vars` está no .gitignore).
+AI_PROVIDER_MODE=simulated
+ALLOW_LIVE_OPENAI=false
+# Defina apenas quando for testar localmente com chave autorizada:
+# OPENAI_API_KEY=sk-proj-substituir-apenas-no-ambiente-local

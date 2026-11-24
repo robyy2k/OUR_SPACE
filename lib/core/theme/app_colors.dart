@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+
+/// Paleta oficial clara e delicada do projeto OUR SPACE
+/// (inspirada na linguagem visual editorial suave, floral e limpa).
+abstract final class AppColors {
+  /// Fundo branco rosado muito suave para as telas: #FFF8FB
+  static const Color softBlushBackground = Color(0xFFFFF8FB);
+
+  /// Rosa pastel oficial: #FCE8F0
+  static const Color pastelPink = Color(0xFFFCE8F0);
+
+  /// Azul suave oficial: #E7EEFF
+  static const Color softBlue = Color(0xFFE7EEFF);
+
+  /// Branco puro para cards e superfícies: #FFFFFF
+  static const Color pureWhite = Color(0xFFFFFFFF);
+
+  /// Azul principal: #397BFA
+  static const Color primaryBlue = Color(0xFF397BFA);
+
+  /// Rosa principal: #F078B5
+  static const Color primaryPink = Color(0xFFF078B5);
+
+  /// Texto escuro principal (ameixa/chumbo suave): #493B50
+  static const Color textPrimary = Color(0xFF493B50);
+
+  /// Texto secundário suave: #85748D
+  static const Color textSecondary = Color(0xFF85748D);
+
+  /// Borda muito leve para divisores e contornos: #F3E5ED
+  static const Color subtleBorder = Color(0xFFF3E5ED);
+
+  // =========================================================================
+  // PALETA OFICIAL DARK MODE OUR SPACE (#101B38)
+  // =========================================================================
+
+  /// Fundo principal do Dark Mode oficial: #101B38
+  static const Color darkNavyBackground = Color(0xFF101B38);
+
+  /// Superfície de cards no Dark Mode: #17254A
+  static const Color darkCardSurface = Color(0xFF17254A);
+
+  /// Superfície elevada (sheets, barra inferior, pills) no Dark Mode: #1E305E
+  static const Color darkElevatedSurface = Color(0xFF1E305E);
+
+  /// Borda sutil no Dark Mode: #283D72
+  static const Color darkSubtleBorder = Color(0xFF283D72);
+
+  /// Texto principal no Dark Mode: #F3F6FF
+  static const Color darkTextPrimary = Color(0xFFF3F6FF);
+
+  /// Texto secundário no Dark Mode: #A7B6D9
+  static const Color darkTextSecondary = Color(0xFFA7B6D9);
+
+  /// Azul suave no Dark Mode
+  static const Color darkSoftBlue = Color(0xFF1B3060);
+
+  /// Rosa suave no Dark Mode
+  static const Color darkSoftPink = Color(0xFF352047);
+
+  /// Sombra natural para cards no Dark Mode
+  static const List<BoxShadow> darkCardShadow = [
+    BoxShadow(
+      color: Color(0x40050A18),
+      blurRadius: 20,
+      spreadRadius: 0,
+      offset: Offset(0, 6),
+    ),
+  ];
+
+  // =========================================================================
+  // HELPERS SENSÍVEIS AO TEMA ATIVO (LIGHT / DARK)
+  // =========================================================================
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  static Color backgroundOf(BuildContext context) =>
+      isDark(context) ? darkNavyBackground : softBlushBackground;
+
+  static Color surfaceOf(BuildContext context) =>
+      isDark(context) ? darkCardSurface : pureWhite;
+
+  static Color elevatedSurfaceOf(BuildContext context) =>
+      isDark(context) ? darkElevatedSurface : pureWhite;
+
+  static Color borderOf(BuildContext context) =>
+      isDark(context) ? darkSubtleBorder : subtleBorder;
+
+  static Color textPrimaryOf(BuildContext context) =>
+      isDark(context) ? darkTextPrimary : textPrimary;
+
+  static Color textSecondaryOf(BuildContext context) =>
+      isDark(context) ? darkTextSecondary : textSecondary;
+
+  static Color softBlueOf(BuildContext context) =>
+      isDark(context) ? darkSoftBlue : softBlue;
+
+  static Color softPinkOf(BuildContext context) =>
+      isDark(context) ? darkSoftPink : pastelPink;
+
+  static List<BoxShadow> cardShadowOf(BuildContext context) =>
+      isDark(context) ? darkCardShadow : softCardShadow;
+
+  /// Sombra natural e leve para cards brancos
+  static const List<BoxShadow> softCardShadow = [
+    BoxShadow(
+      color: Color(0x12493B50),
+      blurRadius: 22,
+      spreadRadius: 0,
+      offset: Offset(0, 7),
+    ),
+    BoxShadow(
+      color: Color(0x0AF078B5),
+      blurRadius: 10,
+      spreadRadius: 0,
+      offset: Offset(0, 2),
+    ),
+  ];
+
+  /// Sombra circular destacada para o medalhão central
+  static const List<BoxShadow> medallionShadow = [
+    BoxShadow(
+      color: Color(0x1C493B50),
+      blurRadius: 30,
+      spreadRadius: 2,
+      offset: Offset(0, 10),
+    ),
+    BoxShadow(
+      color: Color(0x1AF078B5),
+      blurRadius: 18,
+      spreadRadius: 0,
+      offset: Offset(0, 4),
+    ),
+  ];
+
+  /// Compatibilidade semântica com referências antigas e componentes
+  static const Color navyBackground = softBlushBackground;
+  static const Color secondaryBackground = pureWhite;
+  static const Color cardWhite = pureWhite;
+  static const Color backgroundSnowPink = softBlushBackground;
+  static const Color borderSoftRose = subtleBorder;
+  static const Color textMuted = textSecondary;
+  static const Color successMint = Color(0xFF4DB6AC);
+  static const Color alertCoral = Color(0xFFE57373);
+  static const Color cardSurface = pureWhite;
+  static const Color cardBorder = subtleBorder;
+  static const Color softPinkCard = softBlushBackground;
+  static const Color softBlueCard = softBlue;
+  static const Color softPinkPill = pastelPink;
+  static const Color softBluePill = softBlue;
+  static const Color dangerCoral = alertCoral;
+  static const Color warningAmber = Color(0xFFF4A261);
+
+  /// Gradiente suave pastel (Rosa pastel -> Azul suave)
+  static const LinearGradient softPastelGradient = LinearGradient(
+    colors: [pastelPink, softBlue],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  /// Gradiente de acento delicado (Azul principal -> Rosa principal)
+  static const LinearGradient coupleGradient = LinearGradient(
+    colors: [primaryBlue, primaryPink],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static LinearGradient subtleSurfaceGradient = const LinearGradient(
+    colors: [pastelPink, softBlue],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+}

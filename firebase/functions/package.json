@@ -1,0 +1,12 @@
+{
+  "name": "our-space-cloud-functions",
+  "description": "Cloud Functions e FCM para notificacoes reais e avaliacoes pos-encontro do OUR SPACE",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0"
+  }
+}

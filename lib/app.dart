@@ -1,0 +1,34 @@
+import 'package:flutter/material.dart';
+import 'core/models/couple_preview_state.dart';
+import 'core/navigation/main_navigation_shell.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/app_theme_controller.dart';
+
+/// Widget raiz do aplicativo OUR SPACE.
+class OurSpaceApp extends StatelessWidget {
+  const OurSpaceApp({
+    super.key,
+    this.controller,
+    this.themeModeOverride,
+  });
+
+  final CoupleWorkspaceController? controller;
+  final ThemeMode? themeModeOverride;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppThemeController.instance,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'OUR SPACE',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeModeOverride ?? AppThemeController.instance.themeMode,
+          home: MainNavigationShell(controller: controller),
+        );
+      },
+    );
+  }
+}
