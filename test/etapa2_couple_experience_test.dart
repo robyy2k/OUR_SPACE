@@ -8,6 +8,7 @@ import 'package:our_space/features/couple_experience/data/models/partner_guide_m
 import 'package:our_space/features/couple_experience/data/models/special_date_model.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/partner_guide_screen.dart';
+import 'package:our_space/features/planning/presentation/screens/planning_overview_screen.dart';
 
 void main() {
   group('Etapa 2 — 1. Contador de dias juntos e fusos horários', () {
@@ -314,6 +315,121 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // Desmonta e descarta controller antes do teardown de invariantes de Timer
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      },
+    );
+  });
+
+  group(
+      'Etapa 2 — 6. Sincronização Unificada da Data de Início do Relacionamento (Home, Datas Especiais e Planejamento)',
+      () {
+    test(
+      '1 & 2. Salvar marco SpecialDateCategory.relationshipStart sincroniza relationshipStartDateIso e vice-versa sem duplicar',
+      () async {
+        final workspace = CoupleWorkspaceController();
+        addTearDown(workspace.dispose);
+        final exp = workspace.coupleExperienceController;
+
+        expect(exp.relationshipStartDateIso, isNull);
+
+        // 1) Criar marco categoria "Início do namoro" em Datas Especiais atualiza relationshipStartDateIso
+        final milestone1 = await exp.saveSpecialDate(
+          title: 'Início do namoro',
+          date: DateTime(2022, 5, 14),
+          category: SpecialDateCategory.relationshipStart,
+          actorUid: workspace.activeViewer.uid,
+        );
+        expect(exp.relationshipStartDateIso, '2022-05-14');
+        expect(
+          exp
+              .visibleSpecialDatesFor(workspace.activeViewer.uid)
+              .where((d) => d.category == SpecialDateCategory.relationshipStart)
+              .length,
+          1,
+        );
+
+        // 2) Salvar novo marco da mesma categoria sem existingId reutiliza o existente (sem duplicar) e atualiza a data
+        final milestone2 = await exp.saveSpecialDate(
+          title: 'Nosso início oficial',
+          date: DateTime(2022, 6, 12),
+          category: SpecialDateCategory.relationshipStart,
+          actorUid: workspace.activeViewer.uid,
+        );
+        expect(milestone2.id, milestone1.id);
+        expect(exp.relationshipStartDateIso, '2022-06-12');
+        expect(
+          exp
+              .visibleSpecialDatesFor(workspace.activeViewer.uid)
+              .where((d) => d.category == SpecialDateCategory.relationshipStart)
+              .length,
+          1,
+        );
+
+        // 3) Alterar via setRelationshipStartDate atualiza também o marco existente em Datas Especiais
+        await exp.setRelationshipStartDate(
+          date: DateTime(2021, 10, 20),
+          actorUid: workspace.activeViewer.uid,
+        );
+        expect(exp.relationshipStartDateIso, '2021-10-20');
+        final syncedMilestones = exp
+            .visibleSpecialDatesFor(workspace.activeViewer.uid)
+            .where((d) => d.category == SpecialDateCategory.relationshipStart)
+            .toList();
+        expect(syncedMilestones.length, 1);
+        expect(syncedMilestones.first.dateIso, '2021-10-20');
+      },
+    );
+
+    testWidgets(
+      '3. Aba Planejamento exibe atalho discreto para Data de Início do Relacionamento e abre modal de edição',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final controller = CoupleWorkspaceController();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PlanningOverviewScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final bannerFinder = find.byKey(
+          const ValueKey('planning_relationship_start_date_banner'),
+        );
+        expect(bannerFinder, findsOneWidget);
+        expect(find.text('Data de início do relacionamento'), findsOneWidget);
+
+        // Toca no atalho na aba Planejamento para abrir o modal
+        await tester.tap(bannerFinder);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Início do relacionamento'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('save_relationship_date_btn')),
+          findsOneWidget,
+        );
+
+        // Fecha o modal e atualiza a data para confirmar reflexo imediato no banner do Planejamento
+        Navigator.of(tester.element(find.text('Início do relacionamento')))
+            .pop();
+        await tester.pumpAndSettle();
+
+        await controller.coupleExperienceController.setRelationshipStartDate(
+          date: DateTime(2023, 8, 15),
+          actorUid: controller.activeViewer.uid,
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Início do relacionamento: 15/08/2023'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
         await tester.pumpWidget(const SizedBox.shrink());
         controller.dispose();
       },

@@ -444,6 +444,8 @@ Future<void> _showSpecialDateFormDialog({
   bool isRecurringYearly = existing?.isRecurringYearly ?? true;
   VisibilityScope visibility =
       existing?.audit.visibility ?? VisibilityScope.shared;
+  bool isSaving = false;
+  String? errorMessage;
 
   await showDialog<void>(
     context: context,
@@ -458,6 +460,28 @@ Future<void> _showSpecialDateFormDialog({
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (errorMessage != null) ...[
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.alertCoral.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.alertCoral.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Text(
+                        errorMessage!,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(ctx),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                   TextField(
                     key: const ValueKey('special_date_title_field'),
                     controller: titleCtrl,
@@ -543,7 +567,7 @@ Future<void> _showSpecialDateFormDialog({
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
+                onPressed: isSaving ? null : () => Navigator.of(ctx).pop(),
                 child: const Text('Cancelar'),
               ),
               FilledButton(
@@ -552,21 +576,47 @@ Future<void> _showSpecialDateFormDialog({
                   backgroundColor: AppColors.primaryBlue,
                   foregroundColor: Colors.white,
                 ),
-                onPressed: () async {
-                  if (titleCtrl.text.trim().isEmpty) return;
-                  await controller.coupleExperienceController.saveSpecialDate(
-                    existingId: existing?.id,
-                    title: titleCtrl.text.trim(),
-                    date: selectedDate,
-                    category: selectedCategory,
-                    description: descCtrl.text.trim(),
-                    isRecurringYearly: isRecurringYearly,
-                    visibility: visibility,
-                    actorUid: controller.activeViewer.uid,
-                  );
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-                child: const Text('Salvar'),
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        if (titleCtrl.text.trim().isEmpty) return;
+                        setDialogState(() {
+                          isSaving = true;
+                          errorMessage = null;
+                        });
+                        try {
+                          await controller.coupleExperienceController
+                              .saveSpecialDate(
+                            existingId: existing?.id,
+                            title: titleCtrl.text.trim(),
+                            date: selectedDate,
+                            category: selectedCategory,
+                            description: descCtrl.text.trim(),
+                            isRecurringYearly: isRecurringYearly,
+                            visibility: visibility,
+                            actorUid: controller.activeViewer.uid,
+                          );
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            setDialogState(() {
+                              isSaving = false;
+                              errorMessage =
+                                  e.toString().replaceFirst('Bad state: ', '');
+                            });
+                          }
+                        }
+                      },
+                child: isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Salvar'),
               ),
             ],
           );

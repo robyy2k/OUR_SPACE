@@ -20,11 +20,28 @@ class CoupleExperienceRepository {
     required String? startDateIso,
     required String actorUid,
   }) async {
-    await _db.collection('couples').doc(coupleId).update({
-      'relationshipStartDate': startDateIso,
-      'updatedBy': actorUid,
-      'updatedAt': Timestamp.fromDate(DateTime.now()),
-    });
+    try {
+      await _db.collection('couples').doc(coupleId).update({
+        'relationshipStartDate': startDateIso,
+        'updatedBy': actorUid,
+        'updatedAt': Timestamp.fromDate(DateTime.now()),
+      });
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        throw StateError(
+          'Permissão negada no Firestore ao salvar a data de início do relacionamento. '
+          'Verifique se sua conta pertence ao casal e se as regras atualizadas do Firestore estão publicadas.',
+        );
+      }
+      if (e.code == 'unavailable' || e.code == 'network-request-failed') {
+        throw StateError(
+          'Sem conexão com o servidor para salvar a data agora. Verifique sua internet e tente novamente.',
+        );
+      }
+      throw StateError(
+        'Não foi possível salvar a data de início do relacionamento (${e.code}). Tente novamente.',
+      );
+    }
   }
 
   // =========================================================================

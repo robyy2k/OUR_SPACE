@@ -205,6 +205,8 @@ Future<void> showRelationshipStartDateSheet({
   final exp = controller.coupleExperienceController;
   DateTime? selectedDate =
       CivilDateUtils.parseIso(exp.relationshipStartDateIso);
+  bool isSaving = false;
+  String? errorMessage;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -329,18 +331,70 @@ Future<void> showRelationshipStartDateSheet({
                       ),
                     ),
                   ],
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      key: const ValueKey('relationship_date_error_banner'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.alertCoral.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.alertCoral.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: AppColors.alertCoral,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              errorMessage!,
+                              style: TextStyle(
+                                color: AppColors.textPrimaryOf(ctx),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Row(
                     children: [
                       if (exp.relationshipStartDateIso != null)
                         TextButton(
-                          onPressed: () async {
-                            await exp.setRelationshipStartDate(
-                              date: null,
-                              actorUid: controller.activeViewer.uid,
-                            );
-                            if (ctx.mounted) Navigator.of(ctx).pop();
-                          },
+                          onPressed: isSaving
+                              ? null
+                              : () async {
+                                  setModalState(() {
+                                    isSaving = true;
+                                    errorMessage = null;
+                                  });
+                                  try {
+                                    await exp.setRelationshipStartDate(
+                                      date: null,
+                                      actorUid: controller.activeViewer.uid,
+                                    );
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                  } catch (e) {
+                                    if (ctx.mounted) {
+                                      setModalState(() {
+                                        isSaving = false;
+                                        errorMessage = e
+                                            .toString()
+                                            .replaceFirst('Bad state: ', '');
+                                      });
+                                    }
+                                  }
+                                },
                           child: const Text(
                             'Limpar',
                             style: TextStyle(color: AppColors.alertCoral),
@@ -348,7 +402,8 @@ Future<void> showRelationshipStartDateSheet({
                         ),
                       const Spacer(),
                       TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
+                        onPressed:
+                            isSaving ? null : () => Navigator.of(ctx).pop(),
                         child: const Text('Cancelar'),
                       ),
                       const SizedBox(width: 8),
@@ -358,16 +413,40 @@ Future<void> showRelationshipStartDateSheet({
                           backgroundColor: AppColors.primaryBlue,
                           foregroundColor: Colors.white,
                         ),
-                        onPressed: selectedDate == null
+                        onPressed: (selectedDate == null || isSaving)
                             ? null
                             : () async {
-                                await exp.setRelationshipStartDate(
-                                  date: selectedDate,
-                                  actorUid: controller.activeViewer.uid,
-                                );
-                                if (ctx.mounted) Navigator.of(ctx).pop();
+                                setModalState(() {
+                                  isSaving = true;
+                                  errorMessage = null;
+                                });
+                                try {
+                                  await exp.setRelationshipStartDate(
+                                    date: selectedDate,
+                                    actorUid: controller.activeViewer.uid,
+                                  );
+                                  if (ctx.mounted) Navigator.of(ctx).pop();
+                                } catch (e) {
+                                  if (ctx.mounted) {
+                                    setModalState(() {
+                                      isSaving = false;
+                                      errorMessage = e
+                                          .toString()
+                                          .replaceFirst('Bad state: ', '');
+                                    });
+                                  }
+                                }
                               },
-                        child: const Text('Salvar'),
+                        child: isSaving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Salvar'),
                       ),
                     ],
                   ),

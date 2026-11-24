@@ -15,6 +15,8 @@ import '../../data/models/planning_task_model.dart';
 import '../../data/models/trip_plan_model.dart';
 import '../../data/models/work_shift_model.dart';
 import '../../data/services/schedule_comparison_service.dart';
+import '../../../couple_experience/data/models/special_date_model.dart';
+import '../../../couple_experience/presentation/widgets/days_together_card.dart';
 import '../widgets/planning_modals_and_sheets.dart';
 
 /// Aba completa de Planejamento do Casal (Etapa 4):
@@ -137,7 +139,11 @@ class PlanningOverviewScreen extends StatelessWidget {
 
                 // Sub-navegação da Aba Planejamento
                 _buildSubTabSelector(),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+
+                // Acesso discreto e sincronizado à Data de Início do Relacionamento
+                _buildRelationshipStartDateBanner(context),
+                const SizedBox(height: 14),
 
                 if (subTab == 0) _buildCalendarAndEventsSection(context),
                 if (subTab == 1) _buildWorkSchedulesAndAvailabilitySection(context),
@@ -148,6 +154,104 @@ class PlanningOverviewScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildRelationshipStartDateBanner(BuildContext context) {
+    final exp = controller.coupleExperienceController;
+    return ListenableBuilder(
+      listenable: exp,
+      builder: (context, _) {
+        final summary = exp.milestoneSummary();
+        final startDate = summary?.startDate;
+        final hasDate = startDate != null;
+
+        return InkWell(
+          key: const ValueKey('planning_relationship_start_date_banner'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => showRelationshipStartDateSheet(
+            context: context,
+            controller: controller,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceOf(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppColors.softPinkOf(context),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.favorite_rounded,
+                    color: AppColors.primaryPink,
+                    size: 16,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        hasDate
+                            ? 'Início do relacionamento: ${CivilDateUtils.formatBr(startDate)}'
+                            : 'Data de início do relacionamento',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(context),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        hasDate
+                            ? '${summary!.daysTogether} dias juntos • Próximo marco: ${summary.nextMilestoneLabel}'
+                            : 'Toque para definir a data e sincronizar marcos do casal',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  key: const ValueKey('planning_edit_relationship_date_btn'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.softBlueOf(context),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    hasDate ? 'Editar' : 'Definir',
+                    style: const TextStyle(
+                      color: AppColors.primaryBlue,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

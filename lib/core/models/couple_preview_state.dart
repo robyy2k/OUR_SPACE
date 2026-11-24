@@ -242,7 +242,19 @@ class CoupleWorkspaceController extends ChangeNotifier {
   OurAiRepository get ourAiRepository => _ourAiRepository;
 
   late final CoupleExperienceController coupleExperienceController =
-      CoupleExperienceController();
+      CoupleExperienceController()
+        ..onRelationshipStartDateChanged = _handleRelationshipStartDateChanged;
+
+  void _handleRelationshipStartDateChanged(String? startDateIso) {
+    if (_coupleSpace != null &&
+        _coupleSpace!.relationshipStartDate != startDateIso) {
+      _coupleSpace = _coupleSpace!.copyWith(
+        relationshipStartDate: startDateIso,
+        clearRelationshipStartDate: startDateIso == null,
+      );
+    }
+    notifyListeners();
+  }
 
   late final CommunicationController communicationController =
       CommunicationController(localNotificationService: _notificationService);
@@ -859,7 +871,8 @@ class CoupleWorkspaceController extends ChangeNotifier {
         coupleId: _coupleSpace?.coupleId ?? _currentUser!.coupleId,
         partnerUid:
             (partnerUid == null || partnerUid.isEmpty) ? null : partnerUid,
-        coupleRelationshipStartDate: _coupleSpace?.relationshipStartDate,
+        coupleRelationshipStartDate: _coupleSpace?.relationshipStartDate ??
+            coupleExperienceController.relationshipStartDateIso,
       );
       communicationController.bindAuthenticatedSession(
         userUid: _currentUser!.uid,

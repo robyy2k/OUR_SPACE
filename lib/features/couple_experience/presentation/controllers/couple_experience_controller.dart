@@ -45,6 +45,10 @@ class CoupleExperienceController extends ChangeNotifier {
   /// Nunca é inventada: começa `null` até o casal configurar.
   String? _relationshipStartDateIso;
 
+  /// Callback opcional acionado sempre que `relationshipStartDateIso` é alterado
+  /// localmente ou sincronizado, mantendo `CoupleWorkspaceController` em sincronia imediata.
+  void Function(String? startDateIso)? onRelationshipStartDateChanged;
+
   /// Marcos e datas especiais em memória/sincronizados.
   List<SpecialDateModel> _specialDates = <SpecialDateModel>[];
 
@@ -103,11 +107,23 @@ class CoupleExperienceController extends ChangeNotifier {
       RelationshipMilestoneSummary.compute(_relationshipStartDateIso, now: now);
 
   /// Atualiza a data vinda diretamente do documento `/couples/{coupleId}` (sync em tempo real).
+  /// Se `startDateIso` vier nulo do documento do casal mas já existir um marco compartilhado
+  /// de categoria `SpecialDateCategory.relationshipStart`, preserva a data do marco.
   void syncRelationshipStartDateFromCouple(String? startDateIso) {
-    final normalized =
+    var normalized =
         CivilDateUtils.parseIso(startDateIso) != null ? startDateIso : null;
+    if (normalized == null) {
+      final fallbackMilestone = _specialDates
+          .where((d) => d.category == SpecialDateCategory.relationshipStart)
+          .firstOrNull;
+      if (fallbackMilestone != null &&
+          CivilDateUtils.parseIso(fallbackMilestone.dateIso) != null) {
+        normalized = fallbackMilestone.dateIso;
+      }
+    }
     if (_relationshipStartDateIso == normalized) return;
     _relationshipStartDateIso = normalized;
+    onRelationshipStartDateChanged?.call(normalized);
     notifyListeners();
   }
 
@@ -168,6 +184,18 @@ class CoupleExperienceController extends ChangeNotifier {
           .listen(
         (items) {
           _specialDates = items;
+          if (_relationshipStartDateIso == null) {
+            final startMilestone = items
+                .where(
+                  (d) => d.category == SpecialDateCategory.relationshipStart,
+                )
+                .firstOrNull;
+            if (startMilestone != null &&
+                CivilDateUtils.parseIso(startMilestone.dateIso) != null) {
+              _relationshipStartDateIso = startMilestone.dateIso;
+              onRelationshipStartDateChanged?.call(_relationshipStartDateIso);
+            }
+          }
           notifyListeners();
         },
         onError: (_) {},
@@ -293,16 +321,64 @@ class CoupleExperienceController extends ChangeNotifier {
     required DateTime? date,
     required String actorUid,
   }) async {
-    final iso = date == null ? null : CivilDateUtils.formatIso(date);
+    final previousIso = _relationshipStartDateIso;
+    final iso = date == null
+        ? null
+        : CivilDateUtils.formatIso(DateTime(date.year, date.month, date.day));
     _relationshipStartDateIso = iso;
+    onRelationshipStartDateChanged?.call(iso);
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.updateRelationshipStartDate(
-        coupleId: _activeCoupleId!,
-        startDateIso: iso,
-        actorUid: actorUid,
-      );
+      try {
+        await _repository.updateRelationshipStartDate(
+          coupleId: _activeCoupleId!,
+          startDateIso: iso,
+          actorUid: actorUid,
+        );
+      } catch (e) {
+        _relationshipStartDateIso = previousIso;
+        onRelationshipStartDateChanged?.call(previousIso);
+        notifyListeners();
+        rethrow;
+      }
+    }
+
+    // Se já existir um marco de categoria `relationshipStart` em Datas Especiais,
+    // mantém sua data sincronizada sem duplicar registros.
+    final existingStartIdx = _specialDates.indexWhere(
+      (d) => d.category == SpecialDateCategory.relationshipStart,
+    );
+    if (existingStartIdx >= 0) {
+      final existing = _specialDates[existingStartIdx];
+      if (iso == null) {
+        _specialDates = List<SpecialDateModel>.from(_specialDates)
+          ..removeAt(existingStartIdx);
+        notifyListeners();
+        if (_activeCoupleId != null && _activeUserUid != null) {
+          await _repository.deleteSpecialDate(
+            coupleId: _activeCoupleId!,
+            dateId: existing.id,
+          );
+        }
+      } else if (existing.dateIso != iso) {
+        final updatedMilestone = existing.copyWith(
+          dateIso: iso,
+          audit: existing.audit.copyWithUpdate(
+            updatedBy: actorUid,
+            updatedAt: DateTime.now(),
+          ),
+        );
+        _specialDates = List<SpecialDateModel>.from(_specialDates)
+          ..[existingStartIdx] = updatedMilestone;
+        notifyListeners();
+        if (_activeCoupleId != null && _activeUserUid != null) {
+          await _repository.saveSpecialDate(
+            coupleId: _activeCoupleId!,
+            specialDate: updatedMilestone,
+          );
+        }
+      }
     }
   }
 
@@ -350,7 +426,19 @@ class CoupleExperienceController extends ChangeNotifier {
       throw ArgumentError('O título do marco é obrigatório.');
     }
     final now = DateTime.now();
-    final id = existingId ?? 'sd_${now.microsecondsSinceEpoch}';
+
+    // Evita duplicar marcos da categoria `relationshipStart` ("Início do namoro"):
+    // se não foi informado `existingId`, reutiliza o registro existente dessa categoria.
+    String? resolvedExistingId = existingId;
+    if (resolvedExistingId == null &&
+        category == SpecialDateCategory.relationshipStart) {
+      final existingRelationshipStart = _specialDates
+          .where((e) => e.category == SpecialDateCategory.relationshipStart)
+          .firstOrNull;
+      resolvedExistingId = existingRelationshipStart?.id;
+    }
+
+    final id = resolvedExistingId ?? 'sd_${now.microsecondsSinceEpoch}';
     final existingIdx = _specialDates.indexWhere((e) => e.id == id);
 
     final AuditMetadata audit;
@@ -379,15 +467,21 @@ class CoupleExperienceController extends ChangeNotifier {
       );
     }
 
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+    final formattedIso = CivilDateUtils.formatIso(normalizedDate);
+
     final model = SpecialDateModel(
       id: id,
       title: trimmedTitle,
-      dateIso: CivilDateUtils.formatIso(date),
+      dateIso: formattedIso,
       category: category,
       description: description.trim(),
       isRecurringYearly: isRecurringYearly,
       audit: audit,
     );
+
+    final previousSpecialDates = List<SpecialDateModel>.from(_specialDates);
+    final previousStartIso = _relationshipStartDateIso;
 
     if (existingIdx >= 0) {
       _specialDates = List<SpecialDateModel>.from(_specialDates)
@@ -395,13 +489,36 @@ class CoupleExperienceController extends ChangeNotifier {
     } else {
       _specialDates = [..._specialDates, model];
     }
+
+    // Se o marco salvo é da categoria "Início do namoro" (`relationshipStart`),
+    // sincroniza automaticamente a Fonte Única da Verdade (`relationshipStartDateIso`
+    // e `/couples/{coupleId}.relationshipStartDate`).
+    if (category == SpecialDateCategory.relationshipStart) {
+      _relationshipStartDateIso = formattedIso;
+      onRelationshipStartDateChanged?.call(formattedIso);
+    }
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.saveSpecialDate(
-        coupleId: _activeCoupleId!,
-        specialDate: model,
-      );
+      try {
+        await _repository.saveSpecialDate(
+          coupleId: _activeCoupleId!,
+          specialDate: model,
+        );
+        if (category == SpecialDateCategory.relationshipStart) {
+          await _repository.updateRelationshipStartDate(
+            coupleId: _activeCoupleId!,
+            startDateIso: formattedIso,
+            actorUid: actorUid,
+          );
+        }
+      } catch (e) {
+        _specialDates = previousSpecialDates;
+        _relationshipStartDateIso = previousStartIso;
+        onRelationshipStartDateChanged?.call(previousStartIso);
+        notifyListeners();
+        rethrow;
+      }
     }
     return model;
   }

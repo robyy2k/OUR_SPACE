@@ -35,6 +35,41 @@ class CoupleSpaceModel {
 
   bool get isComplete => memberUids.length == 2 && status == 'complete';
 
+  CoupleSpaceModel copyWith({
+    String? coupleId,
+    String? name,
+    String? ownerUid,
+    String? partnerUid,
+    List<String>? memberUids,
+    String? activeInviteCode,
+    String? status,
+    String? nextJointDayOff,
+    String? relationshipStartDate,
+    bool clearRelationshipStartDate = false,
+    String? createdBy,
+    DateTime? createdAt,
+    String? updatedBy,
+    DateTime? updatedAt,
+  }) {
+    return CoupleSpaceModel(
+      coupleId: coupleId ?? this.coupleId,
+      name: name ?? this.name,
+      ownerUid: ownerUid ?? this.ownerUid,
+      partnerUid: partnerUid ?? this.partnerUid,
+      memberUids: memberUids ?? this.memberUids,
+      activeInviteCode: activeInviteCode ?? this.activeInviteCode,
+      status: status ?? this.status,
+      nextJointDayOff: nextJointDayOff ?? this.nextJointDayOff,
+      relationshipStartDate: clearRelationshipStartDate
+          ? null
+          : (relationshipStartDate ?? this.relationshipStartDate),
+      createdBy: createdBy ?? this.createdBy,
+      createdAt: createdAt ?? this.createdAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
   Map<String, dynamic> toFirestoreCreateMap() {
     final ts = Timestamp.fromDate(createdAt);
     return {
