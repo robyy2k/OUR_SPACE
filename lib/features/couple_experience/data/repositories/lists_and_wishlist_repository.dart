@@ -108,7 +108,7 @@ class ListsAndWishlistRepository {
         .doc(coupleId)
         .collection('shared_lists')
         .doc(list.id)
-        .set(list.toFirestoreMap(), SetOptions(merge: false));
+        .set(list.toFirestoreMap(coupleId: coupleId), SetOptions(merge: true));
   }
 
   Future<void> deleteSharedList({

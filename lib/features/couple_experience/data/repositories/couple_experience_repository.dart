@@ -121,12 +121,19 @@ class CoupleExperienceRepository {
     required String coupleId,
     required SpecialDateModel specialDate,
   }) async {
-    await _db
-        .collection('couples')
-        .doc(coupleId)
-        .collection('special_dates')
-        .doc(specialDate.id)
-        .set(specialDate.toFirestoreMap(), SetOptions(merge: false));
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('special_dates')
+          .doc(specialDate.id)
+          .set(
+            specialDate.toFirestoreMap(coupleId: coupleId),
+            SetOptions(merge: true),
+          );
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'salvar a data especial');
+    }
   }
 
   Future<void> deleteSpecialDate({
@@ -246,15 +253,152 @@ class CoupleExperienceRepository {
     });
   }
 
-  Future<void> saveDailyQuestionSession({
+  /// Grava de forma direcionada (com `SetOptions(merge: true)`) apenas a resposta do
+  /// próprio integrante (`answers.<actorUid>`), evitando sobrescrever a resposta do par.
+  Future<void> upsertDailyQuestionAnswer({
     required String coupleId,
     required DailyQuestionSessionModel session,
+    required String actorUid,
+    required DailyQuestionAnswer answer,
+    bool? actorConsent,
   }) async {
-    await _db
-        .collection('couples')
-        .doc(coupleId)
-        .collection('daily_questions')
-        .doc(session.dateKey)
-        .set(session.toFirestoreMap(), SetOptions(merge: false));
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('daily_questions')
+          .doc(session.dateKey)
+          .set(
+        {
+          'dateKey': session.dateKey,
+          'coupleId': coupleId,
+          'questionId': session.questionId,
+          'category': session.category.firestoreValue,
+          'questionText': session.questionText.trim(),
+          'skipCount': session.skipCount,
+          'skippedQuestionIds': session.skippedQuestionIds,
+          'answers': {
+            actorUid: answer.toFirestoreMap(),
+          },
+          if (actorConsent != null)
+            'intimateConsentByUid': {
+              actorUid: actorConsent,
+            },
+          'updatedBy': actorUid,
+          'updatedAt': Timestamp.fromDate(session.updatedAt),
+        },
+        SetOptions(merge: true),
+      );
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'salvar sua resposta na Pergunta Diária');
+    }
+  }
+
+  /// Atualiza apenas o consentimento de perguntas íntimas do próprio usuário (`intimateConsentByUid.<actorUid>`).
+  Future<void> upsertDailyQuestionConsent({
+    required String coupleId,
+    required DailyQuestionSessionModel session,
+    required String actorUid,
+    required bool allow,
+  }) async {
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('daily_questions')
+          .doc(session.dateKey)
+          .set(
+        {
+          'dateKey': session.dateKey,
+          'coupleId': coupleId,
+          'questionId': session.questionId,
+          'category': session.category.firestoreValue,
+          'questionText': session.questionText.trim(),
+          'skipCount': session.skipCount,
+          'skippedQuestionIds': session.skippedQuestionIds,
+          'intimateConsentByUid': {
+            actorUid: allow,
+          },
+          'updatedBy': actorUid,
+          'updatedAt': Timestamp.fromDate(session.updatedAt),
+        },
+        SetOptions(merge: true),
+      );
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(
+        e,
+        'atualizar o consentimento de perguntas íntimas',
+      );
+    }
+  }
+
+  /// Registra o pulo da pergunta do dia limpando `answers` atomicamente e preservando
+  /// os consentimentos existentes sem violar `firestore.rules`.
+  Future<void> skipDailyQuestionSession({
+    required String coupleId,
+    required DailyQuestionSessionModel skippedSession,
+    required String actorUid,
+    bool? actorConsent,
+  }) async {
+    try {
+      final docRef = _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('daily_questions')
+          .doc(skippedSession.dateKey);
+
+      await _db.runTransaction<void>((tx) async {
+        final existingSnap = await tx.get(docRef);
+        final mergedConsents = <String, bool>{};
+        final existingData = existingSnap.data();
+        if (existingData != null && existingData['intimateConsentByUid'] is Map) {
+          (existingData['intimateConsentByUid'] as Map).forEach((k, v) {
+            if (k is String && v is bool) {
+              mergedConsents[k] = v;
+            }
+          });
+        }
+        if (actorConsent != null) {
+          mergedConsents[actorUid] = actorConsent;
+        }
+
+        tx.set(
+          docRef,
+          {
+            'dateKey': skippedSession.dateKey,
+            'coupleId': coupleId,
+            'questionId': skippedSession.questionId,
+            'category': skippedSession.category.firestoreValue,
+            'questionText': skippedSession.questionText.trim(),
+            'skipCount': skippedSession.skipCount,
+            'skippedQuestionIds': skippedSession.skippedQuestionIds,
+            'answers': <String, dynamic>{},
+            'intimateConsentByUid': mergedConsents,
+            'updatedBy': actorUid,
+            'updatedAt': Timestamp.fromDate(skippedSession.updatedAt),
+          },
+          SetOptions(merge: false),
+        );
+      });
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'pular a Pergunta Diária');
+    }
+  }
+
+  StateError _mapFirestoreError(FirebaseException e, String action) {
+    if (e.code == 'permission-denied') {
+      return StateError(
+        'Permissão negada no Firestore ao $action. '
+        'Publique as regras atualizadas de firebase/firestore.rules no console Firebase.',
+      );
+    }
+    if (e.code == 'unavailable' || e.code == 'network-request-failed') {
+      return StateError(
+        'Sem conexão com o servidor ao $action. Verifique sua internet e tente novamente.',
+      );
+    }
+    return StateError(
+      'Não foi possível $action (${e.code}). Tente novamente.',
+    );
   }
 }

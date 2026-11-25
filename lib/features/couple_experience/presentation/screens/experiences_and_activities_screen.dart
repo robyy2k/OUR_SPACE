@@ -6,7 +6,9 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../data/models/couple_activity_model.dart';
+import '../../data/models/daily_question_model.dart';
 import '../../data/models/special_date_model.dart';
+import '../widgets/daily_question_card.dart';
 
 /// Cartão modular da Home para Experiências, Atividades, Roleta e Sugestões (Etapa 5).
 class ExperiencesHomeCard extends StatelessWidget {
@@ -28,21 +30,31 @@ class ExperiencesHomeCard extends StatelessWidget {
     final nextPlanned = exp.nextPlannedActivityFor(uid);
     final progress =
         allActivities.isEmpty ? 0.0 : completedCount / allActivities.length;
-    final highlightSuggestion = DateSuggestionsCatalog.all.first;
+    final dailyView = exp.currentDailyQuestionView(
+      viewerUid: uid,
+      partnerUid: controller.companionViewer.uid,
+      viewerName: controller.activeViewer.displayName,
+      partnerName: controller.companionViewer.displayName,
+    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
 
-    return OurSpaceGlassCard(
-      padding: const EdgeInsets.all(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ExperiencesAndActivitiesScreen(
-              controller: controller,
-            ),
+    void openTab(int tabIndex) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ExperiencesAndActivitiesScreen(
+            controller: controller,
+            initialTabIndex: tabIndex,
           ),
         ),
+      );
+    }
+
+    return OurSpaceGlassCard(
+      padding: const EdgeInsets.all(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => openTab(0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -78,7 +90,7 @@ class ExperiencesHomeCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '$completedCount de ${allActivities.length} concluída(s)',
+                        '$completedCount/${allActivities.length} concluídas',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 11.5, color: muted),
@@ -94,7 +106,7 @@ class ExperiencesHomeCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: 6,
+                minHeight: 5,
                 backgroundColor: isDark
                     ? Colors.white.withValues(alpha: 0.1)
                     : AppColors.primaryBlue.withValues(alpha: 0.12),
@@ -103,8 +115,8 @@ class ExperiencesHomeCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            if (nextPlanned != null)
+            if (nextPlanned != null) ...[
+              const SizedBox(height: 10),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
@@ -112,45 +124,107 @@ class ExperiencesHomeCard extends StatelessWidget {
                   color: AppColors.primaryBlue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text(
-                      'Próxima planejada',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryBlue,
-                      ),
+                    const Icon(
+                      Icons.event_available_rounded,
+                      size: 16,
+                      color: AppColors.primaryBlue,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      nextPlanned.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                    if (nextPlanned.plannedDateIso != null)
-                      Text(
-                        'Data: ${nextPlanned.plannedDateIso} • ${nextPlanned.category.label}',
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        nextPlanned.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: muted),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                        ),
                       ),
+                    ),
                   ],
                 ),
-              )
-            else
-              Text(
-                'Ideia: ${highlightSuggestion.name} — abra para usar a Roleta ou planejar.',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: muted),
               ),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _QuickExperienceIconBtn(
+                  key: const ValueKey('exp_card_roulette_shortcut'),
+                  icon: Icons.casino_outlined,
+                  tooltip: 'Roleta de Decisões',
+                  color: AppColors.primaryBlue,
+                  onTap: () => openTab(1),
+                ),
+                _QuickExperienceIconBtn(
+                  key: const ValueKey('exp_card_suggestions_shortcut'),
+                  icon: Icons.lightbulb_outline_rounded,
+                  tooltip: 'Sugestões de Dates',
+                  color: AppColors.primaryPink,
+                  onTap: () => openTab(2),
+                ),
+                _QuickExperienceIconBtn(
+                  key: const ValueKey('exp_card_daily_question_shortcut'),
+                  icon: dailyView.isRevealed
+                      ? Icons.mark_chat_read_rounded
+                      : Icons.forum_outlined,
+                  tooltip: dailyView.isRevealed
+                      ? 'Pergunta Diária (revelada!)'
+                      : 'Pergunta Diária do Casal',
+                  color: dailyView.partnerHasAnswered &&
+                          !dailyView.viewerHasAnswered
+                      ? AppColors.primaryPink
+                      : AppColors.primaryBlue,
+                  showDot: dailyView.partnerHasAnswered &&
+                      !dailyView.viewerHasAnswered,
+                  onTap: () => openTab(3),
+                ),
+              ],
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickExperienceIconBtn extends StatelessWidget {
+  const _QuickExperienceIconBtn({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onTap,
+    this.showDot = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback onTap;
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: AppColors.elevatedSurfaceOf(context),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.borderOf(context)),
+          ),
+          child: Badge(
+            isLabelVisible: showDot,
+            backgroundColor: AppColors.primaryPink,
+            child: Icon(icon, size: 17, color: color),
+          ),
         ),
       ),
     );
@@ -210,35 +284,62 @@ class _ExperiencesAndActivitiesScreenState
       animation: Listenable.merge([widget.controller, exp]),
       builder: (context, _) {
         return DefaultTabController(
-          length: 3,
-          initialIndex: widget.initialTabIndex.clamp(0, 2),
-          child: Scaffold(
-            appBar: AppBar(
-              title: const Text(
-                'Experiências & Atividades',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              bottom: const TabBar(
-                tabs: [
-                  Tab(icon: Icon(Icons.checklist_rounded), text: 'Atividades'),
-                  Tab(icon: Icon(Icons.casino_rounded), text: 'Roleta'),
-                  Tab(icon: Icon(Icons.lightbulb_outline_rounded), text: 'Sugestões'),
-                ],
-              ),
-            ),
-            body: TabBarView(
-              children: [
-                _buildActivitiesTab(context),
-                _buildRouletteTab(context),
-                _buildSuggestionsTab(context),
-              ],
-            ),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () => _openActivityDialog(context),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Nova atividade'),
-            ),
+          length: 4,
+          initialIndex: widget.initialTabIndex.clamp(0, 3),
+          child: Builder(
+            builder: (tabContext) {
+              return Scaffold(
+                appBar: AppBar(
+                  title: const Text(
+                    'Experiências & Atividades',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  bottom: const TabBar(
+                    labelPadding: EdgeInsets.symmetric(horizontal: 4),
+                    labelStyle: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    unselectedLabelStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    tabs: [
+                      Tab(
+                        icon: Icon(Icons.checklist_rounded, size: 19),
+                        text: 'Atividades',
+                      ),
+                      Tab(
+                        icon: Icon(Icons.casino_rounded, size: 19),
+                        text: 'Roleta',
+                      ),
+                      Tab(
+                        icon: Icon(Icons.lightbulb_outline_rounded, size: 19),
+                        text: 'Sugestões',
+                      ),
+                      Tab(
+                        icon: Icon(Icons.forum_outlined, size: 19),
+                        text: 'Pergunta',
+                      ),
+                    ],
+                  ),
+                ),
+                body: TabBarView(
+                  children: [
+                    _buildActivitiesTab(tabContext),
+                    _buildRouletteTab(tabContext),
+                    _buildSuggestionsTab(tabContext),
+                    _buildDailyQuestionTab(tabContext),
+                  ],
+                ),
+                floatingActionButton: FloatingActionButton.extended(
+                  onPressed: () => _openActivityDialog(tabContext),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Nova atividade'),
+                ),
+              );
+            },
           ),
         );
       },
@@ -985,6 +1086,97 @@ class _ExperiencesAndActivitiesScreenState
           ),
           const SizedBox(height: 10),
         ],
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // TAB 4 — PERGUNTA DIÁRIA DO CASAL (SIGILO MÚTUO + CATEGORIAS + HISTÓRICO)
+  // ===========================================================================
+
+  Widget _buildDailyQuestionTab(BuildContext context) {
+    final exp = widget.controller.coupleExperienceController;
+    final viewer = widget.controller.activeViewer;
+    final partner = widget.controller.companionViewer;
+    final view = exp.currentDailyQuestionView(
+      viewerUid: viewer.uid,
+      partnerUid: partner.uid,
+      viewerName: viewer.displayName,
+      partnerName: partner.displayName,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+      children: [
+        DailyQuestionHomeCard(controller: widget.controller),
+        if (!view.isRevealed && view.remainingSkips > 0) ...[
+          const SizedBox(height: 12),
+          OurSpaceGlassCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Trocar pergunta por categoria (${view.remainingSkips} restante${view.remainingSkips == 1 ? '' : 's'} hoje)',
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final cat in DailyQuestionCategory.values)
+                      if (!cat.isIntimate || view.isIntimateUnlockedForCouple)
+                        ActionChip(
+                          key: ValueKey('skip_to_cat_${cat.firestoreValue}'),
+                          avatar: const Icon(Icons.shuffle_rounded, size: 15),
+                          label: Text(
+                            cat.label,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          onPressed: () async {
+                            try {
+                              await exp.skipDailyQuestion(
+                                actorUid: viewer.uid,
+                                partnerUid: partner.uid,
+                                preferredCategory: cat,
+                              );
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      e.toString().replaceFirst(
+                                            'Bad state: ',
+                                            '',
+                                          ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const ValueKey('open_daily_question_history_full_btn'),
+          onPressed: () => showDailyQuestionHistorySheet(
+            context: context,
+            controller: widget.controller,
+          ),
+          icon: const Icon(Icons.history_rounded, size: 18),
+          label: const Text('Ver histórico de perguntas anteriores'),
+        ),
       ],
     );
   }

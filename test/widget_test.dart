@@ -1502,11 +1502,15 @@ $d3Str Folga DSR
     await tester.pumpWidget(OurSpaceApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // 1. Início (Home): balão Nosso Espaço presente com texto real e botão Gerenciar
-    expect(find.byType(DemoModeBanner), findsOneWidget);
+    // 1. Início (Home): casal completo (2/2) NÃO exibe balão técnico de sincronia Firebase
+    expect(find.byType(DemoModeBanner), findsNothing);
+    expect(
+      find.textContaining('SINCRONIZAÇÃO EM TEMPO REAL'),
+      findsNothing,
+    );
     expect(
       find.text('Espaço "Nosso Espaço" sincronizado (2/2 integrantes).'),
-      findsOneWidget,
+      findsNothing,
     );
 
     final navBar = find.byType(NavigationBar);
@@ -1570,12 +1574,12 @@ $d3Str Folga DSR
         .dy;
     expect(pillTop - aiSubtitleBottom, lessThan(32));
 
-    // 6. Retorno para Início: balão reaparece funcionando normalmente
+    // 6. Retorno para Início: permanece limpo sem balão técnico quando casal está completo
     await tester.tap(
       find.descendant(of: navBar, matching: find.text('Início')),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(DemoModeBanner), findsOneWidget);
+    expect(find.byType(DemoModeBanner), findsNothing);
 
     controller.dispose();
   });

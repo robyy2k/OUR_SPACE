@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../features/auth_and_profile/presentation/screens/couple_account_screen.dart';
 import '../models/couple_preview_state.dart';
-import '../services/firebase_bootstrap_service.dart';
 import '../theme/app_colors.dart';
+import 'our_space_glass_card.dart';
 
-/// Card de status que exibe:
-/// - Quando autenticado: o estado real da conta, espaço do casal, convites e sincronização.
-/// - Quando não autenticado: acesso rápido para Entrar / Criar Conta no Firebase
-///   (`our-space-20d65`) ou alternar a prévia demonstrativa.
+/// Banner compacto exibido apenas quando o usuário ainda não entrou na conta
+/// ou quando o espaço do casal ainda aguarda o segundo integrante (1/2).
+///
+/// Quando o casal autenticado já está completo (2/2), retorna `SizedBox.shrink()`
+/// sem exibir indicadores técnicos de sincronia Firebase na tela inicial.
 class DemoModeBanner extends StatelessWidget {
   const DemoModeBanner({
     super.key,
@@ -29,66 +30,44 @@ class DemoModeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final isAuth = controller.isAuthenticated;
     final isDemo = controller.showDemoData;
-    final firebaseReady = FirebaseBootstrapService.isInitialized;
     final space = controller.coupleSpace;
 
     if (isAuth) {
-      final user = controller.currentUser!;
-      final spaceSubtitle = space == null
-          ? 'Toque em "Espaço" para criar o espaço do casal ou usar um convite.'
-          : (space.isComplete
-              ? 'Espaço "${space.name}" sincronizado (2/2 integrantes).'
-              : 'Espaço "${space.name}" criado (1/2). Gere ou compartilhe o convite.');
+      // Casal completo e autenticado: sem balão técnico de sincronia na Home.
+      if (space != null && space.isComplete) {
+        return const SizedBox.shrink();
+      }
 
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.pureWhite,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: AppColors.softCardShadow,
-          border: Border.all(
-            color: AppColors.softBlue,
-            width: 1.2,
-          ),
-        ),
+      return OurSpaceGlassCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: AppColors.softBlue,
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: AppColors.softPinkOf(context),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.verified_user_rounded,
+                Icons.person_add_alt_1_rounded,
                 size: 16,
-                color: AppColors.primaryBlue,
+                color: AppColors.primaryPink,
               ),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SINCRONIZAÇÃO EM TEMPO REAL • ${user.displayName.toUpperCase()}',
-                    style: const TextStyle(
-                      color: AppColors.primaryBlue,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    spaceSubtitle,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ],
+              child: Text(
+                space == null
+                    ? 'Crie ou entre no espaço do casal'
+                    : 'Convide seu par (1/2)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -96,10 +75,10 @@ class DemoModeBanner extends StatelessWidget {
               key: const ValueKey('open_couple_space_button'),
               onPressed: () => _openAccountScreen(context),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.pureWhite,
+                foregroundColor: Colors.white,
                 backgroundColor: AppColors.primaryPink,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
@@ -107,7 +86,7 @@ class DemoModeBanner extends StatelessWidget {
                 ),
               ),
               child: Text(
-                space == null ? 'Espaço' : 'Gerenciar',
+                space == null ? 'Espaço' : 'Convite',
                 style: const TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -119,78 +98,62 @@ class DemoModeBanner extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.pureWhite,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: AppColors.softCardShadow,
-        border: Border.all(
-          color: isDemo ? AppColors.pastelPink : AppColors.softBlue,
-          width: 1.2,
-        ),
-      ),
+    return OurSpaceGlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
           Container(
             width: 30,
             height: 30,
             decoration: BoxDecoration(
-              color: isDemo ? AppColors.pastelPink : AppColors.softBlue,
+              color: isDemo
+                  ? AppColors.softPinkOf(context)
+                  : AppColors.softBlueOf(context),
               shape: BoxShape.circle,
             ),
             child: Icon(
-              firebaseReady
-                  ? Icons.cloud_done_rounded
-                  : (isDemo
-                      ? Icons.auto_awesome_rounded
-                      : Icons.cloud_off_rounded),
+              isDemo
+                  ? Icons.auto_awesome_rounded
+                  : Icons.favorite_border_rounded,
               size: 15,
               color: isDemo ? AppColors.primaryPink : AppColors.primaryBlue,
             ),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  firebaseReady
-                      ? (isDemo
-                          ? 'PRÉVIA DEMONSTRATIVA • CONECTADO'
-                          : 'ESPAÇO DO CASAL • AGUARDANDO LOGIN')
-                      : (isDemo
-                          ? 'MODO DEMONSTRATIVO • OFFLINE'
-                          : 'BEM-VINDO AO OUR SPACE • FAÇA LOGIN'),
-                  style: TextStyle(
-                    color:
-                        isDemo ? AppColors.primaryPink : AppColors.primaryBlue,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  isDemo
-                      ? 'Dados marcados com [DEMO] são apenas para validação visual.'
-                      : 'Sem dados fictícios exibidos. Entre na sua conta real.',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
+            child: Text(
+              isDemo ? 'Modo demonstração' : 'Entre na conta do casal',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          const SizedBox(width: 6),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            tooltip: isDemo ? 'Limpar demonstração' : 'Ver demonstração',
+            onPressed: controller.toggleDemoData,
+            icon: Icon(
+              isDemo
+                  ? Icons.layers_clear_outlined
+                  : Icons.visibility_outlined,
+              size: 17,
+              color: AppColors.textSecondaryOf(context),
+            ),
+          ),
+          const SizedBox(width: 4),
           TextButton(
             key: const ValueKey('banner_auth_button'),
             onPressed: () => _openAccountScreen(context),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.pureWhite,
+              foregroundColor: Colors.white,
               backgroundColor: AppColors.primaryBlue,
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
@@ -200,28 +163,6 @@ class DemoModeBanner extends StatelessWidget {
             child: const Text(
               'Entrar',
               style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          TextButton(
-            onPressed: controller.toggleDemoData,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              backgroundColor:
-                  isDemo ? AppColors.pastelPink : AppColors.softBlue,
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            child: Text(
-              isDemo ? 'Limpar' : 'Ver Demo',
-              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
               ),

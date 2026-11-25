@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -20,11 +19,9 @@ import '../../../couple_experience/presentation/screens/memories_and_timeline_sc
 import '../../../couple_experience/presentation/screens/partner_guide_screen.dart';
 import '../../../couple_experience/presentation/screens/shared_lists_screen.dart';
 import '../../../couple_experience/presentation/screens/wishlist_screen.dart';
-import '../../../couple_experience/presentation/widgets/daily_question_card.dart';
 import '../../../couple_experience/presentation/widgets/days_together_card.dart';
 import '../../../couple_experience/presentation/widgets/home_customize_sheet.dart';
 import '../../../couple_experience/presentation/widgets/special_dates_sheet.dart';
-import '../../../diagnostics/presentation/screens/bootstrap_verification_screen.dart';
 import '../../../goals/data/models/detailed_goal_model.dart';
 import '../../../goals/presentation/widgets/goal_detail_and_contributions_sheet.dart';
 import '../../../planning/data/models/encounter_evaluation_model.dart';
@@ -109,11 +106,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         28,
                       ),
                       children: [
-                    // Cabeçalho com Saudação e Ações Rápidas
+                    // Cabeçalho limpo com Saudação e Ícones Compactos
                     Row(
                       children: [
-                        const OurSpaceLogo(size: 40),
-                        const SizedBox(width: 10),
+                        const OurSpaceLogo(size: 36),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,7 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.textPrimaryOf(context),
-                                  fontSize: 17.5,
+                                  fontSize: 16.5,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.2,
                                 ),
@@ -135,7 +132,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.textSecondaryOf(context),
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -143,12 +140,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         IconButton(
+                          key: const ValueKey('header_couple_chat_button'),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(5),
+                          constraints: const BoxConstraints(
+                            minWidth: 31,
+                            minHeight: 31,
+                          ),
+                          tooltip: 'Chat do Casal',
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    CoupleChatScreen(controller: controller),
+                              ),
+                            );
+                          },
+                          icon: Badge(
+                            isLabelVisible: unreadChatCount > 0,
+                            label: Text('$unreadChatCount'),
+                            child: const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              color: AppColors.primaryBlue,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('header_notifications_button'),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(5),
+                          constraints: const BoxConstraints(
+                            minWidth: 31,
+                            minHeight: 31,
+                          ),
+                          tooltip: 'Notificações',
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => NotificationsCenterScreen(
+                                  controller: controller,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: Badge(
+                            isLabelVisible: unreadNotifCount > 0,
+                            label: Text('$unreadNotifCount'),
+                            child: const Icon(
+                              Icons.notifications_outlined,
+                              color: AppColors.primaryPink,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                        IconButton(
                           key: const ValueKey('theme_mode_toggle_btn'),
                           visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(5),
                           constraints: const BoxConstraints(
-                            minWidth: 34,
-                            minHeight: 34,
+                            minWidth: 31,
+                            minHeight: 31,
                           ),
                           tooltip: AppColors.isDark(context)
                               ? 'Ativar modo claro'
@@ -164,15 +216,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             color: AppColors.isDark(context)
                                 ? AppColors.primaryPink
                                 : AppColors.textPrimaryOf(context),
-                            size: 19,
+                            size: 18,
                           ),
                         ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(5),
                           constraints: const BoxConstraints(
-                            minWidth: 34,
-                            minHeight: 34,
+                            minWidth: 31,
+                            minHeight: 31,
                           ),
                           tooltip: _obscureBalances
                               ? 'Mostrar valores'
@@ -187,7 +239,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ? Icons.visibility_off_outlined
                                 : Icons.visibility_outlined,
                             color: AppColors.textPrimaryOf(context),
-                            size: 19,
+                            size: 18,
                           ),
                         ),
                         IconButton(
@@ -195,8 +247,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.all(4),
                           constraints: const BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
+                            minWidth: 32,
+                            minHeight: 32,
                           ),
                           tooltip: 'Conta & Espaço do Casal',
                           onPressed: () {
@@ -209,13 +261,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             );
                           },
                           icon: Container(
-                            padding: const EdgeInsets.all(7),
+                            padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
                               color: controller.isAuthenticated
                                   ? AppColors.softBlueOf(context)
                                   : AppColors.softPinkOf(context),
-                              borderRadius: BorderRadius.circular(11),
-                              boxShadow: AppColors.cardShadowOf(context),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Icon(
                               controller.isAuthenticated
@@ -224,152 +275,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               color: controller.isAuthenticated
                                   ? AppColors.primaryBlue
                                   : AppColors.primaryPink,
-                              size: 17,
-                            ),
-                          ),
-                        ),
-                        if (kDebugMode)
-                          IconButton(
-                            tooltip: 'Diagnóstico de Desenvolvimento',
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      const BootstrapVerificationScreen(),
-                                ),
-                              );
-                            },
-                            icon: Container(
-                              padding: const EdgeInsets.all(7),
-                              decoration: BoxDecoration(
-                                color: AppColors.pureWhite,
-                                borderRadius: BorderRadius.circular(11),
-                                boxShadow: AppColors.softCardShadow,
-                              ),
-                              child: const Icon(
-                                Icons.tune_rounded,
-                                color: AppColors.textPrimary,
-                                size: 17,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // Barra rápida de Comunicação (Etapa 6): Chat do Casal + Notificações
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            key: const ValueKey('header_couple_chat_button'),
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      CoupleChatScreen(controller: controller),
-                                ),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.softBlueOf(context),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: AppColors.primaryBlue
-                                      .withValues(alpha: 0.25),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Badge(
-                                    isLabelVisible: unreadChatCount > 0,
-                                    label: Text('$unreadChatCount'),
-                                    child: const Icon(
-                                      Icons.chat_bubble_outline_rounded,
-                                      color: AppColors.primaryBlue,
-                                      size: 17,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'Chat do Casal',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimaryOf(context),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            key: const ValueKey('header_notifications_button'),
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => NotificationsCenterScreen(
-                                    controller: controller,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.softPinkOf(context),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: AppColors.primaryPink
-                                      .withValues(alpha: 0.25),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Badge(
-                                    isLabelVisible: unreadNotifCount > 0,
-                                    label: Text('$unreadNotifCount'),
-                                    child: const Icon(
-                                      Icons.notifications_outlined,
-                                      color: AppColors.primaryPink,
-                                      size: 17,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'Notificações',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimaryOf(context),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              size: 16,
                             ),
                           ),
                         ),
@@ -378,9 +284,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     const SizedBox(height: 12),
 
-                    // 1. Aviso de Modo Demonstrativo (estilo cartão flutuante branco)
-                    DemoModeBanner(controller: controller),
-                    const SizedBox(height: 14),
+                    // 1. Banner compacto apenas se deslogado ou espaço incompleto (nunca mostra status técnico Firebase)
+                    if (!(controller.isAuthenticated &&
+                        (controller.coupleSpace?.isComplete ?? false))) ...[
+                      DemoModeBanner(controller: controller),
+                      const SizedBox(height: 12),
+                    ],
 
                     // 2. Identificação dos dois perfis
                     CoupleProfilesBar(controller: controller),
@@ -649,11 +558,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     // 3B. Contador de Dias Juntos & Próximo Marco (Etapa 2)
                     DaysTogetherCard(controller: controller),
-                    const SizedBox(height: 14),
-
-                    // 3C. Pergunta Diária do Casal (Daily Question — Sigilo Mútuo)
-                    DailyQuestionHomeCard(controller: controller),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
 
                     // Barra de personalização da Home Modular (Etapa 2)
                     Row(
@@ -669,33 +574,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ),
-                        TextButton.icon(
+                        IconButton(
                           key: const ValueKey('open_home_customize_btn'),
+                          tooltip: 'Personalizar painel',
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(4),
+                          constraints: const BoxConstraints(
+                            minWidth: 30,
+                            minHeight: 30,
+                          ),
                           onPressed: () => showHomeCustomizeSheet(
                             context: context,
                             controller: controller,
                           ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primaryBlue,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: const Icon(Icons.tune_rounded, size: 15),
-                          label: const Text(
-                            'Personalizar',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          icon: const Icon(
+                            Icons.tune_rounded,
+                            size: 17,
+                            color: AppColors.primaryBlue,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
 
                     // Grade Modular Personalizável (lazy no ListView; 1 e 2 colunas responsivas)
                     ..._buildModularHomeRows(

@@ -5,8 +5,7 @@ import '../models/couple_preview_state.dart';
 import '../theme/app_colors.dart';
 import 'our_space_glass_card.dart';
 
-/// Card branco delicado com a identificação dos dois perfis do casal
-/// (Perfil Azul #E7EEFF / #397BFA e Perfil Rosa #FCE8F0 / #F078B5).
+/// Barra compacta com os dois perfis do casal (Azul #397BFA e Rosa #F078B5).
 class CoupleProfilesBar extends StatelessWidget {
   const CoupleProfilesBar({
     super.key,
@@ -34,89 +33,53 @@ class CoupleProfilesBar extends StatelessWidget {
     final pinkProfile = controller.pinkPartnerProfile;
 
     return OurSpaceGlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.softPinkOf(context),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    controller.hasCoupleSpace
-                        ? controller.coupleSpace!.name.toUpperCase()
-                        : 'PERFIS DO CASAL',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primaryPink,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-                Text(
-                  controller.isAuthenticated
-                      ? 'Toque para gerenciar casal'
-                      : 'Toque para alternar visão',
-                  style: TextStyle(
-                    color: AppColors.textSecondaryOf(context),
-                    fontSize: 11,
-                  ),
-                ),
-              ],
+          Expanded(
+            child: _PartnerPill(
+              profile: blueProfile,
+              isSelected: activeUid == blueProfile.uid,
+              pastelBg: AppColors.softBlueOf(context),
+              accentColor: AppColors.primaryBlue,
+              tooltip: controller.isAuthenticated
+                  ? 'Conta & Espaço do Casal'
+                  : 'Alternar visão (${blueProfile.displayName})',
+              onTap: () => _handlePillTap(context, blueProfile),
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _PartnerPill(
-                  profile: blueProfile,
-                  isSelected: activeUid == blueProfile.uid,
-                  pastelBg: AppColors.softBlueOf(context),
-                  accentColor: AppColors.primaryBlue,
-                  onTap: () => _handlePillTap(context, blueProfile),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Tooltip(
+              message: controller.hasCoupleSpace
+                  ? controller.coupleSpace!.name
+                  : 'Casal',
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.softPinkOf(context),
+                ),
+                child: const Icon(
+                  Icons.favorite_rounded,
+                  size: 13,
+                  color: AppColors.primaryPink,
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.softPinkOf(context),
-                  ),
-                  child: const Icon(
-                    Icons.favorite_rounded,
-                    size: 15,
-                    color: AppColors.primaryPink,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: _PartnerPill(
-                  profile: pinkProfile,
-                  isSelected: activeUid == pinkProfile.uid,
-                  pastelBg: AppColors.softPinkOf(context),
-                  accentColor: AppColors.primaryPink,
-                  onTap: () => _handlePillTap(context, pinkProfile),
-                ),
-              ),
-            ],
+            ),
+          ),
+          Expanded(
+            child: _PartnerPill(
+              profile: pinkProfile,
+              isSelected: activeUid == pinkProfile.uid,
+              pastelBg: AppColors.softPinkOf(context),
+              accentColor: AppColors.primaryPink,
+              tooltip: controller.isAuthenticated
+                  ? 'Conta & Espaço do Casal'
+                  : 'Alternar visão (${pinkProfile.displayName})',
+              onTap: () => _handlePillTap(context, pinkProfile),
+            ),
           ),
         ],
       ),
@@ -130,6 +93,7 @@ class _PartnerPill extends StatelessWidget {
     required this.isSelected,
     required this.pastelBg,
     required this.accentColor,
+    required this.tooltip,
     required this.onTap,
   });
 
@@ -137,68 +101,66 @@ class _PartnerPill extends StatelessWidget {
   final bool isSelected;
   final Color pastelBg;
   final Color accentColor;
+  final String tooltip;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(
-          color: isSelected ? pastelBg : AppColors.backgroundOf(context),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? accentColor : AppColors.borderOf(context),
-            width: isSelected ? 1.4 : 1.0,
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? pastelBg : AppColors.backgroundOf(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? accentColor : AppColors.borderOf(context),
+              width: isSelected ? 1.4 : 1.0,
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 15,
-              backgroundColor: accentColor.withValues(alpha: 0.16),
-              child: Text(
-                profile.initials,
-                style: TextStyle(
-                  color: accentColor,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 13,
+                backgroundColor: accentColor.withValues(alpha: 0.16),
+                child: Text(
+                  profile.initials,
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    profile.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.textPrimaryOf(context),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  profile.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
                   ),
-                  Text(
-                    isSelected ? 'Visão ativa' : 'Selecionar',
-                    style: TextStyle(
-                      color: isSelected
-                          ? accentColor
-                          : AppColors.textSecondaryOf(context),
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+              if (isSelected)
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

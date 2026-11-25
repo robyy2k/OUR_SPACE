@@ -66,8 +66,8 @@ class DaysTogetherCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Configure a data de início para ativar o contador de dias e marcos.',
-                        maxLines: 2,
+                        'Defina a data de início do casal',
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.textSecondaryOf(context),
@@ -78,23 +78,20 @@ class DaysTogetherCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.primaryBlue
-                        : AppColors.softBlueOf(context),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Configurar',
-                    style: TextStyle(
+                Tooltip(
+                  message: 'Definir data de início',
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.primaryBlue
+                          : AppColors.softBlueOf(context),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.edit_calendar_rounded,
+                      size: 17,
                       color: isDark ? Colors.white : AppColors.primaryBlue,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

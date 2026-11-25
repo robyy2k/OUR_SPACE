@@ -98,6 +98,9 @@ class CoupleExperienceController extends ChangeNotifier {
   /// A categoria `intima` só é desbloqueada se AMBOS os integrantes consentirem.
   final Map<String, bool> _intimateQuestionsConsentByUid = <String, bool>{};
 
+  String? _lastSyncError;
+  String? get lastSyncError => _lastSyncError;
+
   StreamSubscription<List<SpecialDateModel>>? _specialDatesSub;
   StreamSubscription<PartnerSharedGuideModel?>? _myGuideSub;
   StreamSubscription<PartnerSharedGuideModel?>? _partnerGuideSub;
@@ -144,8 +147,9 @@ class CoupleExperienceController extends ChangeNotifier {
     required String? partnerUid,
     required String? coupleRelationshipStartDate,
   }) {
+    final changedCouple = _activeCoupleId != coupleId;
     final changedSession = _activeUserUid != userUid ||
-        _activeCoupleId != coupleId ||
+        changedCouple ||
         _partnerUid != partnerUid;
 
     syncRelationshipStartDateFromCouple(coupleRelationshipStartDate);
@@ -153,6 +157,19 @@ class CoupleExperienceController extends ChangeNotifier {
     if (!changedSession) return;
 
     _cancelStreams();
+    if (changedCouple) {
+      // Limpa estados em memória de outra sessão/demo (ex.: 'couple_preview_01')
+      // para nunca contaminar o coupleId real nem sortear perguntas divergentes.
+      _dailyQuestionsByDateKey.clear();
+      _intimateQuestionsConsentByUid.clear();
+      _memories = <CoupleMemoryModel>[];
+      _specialDates = <SpecialDateModel>[];
+      _sharedLists = <SharedListModel>[];
+      _wishlistItems = <WishlistItemModel>[];
+      _myFirestoreReservedWishIds = <String>{};
+      _activities = <CoupleActivityModel>[];
+    }
+    _lastSyncError = null;
     _activeUserUid = userUid;
     _activeCoupleId = coupleId;
     _partnerUid = partnerUid;
@@ -278,9 +295,13 @@ class CoupleExperienceController extends ChangeNotifier {
           .listen(
         (items) {
           _memories = items;
+          _lastSyncError = null;
           notifyListeners();
         },
-        onError: (_) {},
+        onError: (Object err) {
+          _lastSyncError = err.toString();
+          notifyListeners();
+        },
       );
 
       // Etapa 5: Experiências e Atividades do Casal
@@ -291,21 +312,34 @@ class CoupleExperienceController extends ChangeNotifier {
           _activities = items;
           notifyListeners();
         },
-        onError: (_) {},
+        onError: (Object err) {
+          _lastSyncError = err.toString();
+          notifyListeners();
+        },
       );
 
       // Pergunta Diária do Casal (/couples/{coupleId}/daily_questions)
       _dailyQuestionsSub = _repository.watchDailyQuestions(coupleId).listen(
         (sessions) {
+          final remoteKeys = <String>{};
           for (final session in sessions) {
+            remoteKeys.add(session.dateKey);
             _dailyQuestionsByDateKey[session.dateKey] = session;
             for (final entry in session.intimateConsentByUid.entries) {
               _intimateQuestionsConsentByUid[entry.key] = entry.value;
             }
           }
+          // Remove sessões antigas com respostas se foram excluídas/reconciliadas no servidor
+          _dailyQuestionsByDateKey.removeWhere(
+            (k, v) => v.answers.isNotEmpty && !remoteKeys.contains(k),
+          );
+          _lastSyncError = null;
           notifyListeners();
         },
-        onError: (_) {},
+        onError: (Object err) {
+          _lastSyncError = err.toString();
+          notifyListeners();
+        },
       );
     }
 
@@ -1359,6 +1393,7 @@ class CoupleExperienceController extends ChangeNotifier {
       audit: audit,
     );
 
+    final previousMemories = List<CoupleMemoryModel>.from(_memories);
     if (existingIdx >= 0) {
       _memories = List<CoupleMemoryModel>.from(_memories)..[existingIdx] = model;
     } else {
@@ -1367,10 +1402,16 @@ class CoupleExperienceController extends ChangeNotifier {
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _memoriesRepo.saveMemory(
-        coupleId: _activeCoupleId!,
-        memory: model,
-      );
+      try {
+        await _memoriesRepo.saveMemory(
+          coupleId: _activeCoupleId!,
+          memory: model,
+        );
+      } catch (e) {
+        _memories = previousMemories;
+        notifyListeners();
+        rethrow;
+      }
     }
     return model;
   }
@@ -1386,6 +1427,7 @@ class CoupleExperienceController extends ChangeNotifier {
         prev.audit.ownerUid != actorUid) {
       throw StateError('Sem permissão para alterar memória privada do parceiro.');
     }
+    final previousMemories = List<CoupleMemoryModel>.from(_memories);
     final updated = prev.copyWith(
       isFavorite: !prev.isFavorite,
       audit: prev.audit.copyWithUpdate(updatedBy: actorUid),
@@ -1394,10 +1436,16 @@ class CoupleExperienceController extends ChangeNotifier {
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _memoriesRepo.saveMemory(
-        coupleId: _activeCoupleId!,
-        memory: updated,
-      );
+      try {
+        await _memoriesRepo.saveMemory(
+          coupleId: _activeCoupleId!,
+          memory: updated,
+        );
+      } catch (e) {
+        _memories = previousMemories;
+        notifyListeners();
+        rethrow;
+      }
     }
     return updated;
   }
@@ -1414,6 +1462,7 @@ class CoupleExperienceController extends ChangeNotifier {
         prev.audit.ownerUid != actorUid) {
       throw StateError('Sem permissão para reagir à memória privada do parceiro.');
     }
+    final previousMemories = List<CoupleMemoryModel>.from(_memories);
     final nextReactions = Map<String, String>.from(prev.reactions);
     if (emoji == null || emoji.trim().isEmpty || nextReactions[actorUid] == emoji.trim()) {
       nextReactions.remove(actorUid);
@@ -1428,10 +1477,16 @@ class CoupleExperienceController extends ChangeNotifier {
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _memoriesRepo.saveMemory(
-        coupleId: _activeCoupleId!,
-        memory: updated,
-      );
+      try {
+        await _memoriesRepo.saveMemory(
+          coupleId: _activeCoupleId!,
+          memory: updated,
+        );
+      } catch (e) {
+        _memories = previousMemories;
+        notifyListeners();
+        rethrow;
+      }
     }
     return updated;
   }
@@ -1440,6 +1495,7 @@ class CoupleExperienceController extends ChangeNotifier {
     required String memoryId,
     required String actorUid,
   }) async {
+    final previousMemories = List<CoupleMemoryModel>.from(_memories);
     final idx = _memories.indexWhere((m) => m.id == memoryId);
     if (idx >= 0) {
       final prev = _memories[idx];
@@ -1453,10 +1509,16 @@ class CoupleExperienceController extends ChangeNotifier {
     }
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _memoriesRepo.deleteMemory(
-        coupleId: _activeCoupleId!,
-        memoryId: memoryId,
-      );
+      try {
+        await _memoriesRepo.deleteMemory(
+          coupleId: _activeCoupleId!,
+          memoryId: memoryId,
+        );
+      } catch (e) {
+        _memories = previousMemories;
+        notifyListeners();
+        rethrow;
+      }
     }
   }
 
@@ -1876,14 +1938,23 @@ class CoupleExperienceController extends ChangeNotifier {
     String? partnerUid,
   }) {
     if (!hasIntimateQuestionConsent(viewerUid)) return false;
-    final resolvedPartner = (partnerUid != null && partnerUid.trim().isNotEmpty)
-        ? partnerUid.trim()
-        : (_partnerUid ?? '');
-    if (resolvedPartner.isNotEmpty) {
-      return hasIntimateQuestionConsent(resolvedPartner);
+    final candidatePartner =
+        DailyQuestionSessionModel.isValidPartnerUid(partnerUid, viewerUid)
+            ? partnerUid!.trim()
+            : (DailyQuestionSessionModel.isValidPartnerUid(
+                _partnerUid,
+                viewerUid,
+              )
+                ? _partnerUid!.trim()
+                : '');
+    if (candidatePartner.isNotEmpty) {
+      return hasIntimateQuestionConsent(candidatePartner);
     }
-    return _intimateQuestionsConsentByUid.entries
-        .any((e) => e.key != viewerUid && e.value == true);
+    return _intimateQuestionsConsentByUid.entries.any(
+      (e) =>
+          DailyQuestionSessionModel.isValidPartnerUid(e.key, viewerUid) &&
+          e.value == true,
+    );
   }
 
   /// Obtém ou inicializa deterministicamente a sessão da Pergunta Diária para `dateKey`.
@@ -1894,7 +1965,11 @@ class CoupleExperienceController extends ChangeNotifier {
     String? dateKey,
   }) {
     final key = _resolveDailyQuestionDateKey(now: now, dateKey: dateKey);
-    final existing = _dailyQuestionsByDateKey[key];
+    final coupleId = _activeCoupleId ?? 'couple_preview_01';
+    final cached = _dailyQuestionsByDateKey[key];
+    // Descarta sessão local se foi inicializada antes do coupleId real carregar
+    final existing =
+        (cached != null && cached.coupleId == coupleId) ? cached : null;
     final allowIntimate = isIntimateQuestionUnlockedForCouple(
       viewerUid: viewerUid,
       partnerUid: partnerUid,
@@ -1910,7 +1985,7 @@ class CoupleExperienceController extends ChangeNotifier {
             partnerUid: partnerUid,
           )) {
         final safePrompt = DailyQuestionCatalog.selectForDay(
-          coupleId: _activeCoupleId ?? 'couple_preview_01',
+          coupleId: coupleId,
           dateKey: key,
           allowIntimate: false,
           skipCount: existing.skipCount,
@@ -1930,7 +2005,6 @@ class CoupleExperienceController extends ChangeNotifier {
       return existing;
     }
 
-    final coupleId = _activeCoupleId ?? 'couple_preview_01';
     final prompt = DailyQuestionCatalog.selectForDay(
       coupleId: coupleId,
       dateKey: key,
@@ -1965,15 +2039,19 @@ class CoupleExperienceController extends ChangeNotifier {
     DateTime? now,
     String? dateKey,
   }) {
+    final effectivePartner =
+        DailyQuestionSessionModel.isValidPartnerUid(partnerUid, viewerUid)
+            ? partnerUid
+            : _partnerUid;
     final session = currentDailyQuestionSession(
       viewerUid: viewerUid,
-      partnerUid: partnerUid,
+      partnerUid: effectivePartner,
       now: now,
       dateKey: dateKey,
     );
     return session.buildSafeViewFor(
       viewerUid: viewerUid,
-      partnerUid: partnerUid ?? _partnerUid,
+      partnerUid: effectivePartner,
       viewerName: viewerName,
       partnerName: partnerName,
       globalConsentOverride: _intimateQuestionsConsentByUid,
@@ -1987,8 +2065,11 @@ class CoupleExperienceController extends ChangeNotifier {
     required bool allow,
     DateTime? now,
   }) async {
-    _intimateQuestionsConsentByUid[actorUid] = allow;
+    final previousConsent = _intimateQuestionsConsentByUid[actorUid];
     final key = _resolveDailyQuestionDateKey(now: now);
+    final previousSession = _dailyQuestionsByDateKey[key];
+
+    _intimateQuestionsConsentByUid[actorUid] = allow;
     var session = currentDailyQuestionSession(
       viewerUid: actorUid,
       partnerUid: partnerUid,
@@ -2004,12 +2085,14 @@ class CoupleExperienceController extends ChangeNotifier {
       partnerUid: partnerUid,
     );
 
-    if (!allowIntimateNow &&
+    final revokedActiveIntimate = !allowIntimateNow &&
         session.category.isIntimate &&
         !session.isRevealedForCouple(
           viewerUid: actorUid,
           partnerUid: partnerUid,
-        )) {
+        );
+
+    if (revokedActiveIntimate) {
       final safePrompt = DailyQuestionCatalog.selectForDay(
         coupleId: session.coupleId,
         dateKey: key,
@@ -2038,10 +2121,27 @@ class CoupleExperienceController extends ChangeNotifier {
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.saveDailyQuestionSession(
-        coupleId: _activeCoupleId!,
-        session: session,
-      );
+      try {
+        await _repository.upsertDailyQuestionConsent(
+          coupleId: _activeCoupleId!,
+          session: session,
+          actorUid: actorUid,
+          allow: allow,
+        );
+      } catch (e) {
+        if (previousConsent == null) {
+          _intimateQuestionsConsentByUid.remove(actorUid);
+        } else {
+          _intimateQuestionsConsentByUid[actorUid] = previousConsent;
+        }
+        if (previousSession == null) {
+          _dailyQuestionsByDateKey.remove(key);
+        } else {
+          _dailyQuestionsByDateKey[key] = previousSession;
+        }
+        notifyListeners();
+        rethrow;
+      }
     }
   }
 
@@ -2061,6 +2161,7 @@ class CoupleExperienceController extends ChangeNotifier {
 
     final timestamp = now ?? DateTime.now();
     final key = _resolveDailyQuestionDateKey(now: timestamp, dateKey: dateKey);
+    final previousSession = _dailyQuestionsByDateKey[key];
     final current = currentDailyQuestionSession(
       viewerUid: actorUid,
       partnerUid: partnerUid,
@@ -2068,13 +2169,14 @@ class CoupleExperienceController extends ChangeNotifier {
       dateKey: key,
     );
 
-    final nextAnswers = Map<String, DailyQuestionAnswer>.from(current.answers);
-    nextAnswers[actorUid] = DailyQuestionAnswer(
+    final answer = DailyQuestionAnswer(
       uid: actorUid,
       authorName: actorName.trim().isEmpty ? 'Integrante' : actorName.trim(),
       answerText: trimmed,
       answeredAt: timestamp,
     );
+    final nextAnswers = Map<String, DailyQuestionAnswer>.from(current.answers)
+      ..[actorUid] = answer;
 
     final nextConsents = Map<String, bool>.from(current.intimateConsentByUid)
       ..addAll(_intimateQuestionsConsentByUid);
@@ -2090,10 +2192,23 @@ class CoupleExperienceController extends ChangeNotifier {
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.saveDailyQuestionSession(
-        coupleId: _activeCoupleId!,
-        session: updated,
-      );
+      try {
+        await _repository.upsertDailyQuestionAnswer(
+          coupleId: _activeCoupleId!,
+          session: updated,
+          actorUid: actorUid,
+          answer: answer,
+          actorConsent: _intimateQuestionsConsentByUid[actorUid],
+        );
+      } catch (e) {
+        if (previousSession == null) {
+          _dailyQuestionsByDateKey.remove(key);
+        } else {
+          _dailyQuestionsByDateKey[key] = previousSession;
+        }
+        notifyListeners();
+        rethrow;
+      }
     }
     return updated;
   }
@@ -2108,6 +2223,7 @@ class CoupleExperienceController extends ChangeNotifier {
   }) async {
     final timestamp = now ?? DateTime.now();
     final key = _resolveDailyQuestionDateKey(now: timestamp, dateKey: dateKey);
+    final previousSession = _dailyQuestionsByDateKey[key];
     final current = currentDailyQuestionSession(
       viewerUid: actorUid,
       partnerUid: partnerUid,
@@ -2176,10 +2292,22 @@ class CoupleExperienceController extends ChangeNotifier {
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.saveDailyQuestionSession(
-        coupleId: _activeCoupleId!,
-        session: updated,
-      );
+      try {
+        await _repository.skipDailyQuestionSession(
+          coupleId: _activeCoupleId!,
+          skippedSession: updated,
+          actorUid: actorUid,
+          actorConsent: _intimateQuestionsConsentByUid[actorUid],
+        );
+      } catch (e) {
+        if (previousSession == null) {
+          _dailyQuestionsByDateKey.remove(key);
+        } else {
+          _dailyQuestionsByDateKey[key] = previousSession;
+        }
+        notifyListeners();
+        rethrow;
+      }
     }
     return updated;
   }

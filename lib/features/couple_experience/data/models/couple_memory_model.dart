@@ -133,23 +133,32 @@ class CoupleMemoryModel {
     );
   }
 
-  Map<String, dynamic> toFirestoreMap() {
+  static String _clampLen(String value, int maxLen) {
+    final trimmed = value.trim();
+    if (trimmed.length <= maxLen) return trimmed;
+    return trimmed.substring(0, maxLen);
+  }
+
+  Map<String, dynamic> toFirestoreMap({String? coupleId}) {
     // Estritamente metadados leves — NUNCA grava bytes de imagem ou caminhos locais do SO.
+    final safeAuthor = _clampLen(createdByName, 80);
     return {
       'id': id,
-      'title': title.trim(),
-      'description': description.trim(),
+      if (coupleId != null && coupleId.trim().isNotEmpty)
+        'coupleId': coupleId.trim(),
+      'title': _clampLen(title, 120),
+      'description': _clampLen(description, 1500),
       'eventDateIso': eventDateIso,
       'category': category.firestoreValue,
-      'location': location.trim(),
+      'location': _clampLen(location, 120),
       'reactions': reactions,
       'isFavorite': isFavorite,
       'linkedSpecialDateId': linkedSpecialDateId,
       'hasLocalPhoto': hasLocalPhoto,
-      'localPhotoFileName': localPhotoFileName.trim(),
-      'localPhotoOwnerUid': localPhotoOwnerUid.trim(),
-      'localPhotoSha256': localPhotoSha256.trim(),
-      'createdByName': createdByName.trim(),
+      'localPhotoFileName': _clampLen(localPhotoFileName, 160),
+      'localPhotoOwnerUid': _clampLen(localPhotoOwnerUid, 128),
+      'localPhotoSha256': _clampLen(localPhotoSha256, 64),
+      'createdByName': safeAuthor.isEmpty ? 'Integrante' : safeAuthor,
       'visibility': audit.visibility.firestoreValue,
       'ownerUid': audit.ownerUid,
       'createdBy': audit.createdBy,

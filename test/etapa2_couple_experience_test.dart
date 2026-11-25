@@ -1,12 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_space/app.dart';
 import 'package:our_space/core/models/couple_preview_state.dart';
 import 'package:our_space/core/models/visibility_scope.dart';
+import 'package:our_space/features/couple_experience/data/models/couple_activity_model.dart';
+import 'package:our_space/features/couple_experience/data/models/couple_memory_model.dart';
 import 'package:our_space/features/couple_experience/data/models/daily_question_model.dart';
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
 import 'package:our_space/features/couple_experience/data/models/partner_guide_model.dart';
+import 'package:our_space/features/couple_experience/data/models/shared_list_model.dart';
 import 'package:our_space/features/couple_experience/data/models/special_date_model.dart';
+import 'package:our_space/features/couple_experience/data/models/wishlist_model.dart';
+import 'package:our_space/features/couple_experience/data/repositories/activities_repository.dart';
+import 'package:our_space/features/couple_experience/data/repositories/couple_experience_repository.dart';
+import 'package:our_space/features/couple_experience/data/repositories/lists_and_wishlist_repository.dart';
+import 'package:our_space/features/couple_experience/data/repositories/memories_repository.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/partner_guide_screen.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
@@ -248,16 +258,29 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+        // Pergunta Diária foi removida da Home (agora vive em Experiências & Atividades)
+        expect(
+          find.byKey(const ValueKey('daily_question_home_card')),
+          findsNothing,
+        );
         // Contador nunca inventa data inicial
         final emptyDaysFinder =
             find.byKey(const ValueKey('days_together_empty_card'));
-        await tester.scrollUntilVisible(emptyDaysFinder, 200);
+        if (emptyDaysFinder.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(emptyDaysFinder, 120);
+        }
+        await tester.ensureVisible(emptyDaysFinder);
+        await tester.pumpAndSettle();
         expect(emptyDaysFinder, findsOneWidget);
 
         // Abre modal Personalizar Início
         final customizeBtn =
             find.byKey(const ValueKey('open_home_customize_btn'));
-        await tester.scrollUntilVisible(customizeBtn, 250);
+        if (customizeBtn.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(customizeBtn, 100);
+        }
+        await tester.ensureVisible(customizeBtn);
+        await tester.pumpAndSettle();
         await tester.tap(customizeBtn);
         await tester.pumpAndSettle();
 
@@ -279,7 +302,11 @@ void main() {
         );
 
         // Reabre modal e restaura padrão
-        await tester.scrollUntilVisible(customizeBtn, 200);
+        if (customizeBtn.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(customizeBtn, -120);
+        }
+        await tester.ensureVisible(customizeBtn);
+        await tester.pumpAndSettle();
         await tester.tap(customizeBtn);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('home_customize_reset_btn')));
@@ -642,5 +669,358 @@ void main() {
         );
       },
     );
+
+    test(
+      '3. Persistência e sincronia real entre dois aparelhos (Memórias + Pergunta Diária) compatível com firestore.rules + rollback em erro',
+      () async {
+        final cloudBus = _FakeCoupleFirestoreBus();
+        addTearDown(cloudBus.dispose);
+
+        final deviceA = CoupleExperienceController(
+          repository: _FakeCoupleExperienceRepo(cloudBus),
+          memoriesRepository: _FakeMemoriesRepo(cloudBus),
+          listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+          activitiesRepository: _FakeActivitiesRepo(),
+        );
+        final deviceB = CoupleExperienceController(
+          repository: _FakeCoupleExperienceRepo(cloudBus),
+          memoriesRepository: _FakeMemoriesRepo(cloudBus),
+          listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+          activitiesRepository: _FakeActivitiesRepo(),
+        );
+        addTearDown(deviceA.dispose);
+        addTearDown(deviceB.dispose);
+
+        final day = DateTime(2026, 11, 25);
+
+        // Simula frame inicial antes do login (que antes gravava 'couple_preview_01')
+        final preAuthSession = deviceA.currentDailyQuestionSession(
+          viewerUid: 'demo_uid',
+          now: day,
+        );
+        expect(preAuthSession.coupleId, 'couple_preview_01');
+
+        // Agora vincula os dois aparelhos ao casal autenticado real 'couple_real_99'
+        deviceA.bindAuthenticatedSession(
+          userUid: 'uid_bruno',
+          coupleId: 'couple_real_99',
+          partnerUid: null, // Mesmo se partnerUid chegar atrasado, a sincronia deve funcionar!
+          coupleRelationshipStartDate: '2023-05-10',
+        );
+        deviceB.bindAuthenticatedSession(
+          userUid: 'uid_ana',
+          coupleId: 'couple_real_99',
+          partnerUid: 'uid_bruno',
+          coupleRelationshipStartDate: '2023-05-10',
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        // Confirma que 'couple_preview_01' foi descartado e ambos sorteiam a MESMA pergunta
+        final qA = deviceA.currentDailyQuestionSession(
+          viewerUid: 'uid_bruno',
+          now: day,
+        );
+        final qB = deviceB.currentDailyQuestionSession(
+          viewerUid: 'uid_ana',
+          now: day,
+        );
+        expect(qA.coupleId, 'couple_real_99');
+        expect(qB.coupleId, 'couple_real_99');
+        expect(qA.questionId, qB.questionId);
+
+        // 1) Aparelho A salva uma Memória -> valida schema contra firestore.rules e sincronia imediata no Aparelho B
+        final savedMem = await deviceA.saveMemory(
+          title: 'Pôr do sol em Florianópolis',
+          description: 'Nosso passeio especial à beira-mar',
+          eventDate: day,
+          category: CoupleMemoryCategory.trips,
+          location: 'Florianópolis',
+          isFavorite: true,
+          visibility: VisibilityScope.shared,
+          actorUid: 'uid_bruno',
+          actorName: 'Bruno',
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        final memMap = savedMem.toFirestoreMap(coupleId: 'couple_real_99');
+        const allowedMemoryKeys = {
+          'id',
+          'coupleId',
+          'title',
+          'description',
+          'eventDateIso',
+          'category',
+          'location',
+          'reactions',
+          'isFavorite',
+          'linkedSpecialDateId',
+          'hasLocalPhoto',
+          'localPhotoFileName',
+          'localPhotoOwnerUid',
+          'localPhotoSha256',
+          'createdByName',
+          'visibility',
+          'ownerUid',
+          'createdBy',
+          'updatedBy',
+          'createdAt',
+          'updatedAt',
+        };
+        expect(memMap['coupleId'], 'couple_real_99');
+        expect(allowedMemoryKeys.containsAll(memMap.keys), isTrue);
+        expect(deviceA.visibleMemoriesFor('uid_bruno'), hasLength(1));
+        expect(deviceB.visibleMemoriesFor('uid_ana'), hasLength(1));
+        expect(
+          deviceB.visibleMemoriesFor('uid_ana').first.title,
+          'Pôr do sol em Florianópolis',
+        );
+
+        // 2) Aparelho A responde à Pergunta Diária -> Aparelho B recebe em tempo real (com sigilo!)
+        await deviceA.submitDailyQuestionAnswer(
+          actorUid: 'uid_bruno',
+          actorName: 'Bruno',
+          answerText: 'Jantar em Veneza olhando os canais',
+          now: day,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        // Mesmo passando placeholder 'pending_blue_partner', o modelo detecta a resposta real na sessão!
+        final viewOnBBefore = deviceB.currentDailyQuestionView(
+          viewerUid: 'uid_ana',
+          partnerUid: 'pending_blue_partner',
+          viewerName: 'Ana',
+          partnerName: 'Bruno',
+          now: day,
+        );
+        expect(viewOnBBefore.partnerHasAnswered, isTrue);
+        expect(viewOnBBefore.viewerHasAnswered, isFalse);
+        expect(viewOnBBefore.isRevealed, isFalse);
+        expect(viewOnBBefore.partnerAnswerText, isNull);
+
+        // 3) Aparelho B responde -> merge atômico preserva a resposta de A e revela nos DOIS aparelhos!
+        await deviceB.submitDailyQuestionAnswer(
+          actorUid: 'uid_ana',
+          actorName: 'Ana',
+          answerText: 'Noite estrelada no deserto do Atacama',
+          now: day,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        final viewOnAAfter = deviceA.currentDailyQuestionView(
+          viewerUid: 'uid_bruno',
+          partnerUid: 'pending_pink_partner',
+          viewerName: 'Bruno',
+          partnerName: 'Ana',
+          now: day,
+        );
+        final viewOnBAfter = deviceB.currentDailyQuestionView(
+          viewerUid: 'uid_ana',
+          partnerUid: 'uid_bruno',
+          viewerName: 'Ana',
+          partnerName: 'Bruno',
+          now: day,
+        );
+        expect(viewOnAAfter.isRevealed, isTrue);
+        expect(
+          viewOnAAfter.partnerAnswerText,
+          'Noite estrelada no deserto do Atacama',
+        );
+        expect(viewOnBAfter.isRevealed, isTrue);
+        expect(
+          viewOnBAfter.partnerAnswerText,
+          'Jantar em Veneza olhando os canais',
+        );
+
+        // 4) Falha simulada de permissão no Firestore faz rollback explícito e propaga StateError claro
+        cloudBus.failWrites = true;
+        await expectLater(
+          deviceA.saveMemory(
+            title: 'Memória bloqueada',
+            eventDate: day,
+            actorUid: 'uid_bruno',
+            actorName: 'Bruno',
+          ),
+          throwsStateError,
+        );
+        expect(deviceA.visibleMemoriesFor('uid_bruno'), hasLength(1));
+      },
+    );
   });
+}
+
+class _FakeCoupleFirestoreBus {
+  final Map<String, Map<String, dynamic>> memoriesById = {};
+  final Map<String, Map<String, dynamic>> dailyQuestionsByDate = {};
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+  bool failWrites = false;
+
+  Stream<void> get onChanged => _changes.stream;
+
+  void notify() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  void dispose() {
+    _changes.close();
+  }
+}
+
+class _FakeMemoriesRepo extends MemoriesRepository {
+  _FakeMemoriesRepo(this.bus);
+  final _FakeCoupleFirestoreBus bus;
+
+  @override
+  Stream<List<CoupleMemoryModel>> watchMemories({
+    required String coupleId,
+    required String currentUid,
+  }) {
+    List<CoupleMemoryModel> current() {
+      return bus.memoriesById.entries
+          .map((e) => CoupleMemoryModel.fromFirestore(e.key, e.value))
+          .where(
+            (m) =>
+                m.audit.visibility == VisibilityScope.shared ||
+                m.audit.ownerUid == currentUid,
+          )
+          .toList();
+    }
+
+    return Stream<List<CoupleMemoryModel>>.multi((ctrl) {
+      ctrl.add(current());
+      final sub = bus.onChanged.listen((_) => ctrl.add(current()));
+      ctrl.onCancel = sub.cancel;
+    });
+  }
+
+  @override
+  Future<void> saveMemory({
+    required String coupleId,
+    required CoupleMemoryModel memory,
+  }) async {
+    if (bus.failWrites) {
+      throw StateError('Permissão negada simulada ao salvar memória.');
+    }
+    final payload = memory.toFirestoreMap(coupleId: coupleId);
+    // Simula exatamente a exigência de hasValidScopedBaseOnCreate(coupleId) no Firestore Rules
+    if (payload['coupleId'] != coupleId) {
+      throw StateError('coupleId ausente ou inválido no payload de memória.');
+    }
+    bus.memoriesById[memory.id] = payload;
+    bus.notify();
+  }
+}
+
+class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
+  _FakeCoupleExperienceRepo(this.bus);
+  final _FakeCoupleFirestoreBus bus;
+
+  @override
+  Stream<HomeLayoutConfig> watchHomeLayout(String uid) =>
+      Stream.value(HomeLayoutConfig.defaults());
+
+  @override
+  Stream<PartnerPrivateGuideNotesModel> watchPartnerPrivateNotes(String uid) =>
+      Stream.value(PartnerPrivateGuideNotesModel.empty(uid));
+
+  @override
+  Stream<List<SpecialDateModel>> watchSpecialDates({
+    required String coupleId,
+    required String currentUid,
+  }) =>
+      Stream.value(const []);
+
+  @override
+  Stream<PartnerSharedGuideModel?> watchPartnerSharedGuide({
+    required String coupleId,
+    required String ownerUid,
+  }) =>
+      Stream.value(null);
+
+  @override
+  Stream<List<DailyQuestionSessionModel>> watchDailyQuestions(String coupleId) {
+    List<DailyQuestionSessionModel> current() {
+      return bus.dailyQuestionsByDate.entries
+          .map((e) => DailyQuestionSessionModel.fromFirestore(e.key, e.value))
+          .toList();
+    }
+
+    return Stream<List<DailyQuestionSessionModel>>.multi((ctrl) {
+      ctrl.add(current());
+      final sub = bus.onChanged.listen((_) => ctrl.add(current()));
+      ctrl.onCancel = sub.cancel;
+    });
+  }
+
+  @override
+  Future<void> upsertDailyQuestionAnswer({
+    required String coupleId,
+    required DailyQuestionSessionModel session,
+    required String actorUid,
+    required DailyQuestionAnswer answer,
+    bool? actorConsent,
+  }) async {
+    if (bus.failWrites) {
+      throw StateError('Permissão negada simulada na Pergunta Diária.');
+    }
+    if (session.coupleId != coupleId) {
+      throw StateError('coupleId divergente na Pergunta Diária.');
+    }
+    // Simula SetOptions(merge: true) do Firestore mesclando answers.<actorUid> sem apagar o par
+    final prev = Map<String, dynamic>.from(
+      bus.dailyQuestionsByDate[session.dateKey] ?? const <String, dynamic>{},
+    );
+    final mergedAnswers = Map<String, dynamic>.from(
+      prev['answers'] as Map? ?? const <String, dynamic>{},
+    )..[actorUid] = answer.toFirestoreMap();
+    final mergedConsents = Map<String, dynamic>.from(
+      prev['intimateConsentByUid'] as Map? ?? const <String, dynamic>{},
+    );
+    if (actorConsent != null) {
+      mergedConsents[actorUid] = actorConsent;
+    }
+    bus.dailyQuestionsByDate[session.dateKey] = {
+      'dateKey': session.dateKey,
+      'coupleId': coupleId,
+      'questionId': session.questionId,
+      'category': session.category.firestoreValue,
+      'questionText': session.questionText,
+      'skipCount': session.skipCount,
+      'skippedQuestionIds': session.skippedQuestionIds,
+      'answers': mergedAnswers,
+      'intimateConsentByUid': mergedConsents,
+      'updatedBy': actorUid,
+      'updatedAt': session.updatedAt.toIso8601String(),
+    };
+    bus.notify();
+  }
+}
+
+class _FakeListsAndWishlistRepo extends ListsAndWishlistRepository {
+  @override
+  Stream<List<SharedListModel>> watchSharedLists(String coupleId) =>
+      Stream.value(const []);
+
+  @override
+  Stream<List<WishlistItemModel>> watchWishlistItems(String coupleId) =>
+      Stream.value(const []);
+
+  @override
+  Stream<Set<String>> watchMyReservedWishIds({
+    required String coupleId,
+    required String currentUid,
+  }) =>
+      Stream.value(const {});
+}
+
+class _FakeActivitiesRepo extends ActivitiesRepository {
+  @override
+  Stream<Set<String>> watchFavoriteSuggestionIds(String uid) =>
+      Stream.value(const {});
+
+  @override
+  Stream<List<CoupleActivityModel>> watchActivities({
+    required String coupleId,
+    required String currentUid,
+  }) =>
+      Stream.value(const []);
 }

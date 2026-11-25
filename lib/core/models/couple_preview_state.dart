@@ -260,10 +260,7 @@ class CoupleWorkspaceController extends ChangeNotifier {
       CommunicationController(localNotificationService: _notificationService);
 
   /// Retorna o perfil do outro integrante do casal em relação ao `activeViewer`.
-  PartnerProfile get companionViewer =>
-      activeViewer.uid == bluePartnerProfile.uid
-          ? pinkPartnerProfile
-          : bluePartnerProfile;
+  PartnerProfile get companionViewer => otherPartnerProfile;
 
   final OurAiGatewayRepository? _ourAiAuthenticatedGateway;
   final OurAiGatewayRepository? _ourAiSimulatedGateway;
@@ -543,6 +540,7 @@ class CoupleWorkspaceController extends ChangeNotifier {
     _membersSub = _repository.watchCoupleMembers(coupleId).listen(
       (members) {
         _coupleMembers = members;
+        _syncCoupleExperienceSession();
         _reconcileEndedEncountersIfNeeded();
         notifyListeners();
       },
@@ -862,10 +860,18 @@ class CoupleWorkspaceController extends ChangeNotifier {
     if (FirebaseBootstrapService.isInitialized &&
         isAuthenticated &&
         _currentUser != null) {
-      final partnerUid = _coupleSpace?.memberUids.firstWhere(
-        (u) => u != _currentUser!.uid,
+      final fromSpace = _coupleSpace?.memberUids.firstWhere(
+        (u) => u.trim().isNotEmpty && u != _currentUser!.uid,
         orElse: () => '',
       );
+      final fromMembers = _coupleMembers
+          .where(
+            (m) => m.userId.trim().isNotEmpty && m.userId != _currentUser!.uid,
+          )
+          .map((m) => m.userId)
+          .firstOrNull;
+      final partnerUid =
+          (fromSpace != null && fromSpace.isNotEmpty) ? fromSpace : fromMembers;
       coupleExperienceController.bindAuthenticatedSession(
         userUid: _currentUser!.uid,
         coupleId: _coupleSpace?.coupleId ?? _currentUser!.coupleId,
@@ -1428,6 +1434,20 @@ class CoupleWorkspaceController extends ChangeNotifier {
               : otherMember.partnerTheme == 'pink'
                   ? false
                   : !active.isBlueTheme,
+        );
+      }
+      final fallbackPartnerUid = _coupleSpace?.memberUids
+          .where((u) => u.trim().isNotEmpty && u != active.uid)
+          .firstOrNull;
+      if (fallbackPartnerUid != null && fallbackPartnerUid.isNotEmpty) {
+        return PartnerProfile(
+          uid: fallbackPartnerUid,
+          displayName: 'Seu par',
+          roleLabel: !active.isBlueTheme
+              ? 'Parceiro(a) • Identidade Azul'
+              : 'Parceiro(a) • Identidade Rosa',
+          initials: 'SP',
+          isBlueTheme: !active.isBlueTheme,
         );
       }
     }

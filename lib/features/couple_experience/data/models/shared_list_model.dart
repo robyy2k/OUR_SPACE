@@ -171,9 +171,11 @@ class SharedListModel {
     );
   }
 
-  Map<String, dynamic> toFirestoreMap() {
+  Map<String, dynamic> toFirestoreMap({String? coupleId}) {
     return {
       'id': id,
+      if (coupleId != null && coupleId.trim().isNotEmpty)
+        'coupleId': coupleId.trim(),
       'title': title.trim(),
       'description': description.trim(),
       'category': category.firestoreValue,

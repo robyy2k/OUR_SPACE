@@ -413,10 +413,24 @@ class _MemoriesAndTimelineScreenState extends State<MemoriesAndTimelineScreen>
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                onPressed: () => exp.toggleMemoryFavorite(
-                  memoryId: memory.id,
-                  actorUid: viewerUid,
-                ),
+                onPressed: () async {
+                  try {
+                    await exp.toggleMemoryFavorite(
+                      memoryId: memory.id,
+                      actorUid: viewerUid,
+                    );
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            e.toString().replaceFirst('Bad state: ', ''),
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
                 icon: Icon(
                   memory.isFavorite
                       ? Icons.star_rounded
@@ -499,11 +513,25 @@ class _MemoriesAndTimelineScreenState extends State<MemoriesAndTimelineScreen>
               for (final emoji in const ['❤️', '🥹', '😂', '✨', '🎉'])
                 InkWell(
                   borderRadius: BorderRadius.circular(99),
-                  onTap: () => exp.setMemoryReaction(
-                    memoryId: memory.id,
-                    actorUid: viewerUid,
-                    emoji: emoji,
-                  ),
+                  onTap: () async {
+                    try {
+                      await exp.setMemoryReaction(
+                        memoryId: memory.id,
+                        actorUid: viewerUid,
+                        emoji: emoji,
+                      );
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e.toString().replaceFirst('Bad state: ', ''),
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -898,11 +926,23 @@ Future<void> _showMemoryDetailSheet({
                         ),
                       );
                       if (confirmed == true) {
-                        await exp.deleteMemory(
-                          memoryId: memory.id,
-                          actorUid: viewerUid,
-                        );
-                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        try {
+                          await exp.deleteMemory(
+                            memoryId: memory.id,
+                            actorUid: viewerUid,
+                          );
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  e.toString().replaceFirst('Bad state: ', ''),
+                                ),
+                              ),
+                            );
+                          }
+                        }
                       }
                     },
                     icon: const Icon(
@@ -954,6 +994,8 @@ Future<void> showMemoryFormDialog({
 
   MemoryLocalPhotoInfo? pickedLocalPhoto;
   bool clearExistingPhoto = false;
+  bool isSaving = false;
+  String? errorMessage;
   final nativeChannel = OurAiAttachmentNativeChannel();
 
   await showDialog<void>(
@@ -1097,12 +1139,35 @@ Future<void> showMemoryFormDialog({
                           : VisibilityScope.privateScope,
                     ),
                   ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      key: const ValueKey('memory_save_error_banner'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.alertCoral.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.alertCoral.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        errorMessage!,
+                        style: const TextStyle(
+                          color: AppColors.alertCoral,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
+                onPressed: isSaving ? null : () => Navigator.of(ctx).pop(),
                 child: const Text('Cancelar'),
               ),
               FilledButton(
@@ -1111,26 +1176,62 @@ Future<void> showMemoryFormDialog({
                   backgroundColor: AppColors.primaryPink,
                   foregroundColor: Colors.white,
                 ),
-                onPressed: () async {
-                  if (titleCtrl.text.trim().isEmpty) return;
-                  await controller.coupleExperienceController.saveMemory(
-                    existingId: existing?.id,
-                    title: titleCtrl.text.trim(),
-                    description: descCtrl.text.trim(),
-                    eventDate: eventDate,
-                    category: category,
-                    location: locationCtrl.text.trim(),
-                    isFavorite: isFavorite,
-                    linkedSpecialDateId: linkedSpecialDateId,
-                    visibility: visibility,
-                    localPhoto: pickedLocalPhoto,
-                    clearLocalPhoto: clearExistingPhoto,
-                    actorUid: controller.activeViewer.uid,
-                    actorName: controller.activeViewer.displayName,
-                  );
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-                child: const Text('Salvar'),
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        if (titleCtrl.text.trim().isEmpty) {
+                          setDialogState(() {
+                            errorMessage = 'Informe um título para a memória.';
+                          });
+                          return;
+                        }
+                        setDialogState(() {
+                          isSaving = true;
+                          errorMessage = null;
+                        });
+                        try {
+                          await controller.coupleExperienceController.saveMemory(
+                            existingId: existing?.id,
+                            title: titleCtrl.text.trim(),
+                            description: descCtrl.text.trim(),
+                            eventDate: eventDate,
+                            category: category,
+                            location: locationCtrl.text.trim(),
+                            isFavorite: isFavorite,
+                            linkedSpecialDateId: linkedSpecialDateId,
+                            visibility: visibility,
+                            localPhoto: pickedLocalPhoto,
+                            clearLocalPhoto: clearExistingPhoto,
+                            actorUid: controller.activeViewer.uid,
+                            actorName: controller.activeViewer.displayName,
+                          );
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                        } catch (e) {
+                          final msg =
+                              e.toString().replaceFirst('Bad state: ', '');
+                          if (ctx.mounted) {
+                            setDialogState(() {
+                              isSaving = false;
+                              errorMessage = msg;
+                            });
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(msg)),
+                            );
+                          }
+                        }
+                      },
+                child: isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Salvar'),
               ),
             ],
           );

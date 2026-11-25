@@ -498,6 +498,19 @@ void main() {
         expect(find.text('Adicionar às atividades'), findsWidgets);
         expect(tester.takeException(), isNull);
 
+        // Aba Pergunta Diária (movida da Home para o menu de Experiências junto com Roleta e Sugestões)
+        await tester.tap(find.text('Pergunta'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('daily_question_home_card')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('daily_question_answer_btn')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
         // Cartão modular da Home
         await tester.pumpWidget(
           MaterialApp(

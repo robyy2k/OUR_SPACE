@@ -86,7 +86,10 @@ class ActivitiesRepository {
         .doc(coupleId)
         .collection('couple_activities')
         .doc(activity.id)
-        .set(activity.toFirestoreMap(), SetOptions(merge: false));
+        .set(
+          activity.toFirestoreMap(coupleId: coupleId),
+          SetOptions(merge: true),
+        );
   }
 
   Future<void> deleteActivity({

@@ -373,17 +373,58 @@ class DailyQuestionSessionModel {
     return ans != null && ans.answerText.trim().isNotEmpty;
   }
 
+  static bool isValidPartnerUid(String? candidate, String viewerUid) {
+    if (candidate == null) return false;
+    final trimmed = candidate.trim();
+    if (trimmed.isEmpty || trimmed == viewerUid) return false;
+    if (trimmed.startsWith('pending_')) return false;
+    return true;
+  }
+
+  String _resolveEffectivePartnerUid({
+    required String viewerUid,
+    String? partnerUid,
+    Map<String, bool>? effectiveConsents,
+  }) {
+    if (isValidPartnerUid(partnerUid, viewerUid)) {
+      final candidate = partnerUid!.trim();
+      // Se já houver resposta de outro integrante real na sessão e o candidate não tiver respondido,
+      // prioriza o UID real presente nas respostas (evita divergência antes do carregamento de membros).
+      if (answers.containsKey(candidate)) return candidate;
+      final fromAnswers = answers.keys
+          .where((k) => isValidPartnerUid(k, viewerUid))
+          .firstOrNull;
+      if (fromAnswers != null) return fromAnswers;
+      return candidate;
+    }
+    final fromAnswers = answers.keys
+        .where((k) => isValidPartnerUid(k, viewerUid))
+        .firstOrNull;
+    if (fromAnswers != null) return fromAnswers;
+    if (effectiveConsents != null) {
+      final fromConsents = effectiveConsents.keys
+          .where((k) => isValidPartnerUid(k, viewerUid))
+          .firstOrNull;
+      if (fromConsents != null) return fromConsents;
+    }
+    return '';
+  }
+
   /// Verifica se ambos os parceiros já responderam, liberando a revelação simultânea.
   bool isRevealedForCouple({
     required String viewerUid,
     String? partnerUid,
   }) {
     if (!hasAnswered(viewerUid)) return false;
-    if (partnerUid != null && partnerUid.trim().isNotEmpty) {
-      return hasAnswered(partnerUid.trim());
+    final resolvedPartnerUid = _resolveEffectivePartnerUid(
+      viewerUid: viewerUid,
+      partnerUid: partnerUid,
+    );
+    if (resolvedPartnerUid.isNotEmpty) {
+      return hasAnswered(resolvedPartnerUid);
     }
     return answers.keys
-        .where((k) => k != viewerUid && hasAnswered(k))
+        .where((k) => isValidPartnerUid(k, viewerUid) && hasAnswered(k))
         .isNotEmpty;
   }
 
@@ -396,12 +437,11 @@ class DailyQuestionSessionModel {
     Map<String, bool>? globalConsentOverride,
   }) {
     final effectiveConsents = globalConsentOverride ?? intimateConsentByUid;
-    final resolvedPartnerUid = (partnerUid != null && partnerUid.trim().isNotEmpty)
-        ? partnerUid.trim()
-        : answers.keys.firstWhere(
-            (k) => k != viewerUid,
-            orElse: () => '',
-          );
+    final resolvedPartnerUid = _resolveEffectivePartnerUid(
+      viewerUid: viewerUid,
+      partnerUid: partnerUid,
+      effectiveConsents: effectiveConsents,
+    );
 
     final viewerAns = answers[viewerUid];
     final partnerAns =
@@ -417,7 +457,10 @@ class DailyQuestionSessionModel {
     final partnerConsent = resolvedPartnerUid.isNotEmpty
         ? (effectiveConsents[resolvedPartnerUid] == true)
         : (effectiveConsents.entries
-                .where((e) => e.key != viewerUid && e.value == true)
+                .where(
+                  (e) =>
+                      isValidPartnerUid(e.key, viewerUid) && e.value == true,
+                )
                 .isNotEmpty);
 
     return DailyQuestionViewSnapshot(

@@ -246,9 +246,11 @@ class SpecialDateModel {
     );
   }
 
-  Map<String, dynamic> toFirestoreMap() {
+  Map<String, dynamic> toFirestoreMap({String? coupleId}) {
     return {
       'id': id,
+      if (coupleId != null && coupleId.trim().isNotEmpty)
+        'coupleId': coupleId.trim(),
       'title': title,
       'dateIso': dateIso,
       'category': category.firestoreValue,

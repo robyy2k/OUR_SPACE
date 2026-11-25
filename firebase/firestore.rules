@@ -145,7 +145,7 @@ service cloud.firestore {
     function hasValidScopedBaseOnCreate(coupleId) {
       return isCoupleMember(coupleId)
         && hasValidAuditOnCreate()
-        && request.resource.data.coupleId == coupleId
+        && (!('coupleId' in request.resource.data) || request.resource.data.coupleId == coupleId)
         && request.resource.data.ownerUid == request.auth.uid
         && isValidVisibility(request.resource.data.visibility);
     }
@@ -996,6 +996,7 @@ service cloud.firestore {
         allow create: if hasValidScopedBaseOnCreate(coupleId)
           && request.resource.data.keys().hasOnly([
             'id',
+            'coupleId',
             'title',
             'dateIso',
             'category',
@@ -1128,14 +1129,15 @@ service cloud.firestore {
         allow create: if hasValidScopedBaseOnCreate(coupleId)
           && request.resource.data.keys().hasOnly([
             'id',
+            'coupleId',
             'title',
             'description',
             'category',
             'visibility',
             'ownerUid',
             'createdBy',
-            'updatedBy',
             'createdAt',
+            'updatedBy',
             'updatedAt'
           ])
           && request.resource.data.id == listId
@@ -1404,6 +1406,7 @@ service cloud.firestore {
         allow create: if hasValidScopedBaseOnCreate(coupleId)
           && request.resource.data.keys().hasOnly([
             'id',
+            'coupleId',
             'title',
             'description',
             'eventDateIso',
@@ -1460,15 +1463,17 @@ service cloud.firestore {
           && request.resource.data.createdByName.size() <= 80;
 
         allow update: if isCoupleMember(coupleId)
-          && hasValidAuditOnUpdate()
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.createdAt is timestamp
           && (
             resource.data.visibility == 'shared'
             || resource.data.ownerUid == request.auth.uid
           )
           && request.resource.data.id == resource.data.id
+          && (!('coupleId' in request.resource.data) || request.resource.data.coupleId == coupleId)
           && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.visibility in ['shared', 'private']
           && (
             request.resource.data.visibility == 'shared'
@@ -1522,6 +1527,7 @@ service cloud.firestore {
         allow create: if hasValidScopedBaseOnCreate(coupleId)
           && request.resource.data.keys().hasOnly([
             'id',
+            'coupleId',
             'title',
             'description',
             'category',
@@ -2183,10 +2189,14 @@ service cloud.firestore {
           && request.resource.data.skipCount <= 2
           && request.resource.data.skippedQuestionIds is list
           && request.resource.data.skippedQuestionIds.size() <= 3
-          && request.resource.data.answers is map
-          && request.resource.data.answers.keys().hasOnly([request.auth.uid])
-          && request.resource.data.intimateConsentByUid is map
-          && request.resource.data.intimateConsentByUid.keys().hasOnly([request.auth.uid])
+          && (!('answers' in request.resource.data) || (
+            request.resource.data.answers is map
+            && request.resource.data.answers.keys().hasOnly([request.auth.uid])
+          ))
+          && (!('intimateConsentByUid' in request.resource.data) || (
+            request.resource.data.intimateConsentByUid is map
+            && request.resource.data.intimateConsentByUid.keys().hasOnly([request.auth.uid])
+          ))
           && request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt is timestamp;
 
@@ -2204,30 +2214,27 @@ service cloud.firestore {
             'updatedBy',
             'updatedAt'
           ])
-          && request.resource.data.dateKey == resource.data.dateKey
-          && request.resource.data.coupleId == resource.data.coupleId
+          && request.resource.data.dateKey == dateKey
+          && request.resource.data.coupleId == coupleId
           && request.resource.data.questionId is string
           && request.resource.data.category in ['leve', 'romantica', 'profunda', 'intima']
           && request.resource.data.questionText is string
           && request.resource.data.questionText.size() >= 1
           && request.resource.data.questionText.size() <= 500
           && request.resource.data.skipCount is int
-          && request.resource.data.skipCount >= resource.data.skipCount
+          && request.resource.data.skipCount >= resource.data.get('skipCount', 0)
           && request.resource.data.skipCount <= 2
           && request.resource.data.skippedQuestionIds is list
           && request.resource.data.skippedQuestionIds.size() <= 3
-          && request.resource.data.answers is map
-          && request.resource.data.intimateConsentByUid is map
-          && request.resource.data.intimateConsentByUid.diff(resource.data.intimateConsentByUid).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.get('intimateConsentByUid', {}).diff(resource.data.get('intimateConsentByUid', {})).affectedKeys().hasOnly([request.auth.uid])
           && (
             (
-              request.resource.data.skipCount == resource.data.skipCount
-              && request.resource.data.answers.diff(resource.data.answers).affectedKeys().hasOnly([request.auth.uid])
+              request.resource.data.get('answers', {}).diff(resource.data.get('answers', {})).affectedKeys().hasOnly([request.auth.uid])
             )
             ||
             (
-              request.resource.data.skipCount == resource.data.skipCount + 1
-              && request.resource.data.answers.size() == 0
+              request.resource.data.skipCount > resource.data.get('skipCount', 0)
+              && request.resource.data.get('answers', {}).size() == 0
             )
           )
           && request.resource.data.updatedBy == request.auth.uid

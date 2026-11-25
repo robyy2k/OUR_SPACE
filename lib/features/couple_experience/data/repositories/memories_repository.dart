@@ -82,23 +82,51 @@ class MemoriesRepository {
     required String coupleId,
     required CoupleMemoryModel memory,
   }) async {
-    await _db
-        .collection('couples')
-        .doc(coupleId)
-        .collection('couple_memories')
-        .doc(memory.id)
-        .set(memory.toFirestoreMap(), SetOptions(merge: false));
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('couple_memories')
+          .doc(memory.id)
+          .set(
+            memory.toFirestoreMap(coupleId: coupleId),
+            SetOptions(merge: true),
+          );
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'salvar a memória');
+    }
   }
 
   Future<void> deleteMemory({
     required String coupleId,
     required String memoryId,
   }) async {
-    await _db
-        .collection('couples')
-        .doc(coupleId)
-        .collection('couple_memories')
-        .doc(memoryId)
-        .delete();
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('couple_memories')
+          .doc(memoryId)
+          .delete();
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'excluir a memória');
+    }
+  }
+
+  StateError _mapFirestoreError(FirebaseException e, String action) {
+    if (e.code == 'permission-denied') {
+      return StateError(
+        'Permissão negada no Firestore ao $action. '
+        'Verifique se as regras atualizadas do Firestore foram publicadas no console Firebase.',
+      );
+    }
+    if (e.code == 'unavailable' || e.code == 'network-request-failed') {
+      return StateError(
+        'Sem conexão com o servidor ao $action. Verifique sua internet e tente novamente.',
+      );
+    }
+    return StateError(
+      'Não foi possível $action (${e.code}). Tente novamente.',
+    );
   }
 }

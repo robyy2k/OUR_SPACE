@@ -396,11 +396,23 @@ class DailyQuestionHomeCard extends StatelessWidget {
                     key: const ValueKey('daily_question_intimate_consent_btn'),
                     borderRadius: BorderRadius.circular(999),
                     onTap: () async {
-                      await exp.setIntimateQuestionsConsent(
-                        actorUid: viewer.uid,
-                        partnerUid: partner.uid,
-                        allow: !view.viewerConsentedIntimate,
-                      );
+                      try {
+                        await exp.setIntimateQuestionsConsent(
+                          actorUid: viewer.uid,
+                          partnerUid: partner.uid,
+                          allow: !view.viewerConsentedIntimate,
+                        );
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                e.toString().replaceFirst('Bad state: ', ''),
+                              ),
+                            ),
+                          );
+                        }
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -695,13 +707,19 @@ Future<void> showDailyQuestionAnswerSheet({
                                   );
                                   if (ctx.mounted) Navigator.of(ctx).pop();
                                 } catch (e) {
+                                  final msg = e
+                                      .toString()
+                                      .replaceFirst('Bad state: ', '');
                                   if (ctx.mounted) {
                                     setModalState(() {
                                       isSaving = false;
-                                      errorMessage = e
-                                          .toString()
-                                          .replaceFirst('Bad state: ', '');
+                                      errorMessage = msg;
                                     });
+                                  }
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(msg)),
+                                    );
                                   }
                                 }
                               },
