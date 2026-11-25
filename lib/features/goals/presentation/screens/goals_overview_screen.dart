@@ -58,7 +58,7 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
       case GoalVisualStatus.overdue:
         return AppColors.alertCoral;
       case GoalVisualStatus.notStarted:
-        return AppColors.textMuted;
+        return AppColors.textMutedOf(context);
     }
   }
 
@@ -113,14 +113,14 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Metas do Casal & Individuais',
                             style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.3,
@@ -130,7 +130,7 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                           Text(
                             'Planejamento de sonhos, aportes e conquistas reais',
                             style: TextStyle(
-                              color: AppColors.textSecondary,
+                              color: AppColors.textSecondaryOf(context),
                               fontSize: 12.5,
                             ),
                           ),
@@ -142,7 +142,7 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                       onPressed: () =>
                           GoalFormSheet.show(context, controller: controller),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.pastelPink,
+                        backgroundColor: AppColors.badgePinkOf(context),
                         foregroundColor: AppColors.primaryPink,
                       ),
                       icon: const Icon(Icons.flag_rounded, size: 17),
@@ -160,7 +160,7 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
 
                 // Card de Visão Geral & Acumulado Compartilhado
                 OurSpaceGlassCard(
-                  backgroundColor: AppColors.pureWhite,
+                  backgroundColor: AppColors.surfaceOf(context),
                   padding: const EdgeInsets.all(18),
                   child: Column(
                     children: [
@@ -171,22 +171,22 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                             size: 76,
                             strokeWidth: 8,
                             activeColor: AppColors.primaryPink,
-                            trackColor: AppColors.pastelPink,
+                            trackColor: AppColors.badgePinkOf(context),
                             centerChild: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
                                   '${(avgProgress * 100).floor()}%',
-                                  style: const TextStyle(
-                                    color: AppColors.textPrimary,
+                                  style: TextStyle(
+                                    color: AppColors.textPrimaryOf(context),
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                const Text(
+                                Text(
                                   'Média',
                                   style: TextStyle(
-                                    color: AppColors.textSecondary,
+                                    color: AppColors.textSecondaryOf(context),
                                     fontSize: 10,
                                   ),
                                 ),
@@ -198,10 +198,10 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Acumulado em Metas Compartilhadas',
                                   style: TextStyle(
-                                    color: AppColors.textSecondary,
+                                    color: AppColors.textSecondaryOf(context),
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -211,8 +211,8 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                   _formatCurrency(
                                     summary.totalAccumulatedInSharedGoals,
                                   ),
-                                  style: const TextStyle(
-                                    color: AppColors.textPrimary,
+                                  style: TextStyle(
+                                    color: AppColors.textPrimaryOf(context),
                                     fontSize: 21,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -293,9 +293,9 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.cardWhite,
+                          color: AppColors.surfaceOf(context),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.borderSoftRose),
+                          border: Border.all(color: AppColors.borderOf(context)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -308,8 +308,8 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                             const SizedBox(width: 6),
                             Text(
                               _selectedSort.label,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
+                              style: TextStyle(
+                                color: AppColors.textPrimaryOf(context),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -338,10 +338,10 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                         label: Text(filter.label),
                         selected: selected,
                         selectedColor: AppColors.primaryPink,
-                        backgroundColor: AppColors.cardWhite,
+                        backgroundColor: AppColors.surfaceOf(context),
                         labelStyle: TextStyle(
                           color:
-                              selected ? Colors.white : AppColors.textPrimary,
+                              selected ? Colors.white : AppColors.textPrimaryOf(context),
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -379,8 +379,8 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                               ? 'Nenhuma meta cadastrada ainda no espaço. Crie a primeira meta do casal!'
                               : 'Nenhuma meta encontrada para o filtro "${_selectedFilter.label}".',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: AppColors.textSecondaryOf(context),
                             fontSize: 13,
                           ),
                         ),
@@ -467,14 +467,14 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                                 vertical: 2.5,
                                               ),
                                               decoration: BoxDecoration(
-                                                color: AppColors.pastelPink,
+                                                color: AppColors.badgePinkOf(context),
                                                 borderRadius:
                                                     BorderRadius.circular(99),
                                               ),
                                               child: Text(
                                                 goal.categoryName,
-                                                style: const TextStyle(
-                                                  color: AppColors.textPrimary,
+                                                style: TextStyle(
+                                                  color: AppColors.textPrimaryOf(context),
                                                   fontSize: 10.5,
                                                   fontWeight: FontWeight.w700,
                                                 ),
@@ -488,7 +488,7 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                                   vertical: 2.5,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: AppColors.softBlue,
+                                                  color: AppColors.badgeBlueOf(context),
                                                   borderRadius:
                                                       BorderRadius.circular(99),
                                                 ),
@@ -507,8 +507,8 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                         const SizedBox(height: 5),
                                         Text(
                                           goal.title,
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
                                             fontSize: 15.5,
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -518,8 +518,8 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                             goal.description,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: AppColors.textSecondary,
+                                            style: TextStyle(
+                                              color: AppColors.textSecondaryOf(context),
                                               fontSize: 12,
                                             ),
                                           ),
@@ -532,11 +532,11 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                     size: 52,
                                     strokeWidth: 5.5,
                                     activeColor: goal.accentColor,
-                                    trackColor: AppColors.pastelPink,
+                                    trackColor: AppColors.badgePinkOf(context),
                                     centerChild: Text(
                                       '${goal.displayPercentage}%',
-                                      style: const TextStyle(
-                                        color: AppColors.textPrimary,
+                                      style: TextStyle(
+                                        color: AppColors.textPrimaryOf(context),
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -560,8 +560,8 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                     children: [
                                       Text(
                                         '${_formatCurrency(goal.currentAmount)} / ${_formatCurrency(goal.targetAmount)}',
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
+                                        style: TextStyle(
+                                          color: AppColors.textPrimaryOf(context),
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -570,8 +570,8 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                         goal.isCompleted
                                             ? 'Meta concluída com sucesso!'
                                             : 'Faltam ${_formatCurrency(goal.remainingAmount)}',
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
+                                        style: TextStyle(
+                                          color: AppColors.textSecondaryOf(context),
                                           fontSize: 11.5,
                                         ),
                                       ),
@@ -588,7 +588,7 @@ class _GoalsOverviewScreenState extends State<GoalsOverviewScreen> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.backgroundSnowPink,
+                                  color: AppColors.backgroundOf(context),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(

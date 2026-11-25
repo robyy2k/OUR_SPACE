@@ -19,18 +19,20 @@ class ScopeBadge extends StatelessWidget {
     final (IconData icon, Color bgColor, Color accentColor) = switch (scope) {
       VisibilityScope.shared => (
           Icons.favorite_rounded,
-          AppColors.pastelPink,
+          AppColors.badgePinkOf(context),
           AppColors.primaryPink,
         ),
       VisibilityScope.individualTransparent => (
           Icons.visibility_outlined,
-          AppColors.softBlue,
+          AppColors.badgeBlueOf(context),
           AppColors.primaryBlue,
         ),
       VisibilityScope.privateScope => (
           Icons.lock_outline_rounded,
-          const Color(0xFFF5EBF7),
-          AppColors.textPrimary,
+          AppColors.isDark(context)
+              ? AppColors.darkElevatedSurface
+              : const Color(0xFFF5EBF7),
+          AppColors.textPrimaryOf(context),
         ),
     };
 
@@ -54,8 +56,8 @@ class ScopeBadge extends StatelessWidget {
               scope.label,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),

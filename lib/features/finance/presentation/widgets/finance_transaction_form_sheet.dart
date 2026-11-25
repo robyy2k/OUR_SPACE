@@ -326,8 +326,8 @@ class _FinanceTransactionFormSheetState
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.pureWhite,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(
@@ -345,7 +345,7 @@ class _FinanceTransactionFormSheetState
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.subtleBorder,
+                  color: AppColors.borderOf(context),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -363,8 +363,8 @@ class _FinanceTransactionFormSheetState
                     widget.existing != null
                         ? 'Editar Movimentação'
                         : (_isIncome ? 'Nova Receita' : 'Nova Despesa'),
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
@@ -389,13 +389,13 @@ class _FinanceTransactionFormSheetState
                 child: Container(
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
-                    color: AppColors.pastelPink,
+                    color: AppColors.badgePinkOf(context),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
                     _validationError!,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -577,10 +577,10 @@ class _FinanceTransactionFormSheetState
             // Divisão de Despesas (50/50, Personalizada, Responsável Único)
             if (!_isIncome) ...[
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Divisão da Despesa entre o Casal:',
                 style: TextStyle(
-                  color: AppColors.textPrimary,
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -596,7 +596,7 @@ class _FinanceTransactionFormSheetState
                     label: Text(mode.label),
                     selected: selected,
                     onSelected: (_) => setState(() => _splitMode = mode),
-                    selectedColor: AppColors.pastelPink,
+                    selectedColor: AppColors.badgePinkOf(context),
                   );
                 }).toList(),
               ),
@@ -710,9 +710,9 @@ class _FinanceTransactionFormSheetState
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.softBlushBackground,
+                    color: AppColors.backgroundOf(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.subtleBorder),
+                    border: Border.all(color: AppColors.borderOf(context)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -751,10 +751,10 @@ class _FinanceTransactionFormSheetState
             ),
 
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Nível de Privacidade:',
               style: TextStyle(
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -795,7 +795,7 @@ class _FinanceTransactionFormSheetState
                 style: FilledButton.styleFrom(
                   backgroundColor:
                       _isIncome ? AppColors.primaryBlue : AppColors.primaryPink,
-                  foregroundColor: AppColors.pureWhite,
+                  foregroundColor: AppColors.surfaceOf(context),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

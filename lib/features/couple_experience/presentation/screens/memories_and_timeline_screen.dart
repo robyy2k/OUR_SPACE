@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/image_sync_codec.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../our_ai/data/services/our_ai_attachment_native_channel.dart';
 import '../../data/models/couple_memory_model.dart';
@@ -443,54 +444,16 @@ class _MemoriesAndTimelineScreenState extends State<MemoriesAndTimelineScreen>
               ),
             ],
           ),
-          if (localPath != null) ...[
+          if (memory.hasSyncedPhoto || localPath != null) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.file(
-                File(localPath),
-                height: 150,
-                width: double.infinity,
-                fit: BoxFit.cover,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Foto armazenada localmente neste dispositivo',
-              style: TextStyle(
-                color: AppColors.textSecondaryOf(context),
-                fontSize: 10.5,
-              ),
+            MemoryPhotoView(
+              memory: memory,
+              localPath: localPath,
+              height: 150,
             ),
           ] else if (memory.hasLocalPhoto) ...[
             const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: AppColors.softBlueOf(context),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.photo_outlined,
-                    size: 15,
-                    color: AppColors.primaryBlue,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Foto salva apenas no dispositivo de ${memory.createdByName} (sem nuvem no plano gratuito)',
-                      style: TextStyle(
-                        color: AppColors.textSecondaryOf(context),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _LegacyLocalPhotoNote(memory: memory),
           ],
           if (memory.description.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -844,26 +807,16 @@ Future<void> _showMemoryDetailSheet({
                   fontSize: 12.5,
                 ),
               ),
-              if (localPath != null) ...[
+              if (memory.hasSyncedPhoto || localPath != null) ...[
                 const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.file(
-                    File(localPath),
-                    height: 200,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
+                MemoryPhotoView(
+                  memory: memory,
+                  localPath: localPath,
+                  height: 220,
                 ),
               ] else if (memory.hasLocalPhoto) ...[
                 const SizedBox(height: 10),
-                Text(
-                  'Foto local (${memory.localPhotoFileName}) disponível apenas no dispositivo de ${memory.createdByName}.',
-                  style: TextStyle(
-                    color: AppColors.textSecondaryOf(ctx),
-                    fontSize: 12,
-                  ),
-                ),
+                _LegacyLocalPhotoNote(memory: memory),
               ],
               if (memory.description.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -993,6 +946,8 @@ Future<void> showMemoryFormDialog({
       existing?.linkedSpecialDateId ?? fromSpecialDate?.id;
 
   MemoryLocalPhotoInfo? pickedLocalPhoto;
+  bool compressingPhoto = false;
+  bool photoCompressionFailed = false;
   bool clearExistingPhoto = false;
   bool isSaving = false;
   String? errorMessage;
@@ -1004,7 +959,10 @@ Future<void> showMemoryFormDialog({
       return StatefulBuilder(
         builder: (ctx, setDialogState) {
           final hasPhotoNow =
-              pickedLocalPhoto != null || (!clearExistingPhoto && (existing?.hasLocalPhoto ?? false));
+              pickedLocalPhoto != null ||
+              (!clearExistingPhoto &&
+                  ((existing?.hasLocalPhoto ?? false) ||
+                      (existing?.hasSyncedPhoto ?? false)));
 
           return AlertDialog(
             title: Text(existing == null ? 'Nova memória' : 'Editar memória'),
@@ -1085,31 +1043,57 @@ Future<void> showMemoryFormDialog({
                           storageSubdir: 'couple_memories',
                         );
                         if (picked != null) {
+                          setDialogState(() => compressingPhoto = true);
+                          String? compressedBase64;
+                          try {
+                            compressedBase64 =
+                                (await ImageSyncCodec.compressFileForFirestore(
+                              picked.filePath,
+                              nativeChannel: nativeChannel,
+                            ))
+                                    .base64Data;
+                          } catch (_) {
+                            compressedBase64 = null;
+                          }
                           setDialogState(() {
+                            compressingPhoto = false;
                             clearExistingPhoto = false;
+                            photoCompressionFailed = compressedBase64 == null;
                             pickedLocalPhoto = MemoryLocalPhotoInfo(
                               fileName: picked.fileName,
                               ownerUid: controller.activeViewer.uid,
                               sha256: picked.sha256,
                               localFilePath: picked.filePath,
+                              photoBase64: compressedBase64,
                             );
                           });
                         }
                       } catch (_) {
+                        setDialogState(() => compressingPhoto = false);
                         // Canal nativo indisponível em ambiente sem Android
                       }
                     },
-                    icon: const Icon(Icons.photo_library_outlined, size: 17),
+                    icon: compressingPhoto
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.photo_library_outlined, size: 17),
                     label: Text(
-                      hasPhotoNow
-                          ? 'Trocar foto local'
-                          : 'Anexar foto da galeria (local)',
+                      compressingPhoto
+                          ? 'Comprimindo foto...'
+                          : (hasPhotoNow
+                              ? 'Trocar foto'
+                              : 'Anexar foto da galeria'),
                     ),
                   ),
                   if (hasPhotoNow) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'A foto original fica salva apenas neste dispositivo (sem Firebase Storage).',
+                      photoCompressionFailed
+                          ? 'Não foi possível comprimir esta foto; ela ficará só neste aparelho.'
+                          : 'Foto comprimida pronta para sincronizar com seu par.',
                       style: TextStyle(
                         color: AppColors.textSecondaryOf(ctx),
                         fontSize: 11,
@@ -1243,4 +1227,104 @@ Future<void> showMemoryFormDialog({
   titleCtrl.dispose();
   descCtrl.dispose();
   locationCtrl.dispose();
+}
+
+/// Foto da memória: prioriza a versão comprimida sincronizada via Firestore
+/// (visível nos dois aparelhos) e cai para o arquivo local legado.
+class MemoryPhotoView extends StatelessWidget {
+  const MemoryPhotoView({
+    super.key,
+    required this.memory,
+    this.localPath,
+    this.height = 150,
+  });
+
+  final CoupleMemoryModel memory;
+  final String? localPath;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final syncedBytes = ImageSyncCodec.decodePhotoCached(
+      cacheKey: memory.id,
+      photoBase64: memory.photoBase64,
+    );
+    final Widget image;
+    if (syncedBytes != null) {
+      image = Image.memory(
+        syncedBytes,
+        key: ValueKey('memory_synced_photo_${memory.id}'),
+        height: height,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => _placeholder(context),
+      );
+    } else if (localPath != null) {
+      image = Image.file(
+        File(localPath!),
+        height: height,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _placeholder(context),
+      );
+    } else {
+      image = _placeholder(context);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: image,
+    );
+  }
+
+  Widget _placeholder(BuildContext context) {
+    return Container(
+      height: height,
+      width: double.infinity,
+      color: AppColors.elevatedSurfaceOf(context),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.broken_image_outlined,
+        color: AppColors.textMutedOf(context),
+      ),
+    );
+  }
+}
+
+/// Aviso neutro para memórias antigas cuja foto foi salva antes da sincronização.
+class _LegacyLocalPhotoNote extends StatelessWidget {
+  const _LegacyLocalPhotoNote({required this.memory});
+
+  final CoupleMemoryModel memory;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.badgeBlueOf(context),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.photo_outlined,
+            size: 15,
+            color: AppColors.primaryBlue,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Foto antiga no aparelho de ${memory.createdByName}. Edite a memória e anexe novamente para sincronizar.',
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
+                fontSize: 11,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

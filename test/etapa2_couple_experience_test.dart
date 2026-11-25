@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_space/app.dart';
 import 'package:our_space/core/models/couple_preview_state.dart';
 import 'package:our_space/core/models/visibility_scope.dart';
+import 'package:our_space/core/theme/app_theme.dart';
+import 'package:our_space/core/utils/image_sync_codec.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_activity_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_memory_model.dart';
+import 'package:our_space/features/couple_experience/data/models/couple_task_model.dart';
 import 'package:our_space/features/couple_experience/data/models/daily_question_model.dart';
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
 import 'package:our_space/features/couple_experience/data/models/partner_guide_model.dart';
@@ -18,6 +24,7 @@ import 'package:our_space/features/couple_experience/data/repositories/couple_ex
 import 'package:our_space/features/couple_experience/data/repositories/lists_and_wishlist_repository.dart';
 import 'package:our_space/features/couple_experience/data/repositories/memories_repository.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
+import 'package:our_space/features/couple_experience/presentation/screens/memories_and_timeline_screen.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/partner_guide_screen.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
 import 'package:our_space/features/our_ai/data/services/our_ai_tool_dispatcher_service.dart';
@@ -758,6 +765,7 @@ void main() {
           'localPhotoFileName',
           'localPhotoOwnerUid',
           'localPhotoSha256',
+          'photoBase64',
           'createdByName',
           'visibility',
           'ownerUid',
@@ -846,6 +854,173 @@ void main() {
       },
     );
   });
+
+  group('Etapa 6 — Sincronização gratuita de fotos (Base64 comprimido no Firestore)', () {
+    testWidgets(
+      '1. ImageSyncCodec redimensiona para <= 900px, comprime <= 220 KB e usa cache LRU',
+      (WidgetTester tester) async {
+        ImageSyncCodec.clearCache();
+        final compressed = await tester.runAsync(() async {
+          final raw = await _buildTestPhotoPng(1400, 1000);
+          return ImageSyncCodec.compressBytesForFirestore(raw);
+        });
+        expect(compressed, isNotNull);
+        final photo = compressed!;
+        expect(photo.width, lessThanOrEqualTo(ImageSyncCodec.maxDimension));
+        expect(photo.height, lessThanOrEqualTo(ImageSyncCodec.maxDimension));
+        expect(photo.width > photo.height, isTrue); // proporção preservada
+        expect(photo.byteLength, lessThanOrEqualTo(220 * 1024));
+        expect(photo.base64Data.length, lessThanOrEqualTo(450000));
+        expect(ImageSyncCodec.isWithinLimits(photo.base64Data), isTrue);
+
+        final first = ImageSyncCodec.decodePhotoCached(
+          cacheKey: 'mem_test',
+          photoBase64: photo.base64Data,
+        );
+        final second = ImageSyncCodec.decodePhotoCached(
+          cacheKey: 'mem_test',
+          photoBase64: photo.base64Data,
+        );
+        expect(first, isNotNull);
+        expect(identical(first, second), isTrue); // sem base64Decode repetido
+        expect(ImageSyncCodec.cachedEntryCount, 1);
+        expect(
+          ImageSyncCodec.decodePhotoCached(cacheKey: 'x', photoBase64: null),
+          isNull,
+        );
+        expect(
+          ImageSyncCodec.decodePhotoCached(cacheKey: 'y', photoBase64: '%%%'),
+          isNull,
+        );
+      },
+    );
+
+    testWidgets(
+      '2. Foto do Aparelho A aparece no Aparelho B via photoBase64 (sem aviso de "sem nuvem")',
+      (WidgetTester tester) async {
+        ImageSyncCodec.clearCache();
+        final photo = (await tester.runAsync(() async {
+          final raw = await _buildTestPhotoPng(1200, 800);
+          return ImageSyncCodec.compressBytesForFirestore(raw);
+        }))!;
+
+        final cloudBus = _FakeCoupleFirestoreBus();
+        addTearDown(cloudBus.dispose);
+        final deviceA = CoupleExperienceController(
+          repository: _FakeCoupleExperienceRepo(cloudBus),
+          memoriesRepository: _FakeMemoriesRepo(cloudBus),
+          listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+          activitiesRepository: _FakeActivitiesRepo(),
+        );
+        final deviceB = CoupleExperienceController(
+          repository: _FakeCoupleExperienceRepo(cloudBus),
+          memoriesRepository: _FakeMemoriesRepo(cloudBus),
+          listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+          activitiesRepository: _FakeActivitiesRepo(),
+        );
+        addTearDown(deviceA.dispose);
+        addTearDown(deviceB.dispose);
+        deviceA.bindAuthenticatedSession(
+          userUid: 'uid_bruno',
+          coupleId: 'couple_real_99',
+          partnerUid: 'uid_ana',
+          coupleRelationshipStartDate: '2023-05-10',
+        );
+        deviceB.bindAuthenticatedSession(
+          userUid: 'uid_ana',
+          coupleId: 'couple_real_99',
+          partnerUid: 'uid_bruno',
+          coupleRelationshipStartDate: '2023-05-10',
+        );
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+
+        final saved = (await tester.runAsync(
+          () => deviceA.saveMemory(
+            title: 'Viagem à serra',
+            eventDate: DateTime(2026, 11, 20),
+            category: CoupleMemoryCategory.trips,
+            visibility: VisibilityScope.shared,
+            localPhoto: MemoryLocalPhotoInfo(
+              fileName: 'serra.jpg',
+              ownerUid: 'uid_bruno',
+              photoBase64: photo.base64Data,
+            ),
+            actorUid: 'uid_bruno',
+            actorName: 'Bruno',
+          ),
+        ))!;
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+
+        // Payload compatível com firestore.rules (chave permitida + limite de tamanho)
+        final payload = cloudBus.memoriesById[saved.id]!;
+        expect(payload['photoBase64'], photo.base64Data);
+        expect((payload['photoBase64'] as String).length, lessThanOrEqualTo(450000));
+
+        // Aparelho B (parceira) recebe a foto pelo stream do Firestore
+        final onB = deviceB
+            .visibleMemoriesFor('uid_ana')
+            .firstWhere((m) => m.id == saved.id);
+        expect(onB.hasSyncedPhoto, isTrue);
+        expect(onB.photoBase64, photo.base64Data);
+
+        // Edição sem nova foto preserva a foto sincronizada
+        final edited = (await tester.runAsync(
+          () => deviceB.saveMemory(
+            existingId: saved.id,
+            title: 'Viagem à serra ❤️',
+            eventDate: DateTime(2026, 11, 20),
+            category: CoupleMemoryCategory.trips,
+            actorUid: 'uid_ana',
+            actorName: 'Ana',
+          ),
+        ))!;
+        expect(edited.photoBase64, photo.base64Data);
+
+        // Renderização no aparelho da parceira (Dark Mode) com Image.memory
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: MemoryPhotoView(memory: onB, height: 150),
+            ),
+          ),
+        );
+        await tester.pump();
+        final imageFinder = find.byKey(ValueKey('memory_synced_photo_${onB.id}'));
+        expect(imageFinder, findsOneWidget);
+        expect(tester.widget<Image>(imageFinder).image, isA<MemoryImage>());
+        expect(find.textContaining('sem nuvem'), findsNothing);
+      },
+    );
+  });
+}
+
+Future<Uint8List> _buildTestPhotoPng(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final rnd = math.Random(42);
+  canvas.drawRect(
+    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(width.toDouble(), height.toDouble()),
+        const [Color(0xFF397BFA), Color(0xFFF078B5)],
+      ),
+  );
+  for (var i = 0; i < 600; i++) {
+    canvas.drawCircle(
+      Offset(rnd.nextDouble() * width, rnd.nextDouble() * height),
+      4 + rnd.nextDouble() * 30,
+      Paint()..color = Color(0xFF000000 | rnd.nextInt(0xFFFFFF)),
+    );
+  }
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  return data!.buffer.asUint8List();
 }
 
 class _FakeCoupleFirestoreBus {
@@ -998,6 +1173,10 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
 class _FakeListsAndWishlistRepo extends ListsAndWishlistRepository {
   @override
   Stream<List<SharedListModel>> watchSharedLists(String coupleId) =>
+      Stream.value(const []);
+
+  @override
+  Stream<List<CoupleTaskModel>> watchCoupleTasks(String coupleId) =>
       Stream.value(const []);
 
   @override

@@ -59,9 +59,9 @@ class OurAiPendingActionCard extends StatelessWidget {
       statusIcon = Icons.check_circle_outline_rounded;
       statusLabel = 'Confirmada e salva';
     } else if (effectiveStatus == OurAiActionStatus.cancelled) {
-      borderColor = AppColors.subtleBorder;
-      badgeBg = AppColors.softBlushBackground;
-      badgeFg = AppColors.textSecondary;
+      borderColor = AppColors.borderOf(context);
+      badgeBg = AppColors.backgroundOf(context);
+      badgeFg = AppColors.textSecondaryOf(context);
       statusIcon = Icons.cancel_outlined;
       statusLabel = 'Cancelada';
     } else if (effectiveStatus == OurAiActionStatus.failed ||
@@ -82,7 +82,7 @@ class OurAiPendingActionCard extends StatelessWidget {
       statusLabel = 'Confirmação de exclusão';
     } else {
       borderColor = AppColors.primaryPink.withValues(alpha: 0.35);
-      badgeBg = AppColors.pastelPink;
+      badgeBg = AppColors.badgePinkOf(context);
       badgeFg = AppColors.primaryPink;
       statusIcon = Icons.fact_check_outlined;
       statusLabel = 'Aguardando confirmação';
@@ -99,7 +99,7 @@ class OurAiPendingActionCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: AppColors.softBlushBackground,
+        color: AppColors.backgroundOf(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: borderColor, width: 1.2),
       ),
@@ -139,8 +139,8 @@ class OurAiPendingActionCard extends StatelessWidget {
               ),
               Text(
                 action.module.label,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -150,8 +150,8 @@ class OurAiPendingActionCard extends StatelessWidget {
           const SizedBox(height: 9),
           Text(
             action.title,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 13.5,
               fontWeight: FontWeight.w800,
             ),
@@ -160,8 +160,8 @@ class OurAiPendingActionCard extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               action.summary,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
                 height: 1.35,
               ),
@@ -192,8 +192,8 @@ class OurAiPendingActionCard extends StatelessWidget {
                     child: Text(
                       action.destructiveWarning ??
                           'Esta operação é permanente (${action.targetRecordLabel ?? 'registro selecionado'}).',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 11.8,
                         fontWeight: FontWeight.w600,
                         height: 1.32,
@@ -210,18 +210,18 @@ class OurAiPendingActionCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(
-                color: AppColors.pureWhite,
+                color: AppColors.surfaceOf(context),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: AppColors.subtleBorder),
+                border: Border.all(color: AppColors.borderOf(context)),
               ),
               child: Column(
                 children: [
                   for (var i = 0; i < action.details.length; i++) ...[
                     if (i > 0)
-                      const Divider(
+                      Divider(
                         height: 11,
                         thickness: 0.7,
-                        color: AppColors.subtleBorder,
+                        color: AppColors.borderOf(context),
                       ),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,8 +230,8 @@ class OurAiPendingActionCard extends StatelessWidget {
                           width: 92,
                           child: Text(
                             action.details[i].label,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: AppColors.textSecondaryOf(context),
                               fontSize: 11.2,
                               fontWeight: FontWeight.w700,
                             ),
@@ -241,8 +241,8 @@ class OurAiPendingActionCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             action.details[i].value,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
+                            style: TextStyle(
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -280,8 +280,8 @@ class OurAiPendingActionCard extends StatelessWidget {
                 isRequester
                     ? 'Solicitado por ${action.requestedByName} • Válido até ${_formatHourMinute(action.expiresAt)}'
                     : 'Somente ${action.requestedByName} pode confirmar ou cancelar esta prévia.',
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -324,9 +324,9 @@ class OurAiPendingActionCard extends StatelessWidget {
                       key: ValueKey('our_ai_action_cancel_${action.actionId}'),
                       onPressed: canAct ? onCancel : null,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        side: const BorderSide(color: AppColors.subtleBorder),
-                        backgroundColor: AppColors.pureWhite,
+                        foregroundColor: AppColors.textSecondaryOf(context),
+                        side: BorderSide(color: AppColors.borderOf(context)),
+                        backgroundColor: AppColors.surfaceOf(context),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -351,7 +351,7 @@ class OurAiPendingActionCard extends StatelessWidget {
                         backgroundColor: action.isDestructive
                             ? AppColors.alertCoral
                             : AppColors.primaryPink,
-                        foregroundColor: AppColors.pureWhite,
+                        foregroundColor: AppColors.surfaceOf(context),
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(
@@ -359,12 +359,12 @@ class OurAiPendingActionCard extends StatelessWidget {
                         ),
                       ),
                       child: isBusy
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: AppColors.pureWhite,
+                                color: AppColors.surfaceOf(context),
                               ),
                             )
                           : Text(
@@ -397,8 +397,8 @@ class OurAiPendingActionCard extends StatelessWidget {
             Text(
               action.executionResultMessage ??
                   'Operação cancelada. Nenhuma alteração foi aplicada.',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 11.8,
                 fontWeight: FontWeight.w600,
               ),

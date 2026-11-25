@@ -16,6 +16,7 @@ import '../../data/models/trip_plan_model.dart';
 import '../../data/models/work_shift_model.dart';
 import '../../data/services/schedule_comparison_service.dart';
 import '../../../couple_experience/data/models/special_date_model.dart';
+import '../../../couple_experience/presentation/screens/couple_tasks_screen.dart';
 import '../../../couple_experience/presentation/widgets/days_together_card.dart';
 import '../widgets/planning_modals_and_sheets.dart';
 
@@ -88,14 +89,14 @@ class PlanningOverviewScreen extends StatelessWidget {
                 // Cabeçalho + Atalho de Notificações
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Planejamento & Rotina',
                             style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.3,
@@ -105,7 +106,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                           Text(
                             'Calendário compartilhado, escalas, folgas conjuntas, tarefas e viagens',
                             style: TextStyle(
-                              color: AppColors.textSecondary,
+                              color: AppColors.textSecondaryOf(context),
                               fontSize: 12.5,
                             ),
                           ),
@@ -138,7 +139,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 // Sub-navegação da Aba Planejamento
-                _buildSubTabSelector(),
+                _buildSubTabSelector(context),
                 const SizedBox(height: 12),
 
                 // Acesso discreto e sincronizado à Data de Início do Relacionamento
@@ -255,7 +256,7 @@ class PlanningOverviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSubTabSelector() {
+  Widget _buildSubTabSelector(BuildContext context) {
     final items = const [
       (0, Icons.calendar_month_rounded, 'Calendário'),
       (1, Icons.work_history_rounded, 'Escalas & Folgas'),
@@ -281,12 +282,12 @@ class PlanningOverviewScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.primaryPink
-                      : AppColors.cardSurface,
+                      : AppColors.surfaceOf(context),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: isSelected
                         ? AppColors.primaryPink
-                        : AppColors.cardBorder,
+                        : AppColors.borderOf(context),
                   ),
                 ),
                 child: Row(
@@ -295,14 +296,14 @@ class PlanningOverviewScreen extends StatelessWidget {
                     Icon(
                       item.$2,
                       size: 16,
-                      color: isSelected ? Colors.white : AppColors.textSecondary,
+                      color: isSelected ? Colors.white : AppColors.textSecondaryOf(context),
                     ),
                     const SizedBox(width: 6),
                     Text(
                       item.$3,
                       style: TextStyle(
                         color:
-                            isSelected ? Colors.white : AppColors.textPrimary,
+                            isSelected ? Colors.white : AppColors.textPrimaryOf(context),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -462,9 +463,9 @@ class PlanningOverviewScreen extends StatelessWidget {
                   IconButton(
                     tooltip: 'Mês anterior',
                     onPressed: () => controller.navigatePlanningMonth(-1),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.chevron_left_rounded,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryOf(context),
                     ),
                   ),
                   Expanded(
@@ -485,12 +486,12 @@ class PlanningOverviewScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const Text(
+                          Text(
                             'Toque para ir para hoje',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: AppColors.textMuted,
+                              color: AppColors.textMutedOf(context),
                               fontSize: 10.5,
                             ),
                           ),
@@ -501,9 +502,9 @@ class PlanningOverviewScreen extends StatelessWidget {
                   IconButton(
                     tooltip: 'Próximo mês',
                     onPressed: () => controller.navigatePlanningMonth(1),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.chevron_right_rounded,
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryOf(context),
                     ),
                   ),
                 ],
@@ -511,9 +512,9 @@ class PlanningOverviewScreen extends StatelessWidget {
               const SizedBox(height: 10),
 
               if (viewMode == CalendarViewMode.monthly)
-                _buildMonthlyCalendarGrid(selectedMonth, selectedDate),
+                _buildMonthlyCalendarGrid(context, selectedMonth, selectedDate),
               if (viewMode == CalendarViewMode.weekly)
-                _buildWeeklyCalendarStrip(selectedDate),
+                _buildWeeklyCalendarStrip(context, selectedDate),
               if (viewMode == CalendarViewMode.daily)
                 _buildDailySummaryBanner(context, selectedDate),
               if (viewMode == CalendarViewMode.upcomingList)
@@ -539,7 +540,7 @@ class PlanningOverviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMonthlyCalendarGrid(DateTime month, DateTime selectedDate) {
+  Widget _buildMonthlyCalendarGrid(BuildContext context, DateTime month, DateTime selectedDate) {
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final firstWeekdayOffset =
         DateTime(month.year, month.month, 1).weekday % 7; // Dom = 0
@@ -564,8 +565,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                   child: Center(
                     child: Text(
                       label,
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
+                      style: TextStyle(
+                        color: AppColors.textMutedOf(context),
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -609,9 +610,9 @@ class PlanningOverviewScreen extends StatelessWidget {
             if (isSelected) {
               bg = AppColors.primaryPink;
             } else if (isCommonOff) {
-              bg = AppColors.softPinkPill;
+              bg = AppColors.badgePinkOf(context);
             } else if (isToday) {
-              bg = AppColors.softBluePill;
+              bg = AppColors.badgeBlueOf(context);
             }
 
             return GestureDetector(
@@ -632,7 +633,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                       style: TextStyle(
                         color: isSelected
                             ? Colors.white
-                            : AppColors.textPrimary,
+                            : AppColors.textPrimaryOf(context),
                         fontSize: 12.5,
                         fontWeight: isSelected || isToday || isCommonOff
                             ? FontWeight.w800
@@ -682,17 +683,17 @@ class PlanningOverviewScreen extends StatelessWidget {
           },
         ),
         const SizedBox(height: 10),
-        const Wrap(
+        Wrap(
           spacing: 12,
           runSpacing: 6,
           alignment: WrapAlignment.center,
           children: [
             _CalendarLegendDot(
-              color: AppColors.softPinkPill,
+              color: AppColors.badgePinkOf(context),
               label: 'Folga conjunta',
             ),
             _CalendarLegendDot(
-              color: AppColors.softBluePill,
+              color: AppColors.badgeBlueOf(context),
               label: 'Hoje',
             ),
             _CalendarLegendDot(
@@ -705,7 +706,7 @@ class PlanningOverviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildWeeklyCalendarStrip(DateTime anchorDate) {
+  Widget _buildWeeklyCalendarStrip(BuildContext context, DateTime anchorDate) {
     final weekdayOffset = anchorDate.weekday % 7;
     final weekStart = anchorDate.subtract(Duration(days: weekdayOffset));
     final weekEvents = controller.eventsForWeekOf(anchorDate);
@@ -729,7 +730,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isSelected
                         ? AppColors.primaryPink
-                        : AppColors.softPinkCard,
+                        : AppColors.softPinkCardOf(context),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
@@ -739,7 +740,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                         style: TextStyle(
                           color: isSelected
                               ? Colors.white70
-                              : AppColors.textMuted,
+                              : AppColors.textMutedOf(context),
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),
@@ -750,7 +751,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                         style: TextStyle(
                           color: isSelected
                               ? Colors.white
-                              : AppColors.textPrimary,
+                              : AppColors.textPrimaryOf(context),
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                         ),
@@ -765,8 +766,8 @@ class PlanningOverviewScreen extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           'Compromissos na semana (${weekEvents.length})',
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
             fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
@@ -780,7 +781,7 @@ class PlanningOverviewScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.softPinkCard,
+        color: AppColors.softPinkCardOf(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -790,8 +791,8 @@ class PlanningOverviewScreen extends StatelessWidget {
           Expanded(
             child: Text(
               'Visão Diária • ${_formatDatePt(date)} (${events.length} compromisso(s))',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
               ),
@@ -805,11 +806,11 @@ class PlanningOverviewScreen extends StatelessWidget {
   Widget _buildUpcomingEventsListPreview(BuildContext context) {
     final upcoming = controller.upcomingPlanningEvents;
     if (upcoming.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(12),
         child: Text(
           'Nenhum compromisso futuro agendado nos próximos 45 dias.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+          style: TextStyle(color: AppColors.textSecondaryOf(context), fontSize: 12.5),
         ),
       );
     }
@@ -838,8 +839,8 @@ class PlanningOverviewScreen extends StatelessWidget {
         OurSpaceGlassCard(
           padding: const EdgeInsets.all(14),
           backgroundColor: slot.isCommonDayOff
-              ? AppColors.softPinkCard
-              : AppColors.cardSurface,
+              ? AppColors.softPinkCardOf(context)
+              : AppColors.surfaceOf(context),
           child: Row(
             children: [
               Icon(
@@ -857,8 +858,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                   children: [
                     Text(
                       'Rotina do dia: ${slot.comparisonType.label}',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -866,16 +867,16 @@ class PlanningOverviewScreen extends StatelessWidget {
                     if (slot.commonFreeWindows.isNotEmpty)
                       Text(
                         'Janelas livres em comum: ${slot.commonFreeWindows.map((w) => w.formattedRange).join(' • ')}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 11.5,
                         ),
                       )
                     else
-                      const Text(
+                      Text(
                         'Toque em "Escalas" para cadastrar ou ajustar o turno deste dia.',
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 11.5,
                         ),
                       ),
@@ -896,16 +897,16 @@ class PlanningOverviewScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.event_available_rounded,
-                  color: AppColors.textMuted,
+                  color: AppColors.textMutedOf(context),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Nenhum compromisso registrado para esta data.',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 12.5,
                     ),
                   ),
@@ -955,7 +956,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 18,
-                      backgroundColor: AppColors.pastelPink,
+                      backgroundColor: AppColors.badgePinkOf(context),
                       child: const Icon(
                         Icons.favorite_rounded,
                         color: AppColors.primaryPink,
@@ -969,8 +970,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                         children: [
                           Text(
                             summary.request.eventTitle,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
+                            style: TextStyle(
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -986,9 +987,9 @@ class PlanningOverviewScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
-                      color: AppColors.textMuted,
+                      color: AppColors.textMutedOf(context),
                     ),
                   ],
                 ),
@@ -1038,8 +1039,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                             : event.title,
                         style: TextStyle(
                           color: event.isCancelled
-                              ? AppColors.textMuted
-                              : AppColors.textPrimary,
+                              ? AppColors.textMutedOf(context)
+                              : AppColors.textPrimaryOf(context),
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           decoration: event.isCancelled
@@ -1050,8 +1051,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         '${PlanningModalsAndSheets.formatShortDate(event.eventDate)} • ${event.timeRangeLabel} • ${event.category}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1066,8 +1067,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: isShared
-                        ? AppColors.softPinkPill
-                        : AppColors.softBluePill,
+                        ? AppColors.badgePinkOf(context)
+                        : AppColors.badgeBlueOf(context),
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
@@ -1088,17 +1089,17 @@ class PlanningOverviewScreen extends StatelessWidget {
               if (event.location.isNotEmpty)
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.place_outlined,
                       size: 14,
-                      color: AppColors.textMuted,
+                      color: AppColors.textMutedOf(context),
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         event.location,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12,
                         ),
                       ),
@@ -1110,8 +1111,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     event.description,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 12,
                     ),
                   ),
@@ -1138,8 +1139,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                       ),
                     Text(
                       'Resp.: ${event.responsibleName}',
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
+                      style: TextStyle(
+                        color: AppColors.textMutedOf(context),
                         fontSize: 11,
                       ),
                     ),
@@ -1159,7 +1160,7 @@ class PlanningOverviewScreen extends StatelessWidget {
   ) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1173,8 +1174,8 @@ class PlanningOverviewScreen extends StatelessWidget {
               children: [
                 Text(
                   event.title,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1182,8 +1183,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '${PlanningModalsAndSheets.formatShortDate(event.eventDate)} • ${event.timeRangeLabel} • ${event.category}',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 12.5,
                   ),
                 ),
@@ -1265,9 +1266,9 @@ class PlanningOverviewScreen extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.verified_user_outlined,
-                    color: AppColors.textMuted,
+                    color: AppColors.textMutedOf(context),
                   ),
                   title: const Text('Inspecionar auditoria e privacidade'),
                   onTap: () {
@@ -1323,6 +1324,63 @@ class PlanningOverviewScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        OurSpaceGlassCard(
+          key: const ValueKey('planning_open_couple_tasks_card'),
+          padding: const EdgeInsets.all(14),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CoupleTasksScreen(controller: controller),
+              ),
+            );
+          },
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: AppColors.coupleGradient,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.task_alt_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tarefas do Casal (Quem faz o quê e até quando)',
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'To-Do rápido sincronizado entre ${blue.displayName} e ${pink.displayName}',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(context),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondaryOf(context),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         // Ações rápidas: Nova Tarefa e Nova Lista
         Row(
           children: [
@@ -1375,13 +1433,13 @@ class PlanningOverviewScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: isAll
-                            ? AppColors.softPinkCard
-                            : AppColors.cardSurface,
+                            ? AppColors.softPinkCardOf(context)
+                            : AppColors.surfaceOf(context),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: isAll
                               ? AppColors.primaryPink
-                              : AppColors.cardBorder,
+                              : AppColors.borderOf(context),
                         ),
                       ),
                       child: Column(
@@ -1394,18 +1452,18 @@ class PlanningOverviewScreen extends StatelessWidget {
                             size: 20,
                           ),
                           const SizedBox(height: 6),
-                          const Text(
+                          Text(
                             'Todas as Tarefas',
                             style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(
                             '${controller.visibleDetailedTasks.length} item(ns)',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: AppColors.textSecondaryOf(context),
                               fontSize: 11.5,
                             ),
                           ),
@@ -1432,10 +1490,10 @@ class PlanningOverviewScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? listColor.withValues(alpha: 0.14)
-                          : AppColors.cardSurface,
+                          : AppColors.surfaceOf(context),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: isSelected ? listColor : AppColors.cardBorder,
+                        color: isSelected ? listColor : AppColors.borderOf(context),
                       ),
                     ),
                     child: Column(
@@ -1448,8 +1506,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                                 list.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
+                                style: TextStyle(
+                                  color: AppColors.textPrimaryOf(context),
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -1472,8 +1530,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                               : list.description,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: AppColors.textSecondaryOf(context),
                             fontSize: 11,
                           ),
                         ),
@@ -1483,7 +1541,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: progress,
                             minHeight: 6,
-                            backgroundColor: AppColors.cardBorder,
+                            backgroundColor: AppColors.borderOf(context),
                             valueColor: AlwaysStoppedAnimation<Color>(listColor),
                           ),
                         ),
@@ -1517,8 +1575,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Atenção: você possui ${overdue.length} tarefa(s) com prazo vencido.',
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1590,10 +1648,10 @@ class PlanningOverviewScreen extends StatelessWidget {
         const SizedBox(height: 12),
 
         if (tasks.isEmpty)
-          const OurSpaceGlassCard(
+          OurSpaceGlassCard(
             child: Text(
               'Nenhuma tarefa encontrada para os filtros selecionados.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+              style: TextStyle(color: AppColors.textSecondaryOf(context), fontSize: 12.5),
             ),
           )
         else
@@ -1633,8 +1691,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                                 task.title,
                                 style: TextStyle(
                                   color: task.isCompleted
-                                      ? AppColors.textMuted
-                                      : AppColors.textPrimary,
+                                      ? AppColors.textMutedOf(context)
+                                      : AppColors.textPrimaryOf(context),
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                   decoration: task.isCompleted
@@ -1644,8 +1702,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                               ),
                               Text(
                                 'Atribuída a: ${task.assignedToName} • Prioridade ${task.priority.label} • ${task.status.label}',
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                style: TextStyle(
+                                  color: AppColors.textSecondaryOf(context),
                                   fontSize: 11.5,
                                 ),
                               ),
@@ -1655,10 +1713,10 @@ class PlanningOverviewScreen extends StatelessWidget {
                         IconButton(
                           tooltip: 'Excluir tarefa',
                           onPressed: () => controller.deleteDetailedTask(task),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline_rounded,
                             size: 18,
-                            color: AppColors.textMuted,
+                            color: AppColors.textMutedOf(context),
                           ),
                         ),
                       ],
@@ -1679,7 +1737,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: isTaskOverdue
                                   ? AppColors.dangerCoral.withValues(alpha: 0.16)
-                                  : AppColors.softBluePill,
+                                  : AppColors.badgeBlueOf(context),
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
@@ -1702,7 +1760,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.softPinkPill,
+                              color: AppColors.badgePinkOf(context),
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
@@ -1753,19 +1811,19 @@ class PlanningOverviewScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Nenhuma viagem ou passeio planejado ainda.',
                   style: TextStyle(
-                    color: AppColors.textPrimary,
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Planeje roteiros para as folgas conjuntas, com checklist de bagagem e orçamento consultivo integrado às Finanças.',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 12,
                   ),
                 ),
@@ -1803,17 +1861,17 @@ class PlanningOverviewScreen extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (!controller.notificationPreferences.notificationsEnabled)
-          const OurSpaceGlassCard(
+          OurSpaceGlassCard(
             child: Text(
               'As notificações de Planejamento estão desativadas. Toque em "Preferências" para reativar.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+              style: TextStyle(color: AppColors.textSecondaryOf(context), fontSize: 12.5),
             ),
           )
         else if (reminders.isEmpty)
-          const OurSpaceGlassCard(
+          OurSpaceGlassCard(
             child: Text(
               'Nenhum lembrete pendente para os próximos dias.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+              style: TextStyle(color: AppColors.textSecondaryOf(context), fontSize: 12.5),
             ),
           )
         else
@@ -1836,16 +1894,16 @@ class PlanningOverviewScreen extends StatelessWidget {
                             children: [
                               Text(
                                 alert.title,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
+                                style: TextStyle(
+                                  color: AppColors.textPrimaryOf(context),
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               Text(
                                 alert.message,
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                style: TextStyle(
+                                  color: AppColors.textSecondaryOf(context),
                                   fontSize: 11.5,
                                 ),
                               ),
@@ -1858,7 +1916,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.softPinkPill,
+                            color: AppColors.badgePinkOf(context),
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: Text(
@@ -1905,7 +1963,7 @@ class PlanningOverviewScreen extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.softBluePill,
+                    color: AppColors.badgeBlueOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
@@ -1920,16 +1978,16 @@ class PlanningOverviewScreen extends StatelessWidget {
                     children: [
                       Text(
                         trip.name,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text(
                         '${trip.destination} • ${PlanningModalsAndSheets.formatShortDate(trip.departureDate)} a ${PlanningModalsAndSheets.formatShortDate(trip.returnDate)} (${trip.totalDays}d)',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12,
                         ),
                       ),
@@ -1939,10 +1997,10 @@ class PlanningOverviewScreen extends StatelessWidget {
                 IconButton(
                   tooltip: 'Excluir roteiro',
                   onPressed: () => controller.deleteTripPlan(trip.id),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
                     size: 18,
-                    color: AppColors.textMuted,
+                    color: AppColors.textMutedOf(context),
                   ),
                 ),
               ],
@@ -1951,7 +2009,7 @@ class PlanningOverviewScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.softPinkCard,
+                color: AppColors.softPinkCardOf(context),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -1959,8 +2017,8 @@ class PlanningOverviewScreen extends StatelessWidget {
                 children: [
                   Text(
                     'Orçamento previsto: R\$ ${trip.plannedBudget.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1985,10 +2043,10 @@ class PlanningOverviewScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Checklist de bagagem',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2061,8 +2119,8 @@ class _CalendarLegendDot extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
             fontSize: 11,
           ),
         ),
@@ -2087,9 +2145,9 @@ class _MetricMiniCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.elevatedSurfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: AppColors.borderOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2098,8 +2156,8 @@ class _MetricMiniCard extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.textMuted,
+            style: TextStyle(
+              color: AppColors.textMutedOf(context),
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
             ),
@@ -2335,11 +2393,11 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Calendário Mensal de Folgas',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
@@ -2360,10 +2418,10 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Toque nos dias de folga ou selecione um intervalo inteiro sem precisar preencher horários.',
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 12,
                 ),
               ),
@@ -2373,7 +2431,7 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                   Expanded(
                     child: ChoiceChip(
                       selected: _editingMemberUid == blue.uid,
-                      selectedColor: AppColors.softBluePill,
+                      selectedColor: AppColors.badgeBlueOf(context),
                       avatar: CircleAvatar(
                         backgroundColor: AppColors.primaryBlue,
                         radius: 10,
@@ -2401,7 +2459,7 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                   Expanded(
                     child: ChoiceChip(
                       selected: _editingMemberUid == pink.uid,
-                      selectedColor: AppColors.softPinkPill,
+                      selectedColor: AppColors.badgePinkOf(context),
                       avatar: CircleAvatar(
                         backgroundColor: AppColors.primaryPink,
                         radius: 10,
@@ -2463,8 +2521,8 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                       ),
                       Text(
                         'Editando folgas de ${controller.resolvePartnerDisplayName(_editingMemberUid)}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
+                        style: TextStyle(
+                          color: AppColors.textMutedOf(context),
                           fontSize: 11,
                         ),
                       ),
@@ -2546,15 +2604,15 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
 
               const SizedBox(height: 8),
               // Cabeçalho dias da semana
-              const Row(
+              Row(
                 children: [
-                  Expanded(child: Center(child: Text('DOM', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)))),
-                  Expanded(child: Center(child: Text('SEG', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)))),
-                  Expanded(child: Center(child: Text('TER', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)))),
-                  Expanded(child: Center(child: Text('QUA', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)))),
-                  Expanded(child: Center(child: Text('QUI', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)))),
-                  Expanded(child: Center(child: Text('SEX', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)))),
-                  Expanded(child: Center(child: Text('SÁB', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)))),
+                  Expanded(child: Center(child: Text('DOM', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMutedOf(context))))),
+                  Expanded(child: Center(child: Text('SEG', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMutedOf(context))))),
+                  Expanded(child: Center(child: Text('TER', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMutedOf(context))))),
+                  Expanded(child: Center(child: Text('QUA', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMutedOf(context))))),
+                  Expanded(child: Center(child: Text('QUI', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMutedOf(context))))),
+                  Expanded(child: Center(child: Text('SEX', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMutedOf(context))))),
+                  Expanded(child: Center(child: Text('SÁB', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textMutedOf(context))))),
                 ],
               ),
               const SizedBox(height: 6),
@@ -2584,7 +2642,7 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                   final hasLegacyWork = memberLegacyWorkKeys.contains(cellKey);
 
                   Color bgColor;
-                  Color textColor = AppColors.textPrimary;
+                  Color textColor = AppColors.textPrimaryOf(context);
                   if (isBothOff) {
                     bgColor = AppColors.successMint;
                     textColor = Colors.white;
@@ -2595,10 +2653,10 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                     bgColor = activeColor.withValues(alpha: 0.28);
                   } else if (partnerIsOff) {
                     bgColor = isEditingBlue
-                        ? AppColors.softPinkCard
-                        : AppColors.softBlueCard;
+                        ? AppColors.softPinkCardOf(context)
+                        : AppColors.badgeBlueOf(context);
                   } else {
-                    bgColor = AppColors.pureWhite;
+                    bgColor = AppColors.surfaceOf(context);
                   }
 
                   return GestureDetector(
@@ -2619,7 +2677,7 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                               ? activeColor
                               : (isSelected
                                   ? Colors.transparent
-                                  : AppColors.cardBorder),
+                                  : AppColors.borderOf(context)),
                           width: isRangeStart ? 1.8 : 1.0,
                         ),
                       ),
@@ -2716,7 +2774,7 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                   key: const ValueKey('save_month_dayoffs_button'),
                   style: FilledButton.styleFrom(
                     backgroundColor:
-                        hasPendingChanges ? activeColor : AppColors.textMuted,
+                        hasPendingChanges ? activeColor : AppColors.textMutedOf(context),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -2783,7 +2841,7 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
         if (!report.hasSufficientData)
           OurSpaceGlassCard(
             padding: const EdgeInsets.all(16),
-            backgroundColor: AppColors.softPinkCard,
+            backgroundColor: AppColors.softPinkCardOf(context),
             child: Row(
               children: [
                 const Icon(
@@ -2795,8 +2853,8 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                   child: Text(
                     report.missingScheduleMessage ??
                         'Marque as folgas dos dois integrantes no calendário para identificar automaticamente as folgas em comum.',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 12.5,
                     ),
                   ),
@@ -2807,7 +2865,7 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
         else
           OurSpaceGlassCard(
             padding: const EdgeInsets.all(16),
-            backgroundColor: AppColors.softPinkCard,
+            backgroundColor: AppColors.softPinkCardOf(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2851,8 +2909,8 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                   report.nextCommonDayOff != null
                       ? widget.formatDatePt(report.nextCommonDayOff!)
                       : 'Nenhuma folga em comum nos próximos 30 dias',
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
@@ -2861,8 +2919,8 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                   const SizedBox(height: 4),
                   Text(
                     'Janela livre: ${PlanningModalsAndSheets.formatShortDate(report.nextAvailableDateSlot!.date)} (${report.nextAvailableDateSlot!.window.formattedRange})',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 12,
                     ),
                   ),
@@ -2878,10 +2936,10 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
         ),
         const SizedBox(height: 8),
         if (history.isEmpty)
-          const OurSpaceGlassCard(
+          OurSpaceGlassCard(
             child: Text(
               'Nenhuma alteração salva no calendário de folgas ainda.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+              style: TextStyle(color: AppColors.textSecondaryOf(context), fontSize: 12.5),
             ),
           )
         else
@@ -2895,8 +2953,8 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                     CircleAvatar(
                       radius: 16,
                       backgroundColor: entry.memberUid == blue.uid
-                          ? AppColors.softBluePill
-                          : AppColors.softPinkPill,
+                          ? AppColors.badgeBlueOf(context)
+                          : AppColors.badgePinkOf(context),
                       child: Icon(
                         entry.sourceType.contains('text')
                             ? Icons.notes_rounded
@@ -2914,16 +2972,16 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                         children: [
                           Text(
                             entry.summary,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
+                            style: TextStyle(
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
                             'Por ${entry.actorName} • ${PlanningModalsAndSheets.formatShortDate(entry.createdAt)}',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: AppColors.textSecondaryOf(context),
                               fontSize: 11,
                             ),
                           ),
@@ -2973,16 +3031,16 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                         children: [
                           Text(
                             '${s.memberName} • ${widget.formatDatePt(s.date)}',
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
+                            style: TextStyle(
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
                             '${s.shiftType.label}: ${s.timeRangeLabel}',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: AppColors.textSecondaryOf(context),
                               fontSize: 11,
                             ),
                           ),
@@ -3004,10 +3062,10 @@ class _DayOffCalendarSectionState extends State<_DayOffCalendarSection> {
                           }
                         }
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
                         size: 18,
-                        color: AppColors.textMuted,
+                        color: AppColors.textMutedOf(context),
                       ),
                     ),
                   ],

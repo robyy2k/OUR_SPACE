@@ -44,9 +44,9 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.softBlue,
+          color: AppColors.badgeBlueOf(context),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.subtleBorder),
+          border: Border.all(color: AppColors.borderOf(context)),
         ),
         child: Row(
           children: [
@@ -62,8 +62,8 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -89,13 +89,13 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.softBlushBackground,
+        color: AppColors.backgroundOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.primaryPink.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          _buildLeadingThumb(att),
+          _buildLeadingThumb(context, att),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -106,8 +106,8 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
                   att.fileName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -117,8 +117,8 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
                   '${metaParts.join(' • ')} • ${hasText ? 'Texto extraído pronto' : 'Sem texto OCR'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -131,10 +131,10 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
             onPressed: onRemove,
             tooltip: 'Remover anexo',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
               size: 18,
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryOf(context),
             ),
           ),
         ],
@@ -142,7 +142,7 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
     );
   }
 
-  Widget _buildLeadingThumb(OurAiAttachmentModel att) {
+  Widget _buildLeadingThumb(BuildContext context, OurAiAttachmentModel att) {
     final decoded = _tryDecodeThumb(att.microThumbnailBase64);
     if (decoded != null) {
       return ClipRRect(
@@ -152,14 +152,14 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
           width: 40,
           height: 40,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _iconBadge(att.kind),
+          errorBuilder: (_, _, _) => _iconBadge(context, att.kind),
         ),
       );
     }
-    return _iconBadge(att.kind);
+    return _iconBadge(context, att.kind);
   }
 
-  Widget _iconBadge(OurAiAttachmentKind kind) {
+  Widget _iconBadge(BuildContext context, OurAiAttachmentKind kind) {
     final icon = switch (kind) {
       OurAiAttachmentKind.image => Icons.image_rounded,
       OurAiAttachmentKind.pdf => Icons.picture_as_pdf_rounded,
@@ -170,9 +170,9 @@ class OurAiAttachmentPreviewBar extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: AppColors.pureWhite,
+        color: AppColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.subtleBorder),
+        border: Border.all(color: AppColors.borderOf(context)),
       ),
       child: Icon(icon, size: 20, color: AppColors.primaryBlue),
     );

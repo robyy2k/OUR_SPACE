@@ -79,7 +79,7 @@ class _BootstrapVerificationScreenState
                 // Card de Diagnóstico de Conexão Firebase
                 OurSpaceGlassCard(
                   backgroundColor:
-                      firebaseReady ? AppColors.softBlue : AppColors.pastelPink,
+                      firebaseReady ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -118,8 +118,8 @@ class _BootstrapVerificationScreenState
                       const SizedBox(height: 4),
                       Text(
                         'App ID Android: ${DefaultFirebaseOptions.android.appId}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12,
                         ),
                       ),
@@ -169,12 +169,12 @@ class _BootstrapVerificationScreenState
                             label: Text(scope.label),
                             selected: isSelected,
                             onSelected: (_) => _simulateUpdate(scope),
-                            selectedColor: AppColors.pastelPink,
-                            backgroundColor: AppColors.softBlushBackground,
+                            selectedColor: AppColors.badgePinkOf(context),
+                            backgroundColor: AppColors.backgroundOf(context),
                             labelStyle: TextStyle(
                               color: isSelected
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary,
+                                  ? AppColors.textPrimaryOf(context)
+                                  : AppColors.textSecondaryOf(context),
                               fontWeight: isSelected
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -199,7 +199,7 @@ class _BootstrapVerificationScreenState
                       _AuditRow(
                         label: 'Código Firestore (visibility)',
                         value: _demoAudit.visibility.firestoreValue,
-                        accent: AppColors.textSecondary,
+                        accent: AppColors.textSecondaryOf(context),
                       ),
                       const SizedBox(height: 14),
                       SizedBox(
@@ -207,7 +207,7 @@ class _BootstrapVerificationScreenState
                         child: OutlinedButton.icon(
                           onPressed: _toggleActor,
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.textPrimary,
+                            foregroundColor: AppColors.textPrimaryOf(context),
                             side: const BorderSide(
                               color: AppColors.primaryPink,
                             ),
@@ -236,24 +236,24 @@ class _BootstrapVerificationScreenState
                         style: textTheme.titleLarge,
                       ),
                       const SizedBox(height: 12),
-                      const Wrap(
+                      Wrap(
                         spacing: 10,
                         runSpacing: 10,
                         children: [
                           _ColorSwatchChip(
                             name: 'Rosa pastel',
                             hex: '#FCE8F0',
-                            color: AppColors.pastelPink,
+                            color: AppColors.badgePinkOf(context),
                           ),
                           _ColorSwatchChip(
                             name: 'Azul suave',
                             hex: '#E7EEFF',
-                            color: AppColors.softBlue,
+                            color: AppColors.badgeBlueOf(context),
                           ),
                           _ColorSwatchChip(
                             name: 'Branco',
                             hex: '#FFFFFF',
-                            color: AppColors.pureWhite,
+                            color: AppColors.surfaceOf(context),
                           ),
                           _ColorSwatchChip(
                             name: 'Azul principal',
@@ -268,7 +268,7 @@ class _BootstrapVerificationScreenState
                           _ColorSwatchChip(
                             name: 'Texto escuro',
                             hex: '#493B50',
-                            color: AppColors.textPrimary,
+                            color: AppColors.textPrimaryOf(context),
                           ),
                         ],
                       ),
@@ -302,8 +302,8 @@ class _AuditRow extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
             fontSize: 12.5,
           ),
         ),
@@ -336,9 +336,9 @@ class _ColorSwatchChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.softBlushBackground,
+        color: AppColors.backgroundOf(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.subtleBorder),
+        border: Border.all(color: AppColors.borderOf(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -350,7 +350,7 @@ class _ColorSwatchChip extends StatelessWidget {
               color: color,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                color: AppColors.textPrimary.withValues(alpha: 0.2),
+                color: AppColors.textPrimaryOf(context).withValues(alpha: 0.2),
               ),
             ),
           ),
@@ -360,16 +360,16 @@ class _ColorSwatchChip extends StatelessWidget {
             children: [
               Text(
                 name,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               Text(
                 hex,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 10.5,
                 ),
               ),

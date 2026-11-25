@@ -4,7 +4,9 @@ import 'package:our_space/app.dart';
 import 'package:our_space/core/theme/app_colors.dart';
 import 'package:our_space/core/theme/app_theme.dart';
 import 'package:our_space/core/theme/app_theme_controller.dart';
+import 'package:our_space/core/widgets/floral_decorations.dart';
 import 'package:our_space/core/widgets/our_space_logo.dart';
+import 'package:our_space/features/planning/data/services/encounter_theme_service.dart';
 
 void main() {
   tearDown(() {
@@ -16,9 +18,13 @@ void main() {
     expect(AppColors.primaryPink, const Color(0xFFF078B5));
     expect(AppColors.amoledBlackBackground, const Color(0xFF000000));
     expect(AppColors.darkNavyBackground, const Color(0xFF000000));
-    expect(AppColors.darkCardSurface, const Color(0xFF0B0E14));
-    expect(AppColors.darkElevatedSurface, const Color(0xFF121620));
-    expect(AppColors.darkSubtleBorder, const Color(0xFF1F2636));
+    expect(AppColors.darkCardSurface, const Color(0xFF0D1117));
+    expect(AppColors.darkSubtleBorder, const Color(0xFF1E2634));
+    expect(AppColors.darkElevatedSurface, const Color(0xFF161B24));
+    expect(AppColors.darkElevatedBorder, const Color(0xFF263042));
+    expect(AppColors.darkTextPrimary, const Color(0xFFF8FAFC));
+    expect(AppColors.darkTextSecondary, const Color(0xFFCBD5E1));
+    expect(AppColors.darkTextMuted, const Color(0xFF8B98A9));
 
     final dark = AppTheme.darkTheme;
     expect(dark.brightness, Brightness.dark);
@@ -79,6 +85,14 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(OurSpaceLogo), findsOneWidget);
       expect(find.text('OUR SPACE'), findsOneWidget);
+      expect(find.byType(FloralHeroMedallion), findsOneWidget);
+
+      // Verifica que EncounterThemeSpec no Dark Mode usa superfícies escuras (#0D1117 / #161B24) em vez de pastéis claros
+      for (final spec in EncounterThemeSpec.catalog.values) {
+        final darkGradient = spec.backgroundGradientOf(true);
+        expect(darkGradient.first, AppColors.darkCardSurface);
+        expect(darkGradient[1], AppColors.darkElevatedSurface);
+      }
     },
   );
 }

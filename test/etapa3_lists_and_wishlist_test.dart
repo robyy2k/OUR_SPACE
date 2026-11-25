@@ -1,12 +1,18 @@
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_space/core/models/couple_preview_state.dart';
 import 'package:our_space/core/theme/app_theme.dart';
+import 'package:our_space/core/utils/image_sync_codec.dart';
+import 'package:our_space/features/couple_experience/data/models/couple_task_model.dart';
 import 'package:our_space/features/couple_experience/data/models/shared_list_model.dart';
 import 'package:our_space/features/couple_experience/data/models/wishlist_model.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
+import 'package:our_space/features/couple_experience/presentation/screens/couple_tasks_screen.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/shared_lists_screen.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/wishlist_screen.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
@@ -353,7 +359,221 @@ void main() {
       );
       // Reserva é imutável (apenas create/delete)
       expect(rules, contains('allow update: if false;'));
+
+      // Wishlist suporta photoBase64 comprimida (<= 450000 chars) e couple_tasks protege To-Do do casal
+      expect(rules, contains("'photoBase64'"));
+      expect(rules, contains('match /couple_tasks/{taskId}'));
+      expect(rules, contains("request.resource.data.assigneeType in ['blue', 'pink', 'both']"));
     });
+  });
+
+  group('Etapa 3 — 6. Wishlist com Foto Sincronizada + Preço e Módulo de Tarefas do Casal', () {
+    testWidgets(
+      'Wishlist persiste photoBase64 e estimatedPrice, exibe miniatura e badge R\$ e preserva Reserva Secreta',
+      (WidgetTester tester) async {
+        ImageSyncCodec.clearCache();
+        final compressed = (await tester.runAsync(() async {
+          final raw = await _buildWishTestPhotoPng(900, 600);
+          return ImageSyncCodec.compressBytesForFirestore(raw);
+        }))!;
+
+        final controller = CoupleWorkspaceController();
+        final exp = controller.coupleExperienceController;
+        final ownerUid = controller.activeViewer.uid;
+        final partnerUid = controller.companionViewer.uid;
+
+        final wish = await exp.saveWishlistItem(
+          title: 'Caixa de Som JBL',
+          description: 'Para viagens',
+          category: WishlistCategory.tecnologia,
+          priority: WishlistPriority.high,
+          estimatedPrice: 549.90,
+          photoBase64: compressed.base64Data,
+          actorUid: ownerUid,
+          actorName: controller.activeViewer.displayName,
+        );
+
+        final map = wish.toFirestoreMap();
+        expect(map['estimatedPrice'], 549.90);
+        expect(map['photoBase64'], compressed.base64Data);
+        expect((map['photoBase64'] as String).length, lessThanOrEqualTo(450000));
+        expect(map.containsKey('reservedByUid'), isFalse);
+
+        // Parceiro reserva secretamente -> dono continua vendo "Reservado em segredo" + foto + preço
+        await exp.reserveWishSecretly(
+          wishId: wish.id,
+          reserverUid: partnerUid,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.dark,
+            home: WishlistScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(ValueKey('wish_synced_photo_${wish.id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey('wish_price_badge_${wish.id}')),
+          findsOneWidget,
+        );
+        expect(find.text('R\$ 549,90'), findsOneWidget);
+        expect(find.text('Reservado em segredo'), findsOneWidget);
+        expect(find.text('Minha reserva'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      },
+    );
+
+    testWidgets(
+      'CoupleTasksScreen permite criar, filtrar (Pendentes, Minhas, Do parceiro, Concluídas), concluir/desmarcar e excluir tarefas com responsável e prazo',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final controller = CoupleWorkspaceController();
+        final exp = controller.coupleExperienceController;
+        final blue = controller.bluePartnerProfile;
+        final pink = controller.pinkPartnerProfile;
+
+        final tBlue = await exp.saveCoupleTask(
+          title: 'Pagar internet',
+          notes: 'Vence dia 10',
+          assigneeType: CoupleTaskAssigneeType.blue,
+          assigneeUid: blue.uid,
+          dueDate: DateTime(2026, 12, 10),
+          actorUid: blue.uid,
+        );
+        final tPink = await exp.saveCoupleTask(
+          title: 'Comprar presente da mãe',
+          assigneeType: CoupleTaskAssigneeType.pink,
+          assigneeUid: pink.uid,
+          dueDate: DateTime(2026, 12, 15),
+          actorUid: blue.uid,
+        );
+        final tBoth = await exp.saveCoupleTask(
+          title: 'Arrumar malas da viagem',
+          assigneeType: CoupleTaskAssigneeType.both,
+          dueDate: DateTime(2026, 12, 20),
+          actorUid: pink.uid,
+        );
+
+        // Valida schema contra firestore.rules
+        const allowedTaskKeys = {
+          'id',
+          'coupleId',
+          'title',
+          'notes',
+          'assigneeType',
+          'assigneeUid',
+          'dueDateIso',
+          'isCompleted',
+          'completedByUid',
+          'completedAt',
+          'createdByUid',
+          'createdAt',
+          'updatedAt',
+        };
+        final taskMap = tBlue.toFirestoreMap(coupleIdOverride: 'couple_real_99');
+        expect(allowedTaskKeys.containsAll(taskMap.keys), isTrue);
+        expect(taskMap['assigneeType'], 'blue');
+        expect(taskMap['dueDateIso'], '2026-12-10');
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.dark,
+            home: CoupleTasksScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Filtro padrão: Pendentes (exibe as 3)
+        expect(find.text('Pagar internet'), findsOneWidget);
+        expect(find.text('Comprar presente da mãe'), findsOneWidget);
+        expect(find.text('Arrumar malas da viagem'), findsOneWidget);
+        expect(
+          find.byKey(ValueKey('couple_task_assignee_badge_${tBlue.id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey('couple_task_due_badge_${tBlue.id}')),
+          findsOneWidget,
+        );
+
+        // Filtro "Minhas" (viewer ativo é blue): vê tarefa blue + tarefa both
+        final mineChip = find.byKey(const ValueKey('couple_task_filter_mine'));
+        await tester.ensureVisible(mineChip);
+        await tester.tap(mineChip);
+        await tester.pumpAndSettle();
+        expect(find.text('Pagar internet'), findsOneWidget);
+        expect(find.text('Arrumar malas da viagem'), findsOneWidget);
+        expect(find.text('Comprar presente da mãe'), findsNothing);
+
+        // Filtro "Do parceiro": vê tarefa pink + tarefa both
+        final partnerChip =
+            find.byKey(const ValueKey('couple_task_filter_partner'));
+        await tester.ensureVisible(partnerChip);
+        await tester.tap(partnerChip);
+        await tester.pumpAndSettle();
+        expect(find.text('Comprar presente da mãe'), findsOneWidget);
+        expect(find.text('Arrumar malas da viagem'), findsOneWidget);
+        expect(find.text('Pagar internet'), findsNothing);
+
+        // Volta para "Pendentes" e conclui tBlue pelo checkbox
+        final pendingChip =
+            find.byKey(const ValueKey('couple_task_filter_pending'));
+        await tester.ensureVisible(pendingChip);
+        await tester.tap(pendingChip);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(ValueKey('couple_task_checkbox_${tBlue.id}')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(exp.pendingCoupleTasksCount, 2);
+        expect(exp.completedCoupleTasksCount, 1);
+
+        // Filtro "Concluídas": vê tBlue concluída com completedByUid preenchido
+        final completedChip =
+            find.byKey(const ValueKey('couple_task_filter_completed'));
+        await tester.ensureVisible(completedChip);
+        await tester.tap(completedChip);
+        await tester.pumpAndSettle();
+        expect(find.text('Pagar internet'), findsOneWidget);
+        final completedTask =
+            exp.coupleTasks.firstWhere((t) => t.id == tBlue.id);
+        expect(completedTask.isCompleted, isTrue);
+        expect(completedTask.completedByUid, blue.uid);
+        expect(completedTask.completedAt, isNotNull);
+
+        // Desmarca como concluída -> volta para pendentes
+        await tester.tap(
+          find.byKey(ValueKey('couple_task_checkbox_${tBlue.id}')),
+        );
+        await tester.pumpAndSettle();
+        expect(exp.pendingCoupleTasksCount, 3);
+        expect(exp.completedCoupleTasksCount, 0);
+
+        // Exclui tarefa
+        await exp.deleteCoupleTask(taskId: tBoth.id, actorUid: blue.uid);
+        expect(exp.coupleTasks.any((t) => t.id == tBoth.id), isFalse);
+        expect(exp.coupleTasks.any((t) => t.id == tPink.id), isTrue);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      },
+    );
   });
 
   group('Etapa 3 — 5. UI E2E e Responsividade 320px (Dark Mode #101B38)', () {
@@ -448,4 +668,27 @@ void main() {
       },
     );
   });
+}
+
+Future<Uint8List> _buildWishTestPhotoPng(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final rnd = math.Random(7);
+  canvas.drawRect(
+    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    Paint()..color = const Color(0xFF0D1117),
+  );
+  for (var i = 0; i < 180; i++) {
+    canvas.drawCircle(
+      Offset(rnd.nextDouble() * width, rnd.nextDouble() * height),
+      6 + rnd.nextDouble() * 20,
+      Paint()..color = Color(0xFF000000 | rnd.nextInt(0xFFFFFF)),
+    );
+  }
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  return data!.buffer.asUint8List();
 }

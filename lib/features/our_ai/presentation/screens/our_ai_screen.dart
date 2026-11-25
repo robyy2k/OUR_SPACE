@@ -98,7 +98,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
       SnackBar(
         content: Text(outcome.message),
         backgroundColor:
-            outcome.accepted ? AppColors.textSecondary : AppColors.alertCoral,
+            outcome.accepted ? AppColors.textSecondaryOf(context) : AppColors.alertCoral,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -149,7 +149,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
     final source = await showModalBottomSheet<OurAiAttachmentPickerSource>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.pureWhite,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -161,27 +161,27 @@ class _OurAiScreenState extends State<OurAiScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Enviar anexo para a OUR AI',
                   style: TextStyle(
-                    color: AppColors.textPrimary,
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'O conteúdo é lido localmente no dispositivo. Apenas texto extraído, metadados e miniatura leve vão para o histórico sincronizado.',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 12,
                   ),
                 ),
                 const SizedBox(height: 12),
                 ListTile(
                   key: const ValueKey('our_ai_pick_camera'),
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.pastelPink,
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.badgePinkOf(context),
                     child: Icon(
                       Icons.photo_camera_outlined,
                       color: AppColors.primaryPink,
@@ -199,8 +199,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                 ),
                 ListTile(
                   key: const ValueKey('our_ai_pick_gallery'),
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.softBlue,
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.badgeBlueOf(context),
                     child: Icon(
                       Icons.photo_library_outlined,
                       color: AppColors.primaryBlue,
@@ -216,11 +216,11 @@ class _OurAiScreenState extends State<OurAiScreen> {
                 ),
                 ListTile(
                   key: const ValueKey('our_ai_pick_document'),
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.softBlushBackground,
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.backgroundOf(context),
                     child: Icon(
                       Icons.description_outlined,
-                      color: AppColors.textPrimary,
+                      color: AppColors.textPrimaryOf(context),
                     ),
                   ),
                   title: const Text(
@@ -309,10 +309,10 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                   runSpacing: 4,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'OUR AI',
                                       style: TextStyle(
-                                        color: AppColors.textPrimary,
+                                        color: AppColors.textPrimaryOf(context),
                                         fontSize: 18,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -324,15 +324,15 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: ai.isLiveAiActive
-                                            ? AppColors.softBlue
-                                            : AppColors.pureWhite,
+                                            ? AppColors.badgeBlueOf(context)
+                                            : AppColors.surfaceOf(context),
                                         borderRadius:
                                             BorderRadius.circular(999),
                                         border: Border.all(
                                           color: ai.isLiveAiActive
                                               ? AppColors.primaryBlue
                                                   .withValues(alpha: 0.35)
-                                              : AppColors.subtleBorder,
+                                              : AppColors.borderOf(context),
                                         ),
                                       ),
                                       child: Text(
@@ -342,7 +342,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                         style: TextStyle(
                                           color: ai.isLiveAiActive
                                               ? AppColors.primaryBlue
-                                              : AppColors.textSecondary,
+                                              : AppColors.textSecondaryOf(context),
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -353,8 +353,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                 Text(
                                   'Análise Consciente de Privacidade • ${viewer.displayName}',
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: AppColors.textSecondaryOf(context),
                                     fontSize: 11.5,
                                   ),
                                 ),
@@ -371,7 +371,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                 vertical: 7,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.pureWhite,
+                                color: AppColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
                                   color: AppColors.primaryPink
@@ -390,8 +390,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                   const SizedBox(width: 5),
                                   Text(
                                     'Memórias (${ai.allAccessibleMemories.length})',
-                                    style: const TextStyle(
-                                      color: AppColors.textPrimary,
+                                    style: TextStyle(
+                                      color: AppColors.textPrimaryOf(context),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -476,9 +476,9 @@ class _OurAiScreenState extends State<OurAiScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
-                          color: AppColors.pureWhite,
+                          color: AppColors.surfaceOf(context),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.subtleBorder),
+                          border: Border.all(color: AppColors.borderOf(context)),
                           boxShadow: AppColors.softCardShadow,
                         ),
                         child: Row(
@@ -524,8 +524,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: isShared
-                              ? AppColors.softBlue.withValues(alpha: 0.65)
-                              : AppColors.pastelPink.withValues(alpha: 0.65),
+                              ? AppColors.badgeBlueOf(context).withValues(alpha: 0.65)
+                              : AppColors.badgePinkOf(context).withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: (isShared
@@ -553,8 +553,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                     : 'Privado de ${viewer.displayName} • Seu par não vê este chat',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
+                                style: TextStyle(
+                                  color: AppColors.textPrimaryOf(context),
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -735,14 +735,14 @@ class _OurAiScreenState extends State<OurAiScreen> {
                             vertical: 9,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.pureWhite,
+                            color: AppColors.surfaceOf(context),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color:
                                   AppColors.primaryPink.withValues(alpha: 0.25),
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               SizedBox(
@@ -757,7 +757,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                               Text(
                                 'OUR AI está preparando a resposta...',
                                 style: TextStyle(
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryOf(context),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -774,7 +774,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.pureWhite,
+                            color: AppColors.surfaceOf(context),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color:
@@ -792,8 +792,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                               Expanded(
                                 child: Text(
                                   ai.lastErrorMessage!,
-                                  style: const TextStyle(
-                                    color: AppColors.textPrimary,
+                                  style: TextStyle(
+                                    color: AppColors.textPrimaryOf(context),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -807,10 +807,10 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                 ),
                               IconButton(
                                 visualDensity: VisualDensity.compact,
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.close_rounded,
                                   size: 16,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryOf(context),
                                 ),
                                 onPressed: ai.clearError,
                               ),
@@ -822,10 +822,10 @@ class _OurAiScreenState extends State<OurAiScreen> {
                     // Barra inferior de mensagem + controle explícito no Chat Compartilhado
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                      decoration: const BoxDecoration(
-                        color: AppColors.pureWhite,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceOf(context),
                         border: Border(
-                          top: BorderSide(color: AppColors.subtleBorder),
+                          top: BorderSide(color: AppColors.borderOf(context)),
                         ),
                       ),
                       child: Column(
@@ -849,14 +849,14 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                 margin: const EdgeInsets.only(bottom: 8),
                                 decoration: BoxDecoration(
                                   color: ai.askAiInSharedThread
-                                      ? AppColors.pastelPink
-                                      : AppColors.softBlushBackground,
+                                      ? AppColors.badgePinkOf(context)
+                                      : AppColors.backgroundOf(context),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
                                     color: ai.askAiInSharedThread
                                         ? AppColors.primaryPink
                                             .withValues(alpha: 0.45)
-                                        : AppColors.subtleBorder,
+                                        : AppColors.borderOf(context),
                                   ),
                                 ),
                                 child: Row(
@@ -868,7 +868,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                       size: 15,
                                       color: ai.askAiInSharedThread
                                           ? AppColors.primaryPink
-                                          : AppColors.textSecondary,
+                                          : AppColors.textSecondaryOf(context),
                                     ),
                                     const SizedBox(width: 7),
                                     Expanded(
@@ -879,7 +879,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                         style: TextStyle(
                                           color: ai.askAiInSharedThread
                                               ? AppColors.primaryPink
-                                              : AppColors.textSecondary,
+                                              : AppColors.textSecondaryOf(context),
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -892,7 +892,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                       size: 22,
                                       color: ai.askAiInSharedThread
                                           ? AppColors.primaryPink
-                                          : AppColors.textSecondary,
+                                          : AppColors.textSecondaryOf(context),
                                     ),
                                   ],
                                 ),
@@ -922,7 +922,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                           !ai.isSending &&
                                           !ai.isProcessingAttachment)
                                       ? AppColors.primaryBlue
-                                      : AppColors.textSecondary
+                                      : AppColors.textSecondaryOf(context)
                                           .withValues(alpha: 0.45),
                                 ),
                               ),
@@ -933,10 +933,10 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                     horizontal: 14,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.softBlushBackground,
+                                    color: AppColors.backgroundOf(context),
                                     borderRadius: BorderRadius.circular(24),
                                     border: Border.all(
-                                      color: AppColors.subtleBorder,
+                                      color: AppColors.borderOf(context),
                                     ),
                                   ),
                                   child: TextField(
@@ -947,8 +947,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                     maxLines: 3,
                                     textInputAction: TextInputAction.send,
                                     onSubmitted: (_) => _handleSubmitted(),
-                                    style: const TextStyle(
-                                      color: AppColors.textPrimary,
+                                    style: TextStyle(
+                                      color: AppColors.textPrimaryOf(context),
                                       fontSize: 13.5,
                                     ),
                                     decoration: InputDecoration(
@@ -957,8 +957,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                               ? 'Pergunte à OUR AI no chat do casal...'
                                               : 'Envie uma mensagem para seu par (ou use @ourai)...')
                                           : 'Pergunte à OUR AI no seu espaço privado...',
-                                      hintStyle: const TextStyle(
-                                        color: AppColors.textSecondary,
+                                      hintStyle: TextStyle(
+                                        color: AppColors.textSecondaryOf(context),
                                         fontSize: 12.5,
                                       ),
                                       border: InputBorder.none,
@@ -997,9 +997,9 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                           gradient: AppColors.coupleGradient,
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.send_rounded,
-                                          color: AppColors.pureWhite,
+                                          color: AppColors.surfaceOf(context),
                                           size: 18,
                                         ),
                                       ),
@@ -1059,7 +1059,7 @@ class _ModeTabButton extends StatelessWidget {
             Icon(
               icon,
               size: 15,
-              color: isSelected ? accentColor : AppColors.textSecondary,
+              color: isSelected ? accentColor : AppColors.textSecondaryOf(context),
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -1067,7 +1067,7 @@ class _ModeTabButton extends StatelessWidget {
                 label,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: isSelected ? accentColor : AppColors.textSecondary,
+                  color: isSelected ? accentColor : AppColors.textSecondaryOf(context),
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 ),
@@ -1097,9 +1097,9 @@ class _EmptyChatState extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: AppColors.pureWhite,
+            color: AppColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.subtleBorder),
+            border: Border.all(color: AppColors.borderOf(context)),
             boxShadow: AppColors.softCardShadow,
           ),
           child: Column(
@@ -1128,8 +1128,8 @@ class _EmptyChatState extends StatelessWidget {
                     ? 'Chat Compartilhado do Casal'
                     : 'Chat Individual de $viewerName',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1140,8 +1140,8 @@ class _EmptyChatState extends StatelessWidget {
                     ? 'Vocês dois podem conversar aqui em tempo real. Quando quiserem ajuda com finanças, metas ou folgas conjuntas, ative "Chamar OUR AI" ou mencione @ourai.'
                     : 'Aqui suas mensagens e memórias privadas ficam protegidas só para você, usando também os dados compartilhados do casal como apoio.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 13,
                   height: 1.45,
                 ),
@@ -1167,9 +1167,9 @@ class _NoCoupleSpaceState extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: AppColors.pureWhite,
+            color: AppColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.subtleBorder),
+            border: Border.all(color: AppColors.borderOf(context)),
             boxShadow: AppColors.softCardShadow,
           ),
           child: Column(
@@ -1181,21 +1181,21 @@ class _NoCoupleSpaceState extends StatelessWidget {
                 size: 38,
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Espaço do Casal necessário',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: AppColors.textPrimary,
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Crie ou entre no Espaço do Casal pela tela Início para ativar a sincronização individual e compartilhada da OUR AI.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 13,
                   height: 1.4,
                 ),
@@ -1229,7 +1229,7 @@ class _QuickPromptPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isBlue ? AppColors.softBlue : AppColors.pastelPink;
+    final bg = isBlue ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context);
     final accent = isBlue ? AppColors.primaryBlue : AppColors.primaryPink;
 
     return InkWell(
@@ -1251,8 +1251,8 @@ class _QuickPromptPill extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
               ),

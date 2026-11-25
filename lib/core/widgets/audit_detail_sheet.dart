@@ -15,7 +15,7 @@ void showAuditDetailSheet({
 }) {
   showModalBottomSheet<void>(
     context: context,
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: AppColors.surfaceOf(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
@@ -32,7 +32,7 @@ void showAuditDetailSheet({
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.subtleBorder,
+                    color: AppColors.borderOf(context),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -52,8 +52,8 @@ void showAuditDetailSheet({
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 13,
                 ),
               ),
@@ -61,7 +61,7 @@ void showAuditDetailSheet({
               _DetailLine(
                 label: 'Proprietário (ownerUid)',
                 value: controller.resolveUserName(audit.ownerUid),
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
               ),
               const SizedBox(height: 10),
               _DetailLine(
@@ -79,7 +79,7 @@ void showAuditDetailSheet({
               _DetailLine(
                 label: 'Regra Firestore (visibility)',
                 value: audit.visibility.firestoreValue,
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryOf(context),
               ),
               const SizedBox(height: 18),
               SizedBox(
@@ -88,7 +88,7 @@ void showAuditDetailSheet({
                   onPressed: () => Navigator.of(context).pop(),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primaryPink,
-                    foregroundColor: AppColors.pureWhite,
+                    foregroundColor: AppColors.surfaceOf(context),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -123,8 +123,8 @@ class _DetailLine extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
             fontSize: 12.5,
           ),
         ),

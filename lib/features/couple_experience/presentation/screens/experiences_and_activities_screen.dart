@@ -37,7 +37,7 @@ class ExperiencesHomeCard extends StatelessWidget {
       partnerName: controller.companionViewer.displayName,
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondaryOf(context);
 
     void openTab(int tabIndex) {
       Navigator.of(context).push(
@@ -360,7 +360,7 @@ class _ExperiencesAndActivitiesScreenState
       query: _searchQuery,
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondaryOf(context);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -463,7 +463,7 @@ class _ExperiencesAndActivitiesScreenState
     CoupleActivityModel activity,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondaryOf(context);
     final statusColor = _statusColor(activity.status);
 
     return OurSpaceGlassCard(
@@ -657,7 +657,7 @@ class _ExperiencesAndActivitiesScreenState
       includeCompleted: _rouletteIncludeCompleted,
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondaryOf(context);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -924,7 +924,7 @@ class _ExperiencesAndActivitiesScreenState
     final uid = widget.controller.activeViewer.uid;
     final favs = exp.favoriteSuggestionIdsFor(uid);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final muted = isDark ? AppColors.darkTextSecondary : AppColors.textSecondaryOf(context);
 
     final filtered = DateSuggestionsCatalog.all.where((s) {
       if (_onlyFavoriteSuggestions && !favs.contains(s.id)) return false;

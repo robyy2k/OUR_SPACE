@@ -62,7 +62,7 @@ class _GoalDetailAndContributionsSheetState
       case GoalVisualStatus.overdue:
         return AppColors.alertCoral;
       case GoalVisualStatus.notStarted:
-        return AppColors.textMuted;
+        return AppColors.textMutedOf(context);
     }
   }
 
@@ -94,7 +94,7 @@ class _GoalDetailAndContributionsSheetState
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: AppColors.cardWhite,
+              backgroundColor: AppColors.surfaceOf(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
@@ -104,8 +104,8 @@ class _GoalDetailAndContributionsSheetState
                     : (modeWithdrawal
                         ? 'Registrar Retirada'
                         : 'Novo Aporte na Meta'),
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
                   fontWeight: FontWeight.w800,
                   fontSize: 17,
                 ),
@@ -144,7 +144,7 @@ class _GoalDetailAndContributionsSheetState
                             labelStyle: TextStyle(
                               color: !modeWithdrawal
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : AppColors.textPrimaryOf(context),
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -162,7 +162,7 @@ class _GoalDetailAndContributionsSheetState
                             labelStyle: TextStyle(
                               color: modeWithdrawal
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : AppColors.textPrimaryOf(context),
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -196,10 +196,10 @@ class _GoalDetailAndContributionsSheetState
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Autor da operação',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: AppColors.textMutedOf(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
@@ -215,7 +215,7 @@ class _GoalDetailAndContributionsSheetState
                           labelStyle: TextStyle(
                             color: selectedAuthorUid == partnerA.uid
                                 ? Colors.white
-                                : AppColors.textPrimary,
+                                : AppColors.textPrimaryOf(context),
                             fontSize: 12,
                           ),
                           onSelected: (_) => setDialogState(
@@ -229,7 +229,7 @@ class _GoalDetailAndContributionsSheetState
                           labelStyle: TextStyle(
                             color: selectedAuthorUid == partnerB.uid
                                 ? Colors.white
-                                : AppColors.textPrimary,
+                                : AppColors.textPrimaryOf(context),
                             fontSize: 12,
                           ),
                           onSelected: (_) => setDialogState(
@@ -331,7 +331,7 @@ class _GoalDetailAndContributionsSheetState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardWhite,
+        backgroundColor: AppColors.surfaceOf(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text('Excluir Meta?'),
         content: Text(
@@ -377,8 +377,8 @@ class _GoalDetailAndContributionsSheetState
         if (goal == null) {
           return Container(
             padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: AppColors.cardWhite,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceOf(context),
               borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: const SafeArea(
@@ -402,8 +402,8 @@ class _GoalDetailAndContributionsSheetState
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.92,
           ),
-          decoration: const BoxDecoration(
-            color: AppColors.backgroundSnowPink,
+          decoration: BoxDecoration(
+            color: AppColors.backgroundOf(context),
             borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
           ),
           child: SafeArea(
@@ -416,7 +416,7 @@ class _GoalDetailAndContributionsSheetState
                   width: 44,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: AppColors.borderSoftRose,
+                    color: AppColors.borderOf(context),
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -434,7 +434,7 @@ class _GoalDetailAndContributionsSheetState
                             gradient: LinearGradient(
                               colors: [
                                 goal.accentColor.withValues(alpha: 0.18),
-                                AppColors.pastelPink.withValues(alpha: 0.65),
+                                AppColors.badgePinkOf(context).withValues(alpha: 0.65),
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
@@ -452,7 +452,7 @@ class _GoalDetailAndContributionsSheetState
                                   Container(
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: AppColors.cardWhite,
+                                      color: AppColors.surfaceOf(context),
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Icon(
@@ -499,14 +499,14 @@ class _GoalDetailAndContributionsSheetState
                                                 vertical: 3,
                                               ),
                                               decoration: BoxDecoration(
-                                                color: AppColors.cardWhite,
+                                                color: AppColors.surfaceOf(context),
                                                 borderRadius:
                                                     BorderRadius.circular(99),
                                               ),
                                               child: Text(
                                                 goal.categoryName,
-                                                style: const TextStyle(
-                                                  color: AppColors.textPrimary,
+                                                style: TextStyle(
+                                                  color: AppColors.textPrimaryOf(context),
                                                   fontSize: 10.5,
                                                   fontWeight: FontWeight.w700,
                                                 ),
@@ -520,8 +520,8 @@ class _GoalDetailAndContributionsSheetState
                                         const SizedBox(height: 6),
                                         Text(
                                           goal.title,
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
                                             fontSize: 19,
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -535,8 +535,8 @@ class _GoalDetailAndContributionsSheetState
                                 const SizedBox(height: 10),
                                 Text(
                                   goal.description,
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: AppColors.textSecondaryOf(context),
                                     fontSize: 12.5,
                                     height: 1.35,
                                   ),
@@ -625,9 +625,9 @@ class _GoalDetailAndContributionsSheetState
                         Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: AppColors.cardWhite,
+                            color: AppColors.surfaceOf(context),
                             borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: AppColors.borderSoftRose),
+                            border: Border.all(color: AppColors.borderOf(context)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,10 +640,10 @@ class _GoalDetailAndContributionsSheetState
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'VALOR ACUMULADO',
                                         style: TextStyle(
-                                          color: AppColors.textMuted,
+                                          color: AppColors.textMutedOf(context),
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -651,16 +651,16 @@ class _GoalDetailAndContributionsSheetState
                                       const SizedBox(height: 4),
                                       Text(
                                         'R\$ ${goal.currentAmount.toStringAsFixed(2)}',
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
+                                        style: TextStyle(
+                                          color: AppColors.textPrimaryOf(context),
                                           fontSize: 22,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                       Text(
                                         'de R\$ ${goal.targetAmount.toStringAsFixed(2)} desejados',
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
+                                        style: TextStyle(
+                                          color: AppColors.textSecondaryOf(context),
                                           fontSize: 12,
                                         ),
                                       ),
@@ -675,7 +675,7 @@ class _GoalDetailAndContributionsSheetState
                                         child: CircularProgressIndicator(
                                           value: goal.clampedProgress,
                                           strokeWidth: 6.5,
-                                          backgroundColor: AppColors.pastelPink,
+                                          backgroundColor: AppColors.badgePinkOf(context),
                                           valueColor:
                                               AlwaysStoppedAnimation<Color>(
                                             goal.accentColor,
@@ -684,8 +684,8 @@ class _GoalDetailAndContributionsSheetState
                                       ),
                                       Text(
                                         '${goal.displayPercentage}%',
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
+                                        style: TextStyle(
+                                          color: AppColors.textPrimaryOf(context),
                                           fontWeight: FontWeight.w800,
                                           fontSize: 13.5,
                                         ),
@@ -700,7 +700,7 @@ class _GoalDetailAndContributionsSheetState
                                 child: Container(
                                   height: 10,
                                   width: double.infinity,
-                                  color: AppColors.pastelPink,
+                                  color: AppColors.badgePinkOf(context),
                                   alignment: Alignment.centerLeft,
                                   child: AnimatedFractionallySizedBox(
                                     duration: const Duration(milliseconds: 450),
@@ -746,17 +746,17 @@ class _GoalDetailAndContributionsSheetState
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: AppColors.cardWhite,
+                            color: AppColors.surfaceOf(context),
                             borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: AppColors.borderSoftRose),
+                            border: Border.all(color: AppColors.borderOf(context)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'CONTRIBUIÇÃO POR INTEGRANTE',
                                 style: TextStyle(
-                                  color: AppColors.textMuted,
+                                  color: AppColors.textMutedOf(context),
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.7,
@@ -850,8 +850,8 @@ class _GoalDetailAndContributionsSheetState
                         const SizedBox(height: 20),
                         Text(
                           'HISTÓRICO DE APORTES (${goal.contributions.length})',
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
+                          style: TextStyle(
+                            color: AppColors.textMutedOf(context),
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.7,
@@ -864,17 +864,17 @@ class _GoalDetailAndContributionsSheetState
                             width: double.infinity,
                             padding: const EdgeInsets.all(18),
                             decoration: BoxDecoration(
-                              color: AppColors.cardWhite,
+                              color: AppColors.surfaceOf(context),
                               borderRadius: BorderRadius.circular(18),
                               border:
-                                  Border.all(color: AppColors.borderSoftRose),
+                                  Border.all(color: AppColors.borderOf(context)),
                             ),
                             child: Text(
                               goal.initialSavedAmount > 0
                                   ? 'Saldo inicial guardado: R\$ ${goal.initialSavedAmount.toStringAsFixed(2)}. Nenhum aporte avulso registrado ainda.'
                                   : 'Nenhum aporte registrado ainda nesta meta.',
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
+                              style: TextStyle(
+                                color: AppColors.textSecondaryOf(context),
                                 fontSize: 12.5,
                               ),
                             ),
@@ -892,10 +892,10 @@ class _GoalDetailAndContributionsSheetState
                               margin: const EdgeInsets.only(bottom: 10),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: AppColors.cardWhite,
+                                color: AppColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(18),
                                 border:
-                                    Border.all(color: AppColors.borderSoftRose),
+                                    Border.all(color: AppColors.borderOf(context)),
                               ),
                               child: Row(
                                 children: [
@@ -926,8 +926,8 @@ class _GoalDetailAndContributionsSheetState
                                       children: [
                                         Text(
                                           contrib.description,
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
                                             fontWeight: FontWeight.w700,
                                             fontSize: 13.5,
                                           ),
@@ -935,8 +935,8 @@ class _GoalDetailAndContributionsSheetState
                                         const SizedBox(height: 2),
                                         Text(
                                           '${contrib.authorName} • ${contrib.formattedDate}',
-                                          style: const TextStyle(
-                                            color: AppColors.textMuted,
+                                          style: TextStyle(
+                                            color: AppColors.textMutedOf(context),
                                             fontSize: 11.5,
                                           ),
                                         ),
@@ -961,10 +961,10 @@ class _GoalDetailAndContributionsSheetState
                                         isWithdrawal: contrib.isWithdrawal,
                                         existingContribution: contrib,
                                       ),
-                                      icon: const Icon(
+                                      icon: Icon(
                                         Icons.edit_outlined,
                                         size: 17,
-                                        color: AppColors.textSecondary,
+                                        color: AppColors.textSecondaryOf(context),
                                       ),
                                     ),
                                     IconButton(
@@ -1023,9 +1023,9 @@ class _MetricChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.backgroundSnowPink,
+        color: AppColors.backgroundOf(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSoftRose),
+        border: Border.all(color: AppColors.borderOf(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1034,8 +1034,8 @@ class _MetricChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
             ),
@@ -1085,16 +1085,16 @@ class _PartnerContributionBox extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'R\$ ${amount.toStringAsFixed(2)}',
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontWeight: FontWeight.w800,
               fontSize: 14.5,
             ),
           ),
           Text(
             '$pct% do acumulado',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: AppColors.textSecondaryOf(context),
               fontSize: 11,
             ),
           ),

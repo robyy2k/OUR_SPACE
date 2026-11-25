@@ -117,12 +117,17 @@ class FloralHeroMedallion extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = themeSpec ?? EncounterThemeSpec.defaultRomantic;
     final bool useCustomColors = showThemeMotif && !spec.isDefaultTheme;
+    final bool isDark = AppColors.isDark(context);
     final gradientColors = useCustomColors
-        ? spec.backgroundGradient
-        : const [AppColors.pureWhite, AppColors.pureWhite];
+        ? spec.backgroundGradientOf(isDark)
+        : (isDark
+            ? const [AppColors.darkCardSurface, AppColors.darkElevatedSurface]
+            : const [AppColors.pureWhite, AppColors.pureWhite]);
     final borderColor = useCustomColors
-        ? spec.ringColor.withValues(alpha: 0.85)
-        : AppColors.pastelPink;
+        ? spec.ringColorOf(isDark).withValues(alpha: isDark ? 0.65 : 0.85)
+        : (isDark
+            ? AppColors.primaryPink.withValues(alpha: 0.45)
+            : AppColors.pastelPink);
 
     return SizedBox(
       width: size + 48,
@@ -166,8 +171,10 @@ class FloralHeroMedallion extends StatelessWidget {
                   spreadRadius: 1,
                   offset: const Offset(0, 8),
                 ),
-                const BoxShadow(
-                  color: Color(0x0D493B50),
+                BoxShadow(
+                  color: isDark
+                      ? const Color(0x66000000)
+                      : const Color(0x0D493B50),
                   blurRadius: 12,
                   offset: Offset(0, 3),
                 ),
@@ -189,6 +196,7 @@ class FloralHeroMedallion extends StatelessWidget {
                             themeType: spec.type,
                             accentColor: spec.motifColor,
                             secondaryColor: spec.petalSecondaryColor,
+                            isDark: isDark,
                           ),
                         ),
                       ),
@@ -217,11 +225,13 @@ class _EncounterThemeMotifPainter extends CustomPainter {
     required this.themeType,
     required this.accentColor,
     required this.secondaryColor,
+    this.isDark = false,
   });
 
   final EncounterThemeType themeType;
   final Color accentColor;
   final Color secondaryColor;
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -287,7 +297,10 @@ class _EncounterThemeMotifPainter extends CustomPainter {
         canvas.drawCircle(
           Offset(w * 0.81, h * 0.22),
           w * 0.062,
-          Paint()..color = const Color(0xFFF6F5FE),
+          Paint()
+            ..color = isDark
+                ? AppColors.darkElevatedSurface
+                : const Color(0xFFF6F5FE),
         );
         final cloudPaint = Paint()
           ..color = accentColor.withValues(alpha: 0.11)
@@ -419,7 +432,8 @@ class _EncounterThemeMotifPainter extends CustomPainter {
   bool shouldRepaint(covariant _EncounterThemeMotifPainter oldDelegate) {
     return oldDelegate.themeType != themeType ||
         oldDelegate.accentColor != accentColor ||
-        oldDelegate.secondaryColor != secondaryColor;
+        oldDelegate.secondaryColor != secondaryColor ||
+        oldDelegate.isDark != isDark;
   }
 }
 
@@ -531,7 +545,7 @@ class SoftCircularRingIndicator extends StatelessWidget {
     this.size = 64,
     this.strokeWidth = 7.5,
     this.activeColor = AppColors.primaryPink,
-    this.trackColor = AppColors.pastelPink,
+    this.trackColor,
     this.centerChild,
   });
 
@@ -539,7 +553,7 @@ class SoftCircularRingIndicator extends StatelessWidget {
   final double size;
   final double strokeWidth;
   final Color activeColor;
-  final Color trackColor;
+  final Color? trackColor;
   final Widget? centerChild;
 
   @override
@@ -556,7 +570,7 @@ class SoftCircularRingIndicator extends StatelessWidget {
               progress: progress.clamp(0.0, 1.0),
               strokeWidth: strokeWidth,
               activeColor: activeColor,
-              trackColor: trackColor,
+              trackColor: trackColor ?? AppColors.softPinkOf(context),
             ),
           ),
           ?centerChild,
@@ -612,7 +626,8 @@ class _RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RingPainter oldDelegate) {
     return oldDelegate.progress != progress ||
-        oldDelegate.activeColor != activeColor;
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.trackColor != trackColor;
   }
 }
 
@@ -650,8 +665,8 @@ class SoftMultiSegmentDonut extends StatelessWidget {
             Text(
               centerLabel!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
               ),

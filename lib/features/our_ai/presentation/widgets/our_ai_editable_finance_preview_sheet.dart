@@ -70,7 +70,7 @@ Future<OurAiEditedFinancePreviewData?> showOurAiEditableFinancePreviewSheet({
   return showModalBottomSheet<OurAiEditedFinancePreviewData>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: AppColors.surfaceOf(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -216,11 +216,11 @@ class _EditableFinancePreviewSheetBodyState
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Editar prévia financeira',
                     style: TextStyle(
-                      color: AppColors.textPrimary,
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -233,10 +233,10 @@ class _EditableFinancePreviewSheetBodyState
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Ajuste os dados extraídos antes de atualizar a prévia. Nada será gravado até você tocar em Confirmar.',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
               ),
             ),
@@ -406,7 +406,7 @@ class _EditableFinancePreviewSheetBodyState
                 onPressed: _submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryPink,
-                  foregroundColor: AppColors.pureWhite,
+                  foregroundColor: AppColors.surfaceOf(context),
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

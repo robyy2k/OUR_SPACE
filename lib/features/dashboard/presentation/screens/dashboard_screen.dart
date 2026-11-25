@@ -375,11 +375,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             color:
-                                                encTheme.badgeBackgroundColor,
+                                                encTheme.badgeBackgroundOf(AppColors.isDark(context)),
                                             borderRadius:
                                                 BorderRadius.circular(999),
                                             border: Border.all(
-                                              color: encTheme.ringColor
+                                              color: encTheme.ringColorOf(AppColors.isDark(context))
                                                   .withValues(alpha: 0.45),
                                             ),
                                           ),
@@ -397,7 +397,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                 encTheme.label,
                                                 style: TextStyle(
                                                   color:
-                                                      encTheme.accentTextColor,
+                                                      encTheme.accentTextOf(AppColors.isDark(context)),
                                                   fontSize: 10.5,
                                                   fontWeight: FontWeight.w800,
                                                 ),
@@ -412,8 +412,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                               : '${nextEnc.daysRemaining}',
                                           style: TextStyle(
                                             color: nextEnc.isInProgress
-                                                ? encTheme.accentTextColor
-                                                : AppColors.textPrimary,
+                                                ? encTheme.accentTextOf(AppColors.isDark(context))
+                                                : AppColors.textPrimaryOf(context),
                                             fontSize: 40,
                                             fontWeight: FontWeight.w500,
                                             height: 1.0,
@@ -430,7 +430,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
-                                              color: encTheme.accentTextColor,
+                                              color: encTheme.accentTextOf(AppColors.isDark(context)),
                                               fontSize: 13,
                                               fontWeight: FontWeight.w800,
                                               height: 1.18,
@@ -447,8 +447,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             textAlign: TextAlign.center,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: AppColors.textPrimary,
+                                            style: TextStyle(
+                                              color: AppColors.textPrimaryOf(context),
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -460,8 +460,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                   null
                                               ? '${avail.daysUntilNextCommonDayOff}'
                                               : '—',
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
                                             fontSize: 44,
                                             fontWeight: FontWeight.w400,
                                             height: 1.0,
@@ -477,8 +477,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                   : 'dias até a próxima\nfolga conjunta')
                                               : 'Agende o próximo\nencontro do casal',
                                           textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w600,
                                             height: 1.25,
@@ -498,10 +498,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         ),
                                       ],
                                     ] else ...[
-                                      const Text(
+                                      Text(
                                         'Saldo do Casal',
                                         style: TextStyle(
-                                          color: AppColors.textSecondary,
+                                          color: AppColors.textSecondaryOf(context),
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -513,8 +513,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           _formatCurrency(
                                             controller.sharedBalance,
                                           ),
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
                                             fontSize: 26,
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -937,7 +937,7 @@ class _DotIndicator extends StatelessWidget {
       width: isActive ? 8 : 6,
       height: isActive ? 8 : 6,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.primaryPink : AppColors.pastelPink,
+        color: isActive ? AppColors.primaryPink : AppColors.badgePinkOf(context),
         shape: BoxShape.circle,
       ),
     );
@@ -964,12 +964,12 @@ class _FinancialSummaryWhiteCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Flexible(
+              Flexible(
                 child: Text(
                   'Saldo Compartilhado do Casal',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -979,14 +979,14 @@ class _FinancialSummaryWhiteCard extends StatelessWidget {
               InkWell(
                 onTap: onNavigateToFinance,
                 borderRadius: BorderRadius.circular(8),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Row(
                     children: [
                       Text(
                         'Mostrar tudo',
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -994,7 +994,7 @@ class _FinancialSummaryWhiteCard extends StatelessWidget {
                       Icon(
                         Icons.chevron_right_rounded,
                         size: 16,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryOf(context),
                       ),
                     ],
                   ),
@@ -1005,8 +1005,8 @@ class _FinancialSummaryWhiteCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             formatCurrency(controller.sharedBalance),
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 27,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.5,
@@ -1019,7 +1019,7 @@ class _FinancialSummaryWhiteCard extends StatelessWidget {
                 child: _PastelBalancePill(
                   label: 'Individual (Azul)',
                   amountText: formatCurrency(controller.partnerABalance),
-                  backgroundColor: AppColors.softBlue,
+                  backgroundColor: AppColors.badgeBlueOf(context),
                   dotColor: AppColors.primaryBlue,
                 ),
               ),
@@ -1028,7 +1028,7 @@ class _FinancialSummaryWhiteCard extends StatelessWidget {
                 child: _PastelBalancePill(
                   label: 'Individual (Rosa)',
                   amountText: formatCurrency(controller.partnerBBalance),
-                  backgroundColor: AppColors.pastelPink,
+                  backgroundColor: AppColors.badgePinkOf(context),
                   dotColor: AppColors.primaryPink,
                 ),
               ),
@@ -1080,8 +1080,8 @@ class _PastelBalancePill extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1092,8 +1092,8 @@ class _PastelBalancePill extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             amountText,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 15,
               fontWeight: FontWeight.w800,
             ),
@@ -1183,8 +1183,8 @@ class _FloatingCalendarHighlightCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         mainHeadline,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1192,8 +1192,8 @@ class _FloatingCalendarHighlightCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         subHeadline,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12.0,
                         ),
                       ),
@@ -1216,8 +1216,8 @@ class _FloatingCalendarHighlightCard extends StatelessWidget {
                 Container(
                   width: 58,
                   height: 58,
-                  decoration: const BoxDecoration(
-                    color: AppColors.pastelPink,
+                  decoration: BoxDecoration(
+                    color: AppColors.badgePinkOf(context),
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
@@ -1232,7 +1232,7 @@ class _FloatingCalendarHighlightCard extends StatelessWidget {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: AppColors.pureWhite,
+                        color: AppColors.surfaceOf(context),
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(
                           color: AppColors.primaryPink.withValues(alpha: 0.45),
@@ -1255,8 +1255,8 @@ class _FloatingCalendarHighlightCard extends StatelessWidget {
                             child: Center(
                               child: Text(
                                 badgeDayText,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
+                                style: TextStyle(
+                                  color: AppColors.textPrimaryOf(context),
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -1271,7 +1271,7 @@ class _FloatingCalendarHighlightCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            const Divider(height: 1, color: AppColors.cardBorder),
+            Divider(height: 1, color: AppColors.borderOf(context)),
             const SizedBox(height: 10),
             // Seção 8: Próximo compromisso, próxima tarefa pendente, resumo da semana e datas especiais
             Wrap(
@@ -1296,7 +1296,7 @@ class _FloatingCalendarHighlightCard extends StatelessWidget {
                   icon: Icons.date_range_rounded,
                   label:
                       'Semana: ${weekEvents.length} evento(s) • ${controller.overdueTasks.length} atrasada(s)',
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryOf(context),
                 ),
                 if (specialDates.isNotEmpty)
                   _DashboardPlanningPill(
@@ -1330,7 +1330,7 @@ class _DashboardPlanningPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.softPinkCard,
+        color: AppColors.softPinkCardOf(context),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -1343,8 +1343,8 @@ class _DashboardPlanningPill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
@@ -1389,11 +1389,11 @@ class _GoalCircularTile extends StatelessWidget {
               size: 58,
               strokeWidth: 6.5,
               activeColor: goal.accentColor,
-              trackColor: isBlue ? AppColors.softBlue : AppColors.pastelPink,
+              trackColor: isBlue ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context),
               centerChild: Text(
                 '$pct%',
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1425,8 +1425,8 @@ class _GoalCircularTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${formatCurrency(goal.currentAmount)} de ${formatCurrency(goal.targetAmount)} • ${status.label}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1434,8 +1434,8 @@ class _GoalCircularTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${goal.deadlineLabel} • Últ. ed.: ${controller.resolveUserName(goal.audit.updatedBy)}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 11,
                     ),
                   ),
@@ -1477,7 +1477,7 @@ class _EventEditorialTile extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: AppColors.softBlue,
+                color: AppColors.badgeBlueOf(context),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Icon(
@@ -1493,8 +1493,8 @@ class _EventEditorialTile extends StatelessWidget {
                 children: [
                   Text(
                     event.title,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1502,17 +1502,17 @@ class _EventEditorialTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     '${event.dateTimeLabel} • ${event.locationOrNote}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 12,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryOf(context),
             ),
           ],
         ),
@@ -1553,7 +1553,7 @@ class _ActivityEditorialRow extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: AppColors.pastelPink,
+                color: AppColors.badgePinkOf(context),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(
@@ -1569,8 +1569,8 @@ class _ActivityEditorialRow extends StatelessWidget {
                 children: [
                   Text(
                     item.actionTitle,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1578,8 +1578,8 @@ class _ActivityEditorialRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     'Criado: $creator • Últ. alteração: $updater (${item.timeAgoLabel})',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 11.5,
                     ),
                   ),
@@ -1621,8 +1621,8 @@ class _EmptyWhiteStateCard extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12.5,
               ),
             ),
@@ -1679,12 +1679,12 @@ class _SinglePartnerStatusCard extends StatelessWidget {
     switch (status.state) {
       case PartnerAvailabilityState.inDate:
         stateColor = AppColors.primaryPink;
-        stateBg = AppColors.pastelPink;
+        stateBg = AppColors.badgePinkOf(context);
         stateIcon = Icons.favorite_rounded;
         break;
       case PartnerAvailabilityState.working:
         stateColor = AppColors.primaryBlue;
-        stateBg = AppColors.softBluePill;
+        stateBg = AppColors.badgeBlueOf(context);
         stateIcon = Icons.work_outline_rounded;
         break;
       case PartnerAvailabilityState.free:
@@ -1693,8 +1693,8 @@ class _SinglePartnerStatusCard extends StatelessWidget {
         stateIcon = Icons.wb_sunny_outlined;
         break;
       case PartnerAvailabilityState.noScheduleData:
-        stateColor = AppColors.textMuted;
-        stateBg = AppColors.softPinkCard;
+        stateColor = AppColors.textMutedOf(context);
+        stateBg = AppColors.softPinkCardOf(context);
         stateIcon = Icons.help_outline_rounded;
         break;
     }
@@ -1702,7 +1702,7 @@ class _SinglePartnerStatusCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: status.isInDate ? AppColors.softPinkCard : AppColors.pureWhite,
+        color: status.isInDate ? AppColors.softPinkCardOf(context) : AppColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: status.isInDate
@@ -1739,8 +1739,8 @@ class _SinglePartnerStatusCard extends StatelessWidget {
                   status.memberName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1780,8 +1780,8 @@ class _SinglePartnerStatusCard extends StatelessWidget {
             status.statusDetail,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: AppColors.textSecondaryOf(context),
               fontSize: 10.5,
             ),
           ),
@@ -1792,8 +1792,8 @@ class _SinglePartnerStatusCard extends StatelessWidget {
                 : 'Próx. compromisso: nenhum',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
             ),
@@ -1806,7 +1806,7 @@ class _SinglePartnerStatusCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: status.nextDayOff != null ? themeColor : AppColors.textMuted,
+              color: status.nextDayOff != null ? themeColor : AppColors.textMutedOf(context),
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
@@ -1858,7 +1858,9 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
       final avg = summary.averageRating ?? 5.0;
       statusBadgeLabel = '${avg.toStringAsFixed(1)} ★ • Concluída';
       statusBadgeBg = AppColors.successMint.withValues(alpha: 0.16);
-      statusBadgeFg = const Color(0xFF1F7A5A);
+      statusBadgeFg = AppColors.isDark(context)
+          ? AppColors.darkSuccessEmerald
+          : const Color(0xFF1F7A5A);
       summaryMessage =
           'Média do casal: ${avg.toStringAsFixed(1)} de 5 estrelas. Confira as impressões e destaques compartilhados.';
       ctaLabel = 'Ver relatório completo';
@@ -1866,14 +1868,16 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
     } else if (summary.isAwaitingPartnerUnlock) {
       statusBadgeLabel = 'Concluída • Ambos responderam';
       statusBadgeBg = AppColors.successMint.withValues(alpha: 0.16);
-      statusBadgeFg = const Color(0xFF1F7A5A);
+      statusBadgeFg = AppColors.isDark(context)
+          ? AppColors.darkSuccessEmerald
+          : const Color(0xFF1F7A5A);
       summaryMessage =
           'Vocês dois já enviaram a avaliação! As respostas completas de ${other.displayName} serão exibidas assim que os aparelhos sincronizarem a liberação.';
       ctaLabel = 'Ver minha avaliação';
       ctaIcon = Icons.check_circle_rounded;
     } else if (summary.isWaitingMyResponse) {
       statusBadgeLabel = 'Falta sua avaliação';
-      statusBadgeBg = AppColors.pastelPink;
+      statusBadgeBg = AppColors.badgePinkOf(context);
       statusBadgeFg = AppColors.primaryPink;
       if (req.normalizedSubmittedUids.isEmpty) {
         final missingNames = blueHasPendingPartner
@@ -1889,7 +1893,7 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
       ctaIcon = Icons.rate_review_rounded;
     } else {
       statusBadgeLabel = 'Em sigilo';
-      statusBadgeBg = AppColors.softBluePill;
+      statusBadgeBg = AppColors.badgeBlueOf(context);
       statusBadgeFg = AppColors.primaryBlue;
       summaryMessage =
           'Sua avaliação está salva • Falta a avaliação de ${other.displayName} para desbloquear o resultado conjunto.';
@@ -1902,12 +1906,12 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
     return Container(
       key: const ValueKey('home_encounter_evaluation_card'),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFFFFFFFF),
-            AppColors.softPinkCard,
+            AppColors.surfaceOf(context),
+            AppColors.softPinkCardOf(context),
           ],
         ),
         borderRadius: BorderRadius.circular(24),
@@ -1940,7 +1944,7 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: AppColors.pastelPink,
+                        color: AppColors.badgePinkOf(context),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Icon(
@@ -1956,10 +1960,10 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Como foi nosso encontro?',
                             style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 15.5,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.2,
@@ -2003,8 +2007,8 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
                 const SizedBox(height: 11),
                 Text(
                   summaryMessage,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 12,
                     height: 1.35,
                   ),
@@ -2019,14 +2023,14 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
                         name: blue.displayName,
                         responded: blueSubmitted,
                         accentColor: AppColors.primaryBlue,
-                        tintColor: AppColors.softBluePill,
+                        tintColor: AppColors.badgeBlueOf(context),
                       ),
                       if (!blueHasPendingPartner)
                         _PartnerEvaluationStatusPill(
                           name: pink.displayName,
                           responded: pinkSubmitted,
                           accentColor: AppColors.primaryPink,
-                          tintColor: AppColors.pastelPink,
+                          tintColor: AppColors.badgePinkOf(context),
                         ),
                     ],
                   ),
@@ -2052,8 +2056,8 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
                           '${summary.myEvaluation!.authorName}: ${summary.myEvaluation!.rating}★ • ${summary.partnerEvaluation!.authorName}: ${summary.partnerEvaluation!.rating}★',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -2073,10 +2077,10 @@ class _EncounterEvaluationHomeCard extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.elevatedSurfaceOf(context),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: AppColors.pastelPink,
+                              color: AppColors.badgePinkOf(context),
                             ),
                           ),
                           child: Text(
@@ -2160,7 +2164,7 @@ class _PartnerEvaluationStatusPill extends StatelessWidget {
         border: Border.all(
           color: responded
               ? accentColor.withValues(alpha: 0.45)
-              : AppColors.cardBorder,
+              : AppColors.borderOf(context),
         ),
       ),
       child: Row(
@@ -2169,13 +2173,13 @@ class _PartnerEvaluationStatusPill extends StatelessWidget {
           Icon(
             responded ? Icons.check_circle_rounded : Icons.schedule_rounded,
             size: 13,
-            color: responded ? accentColor : AppColors.textMuted,
+            color: responded ? accentColor : AppColors.textMutedOf(context),
           ),
           const SizedBox(width: 5),
           Text(
             responded ? '$name • Já avaliou' : '$name • Falta responder',
             style: TextStyle(
-              color: responded ? accentColor : AppColors.textSecondary,
+              color: responded ? accentColor : AppColors.textSecondaryOf(context),
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),

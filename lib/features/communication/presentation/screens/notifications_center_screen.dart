@@ -32,7 +32,7 @@ class NotificationsCenterScreen extends StatelessWidget {
         final prefs = comm.preferencesFor(uid);
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final muted =
-            isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+            isDark ? AppColors.darkTextSecondary : AppColors.textSecondaryOf(context);
 
         return DefaultTabController(
           length: 2,

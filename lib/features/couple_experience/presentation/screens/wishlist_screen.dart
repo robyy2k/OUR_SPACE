@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/image_sync_codec.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
+import '../../../our_ai/data/services/our_ai_attachment_native_channel.dart';
 import '../../data/models/wishlist_model.dart';
 
 /// Cartão modular de Wishlist do Casal na Home (meia ou largura inteira).
@@ -320,12 +322,31 @@ class _WishlistScreenState extends State<WishlistScreen> {
         statusIcon = Icons.verified_rounded;
     }
 
+    final syncedBytes = ImageSyncCodec.decodePhotoCached(
+      cacheKey: 'wish_${wish.id}',
+      photoBase64: wish.photoBase64,
+    );
+
     return OurSpaceGlassCard(
       key: ValueKey('wish_card_${wish.id}'),
       padding: const EdgeInsets.all(15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (syncedBytes != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.memory(
+                syncedBytes,
+                key: ValueKey('wish_synced_photo_${wish.id}'),
+                height: 155,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -432,15 +453,41 @@ class _WishlistScreenState extends State<WishlistScreen> {
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
-              runSpacing: 4,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (wish.estimatedPrice != null)
-                  Text(
-                    'Estimativa: R\$ ${wish.estimatedPrice!.toStringAsFixed(2).replaceAll('.', ',')}',
-                    style: const TextStyle(
-                      color: AppColors.primaryBlue,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                  Container(
+                    key: ValueKey('wish_price_badge_${wish.id}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.badgeBlueOf(context),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppColors.primaryBlue.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.sell_outlined,
+                          size: 13,
+                          color: AppColors.primaryBlue,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'R\$ ${wish.estimatedPrice!.toStringAsFixed(2).replaceAll('.', ',')}',
+                          style: const TextStyle(
+                            color: AppColors.primaryBlue,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 if (wish.externalLink.isNotEmpty)
@@ -556,31 +603,134 @@ Future<void> _showWishFormDialog({
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
   final descCtrl = TextEditingController(text: existing?.description ?? '');
   final priceCtrl = TextEditingController(
-    text: existing?.estimatedPrice?.toStringAsFixed(2) ?? '',
+    text: existing?.estimatedPrice != null
+        ? existing!.estimatedPrice!.toStringAsFixed(2).replaceAll('.', ',')
+        : '',
   );
   final linkCtrl = TextEditingController(text: existing?.externalLink ?? '');
   final imageCtrl = TextEditingController(text: existing?.imageUrl ?? '');
   WishlistCategory category = existing?.category ?? WishlistCategory.outros;
   WishlistPriority priority = existing?.priority ?? WishlistPriority.medium;
   bool isSharedWish = existing?.isSharedWish ?? false;
+  String? currentPhotoBase64 = existing?.photoBase64;
+  bool clearExistingPhoto = false;
+  bool compressingPhoto = false;
+  final nativeChannel = OurAiAttachmentNativeChannel();
 
   await showDialog<void>(
     context: context,
     builder: (dialogCtx) {
       return StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final previewBytes = ImageSyncCodec.decodePhotoCached(
+            cacheKey: 'wish_form_${existing?.id ?? 'new'}',
+            photoBase64: currentPhotoBase64,
+          );
+
+          Future<void> pickPhoto(OurAiAttachmentPickerSource source) async {
+            try {
+              final picked = await nativeChannel.pickAttachmentFile(
+                source: source,
+                storageSubdir: 'couple_wishlist',
+              );
+              if (picked == null) return;
+              setDialogState(() => compressingPhoto = true);
+              final compressed = await ImageSyncCodec.compressFileForFirestore(
+                picked.filePath,
+                nativeChannel: nativeChannel,
+              );
+              setDialogState(() {
+                compressingPhoto = false;
+                clearExistingPhoto = false;
+                currentPhotoBase64 = compressed.base64Data;
+              });
+            } catch (_) {
+              setDialogState(() => compressingPhoto = false);
+            }
+          }
+
           return AlertDialog(
             title: Text(existing == null ? 'Novo desejo' : 'Editar desejo'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (previewBytes != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.memory(
+                        previewBytes,
+                        key: const ValueKey('wish_form_photo_preview'),
+                        height: 140,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const ValueKey('wish_remove_photo_btn'),
+                        onPressed: () => setDialogState(() {
+                          currentPhotoBase64 = null;
+                          clearExistingPhoto = true;
+                        }),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                        label: const Text('Remover foto'),
+                      ),
+                    ),
+                  ],
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('wish_pick_gallery_btn'),
+                        onPressed: compressingPhoto
+                            ? null
+                            : () => pickPhoto(OurAiAttachmentPickerSource.gallery),
+                        icon: compressingPhoto
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.photo_library_outlined, size: 17),
+                        label: Text(
+                          previewBytes != null ? 'Trocar foto' : 'Foto da galeria',
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('wish_pick_camera_btn'),
+                        onPressed: compressingPhoto
+                            ? null
+                            : () => pickPhoto(OurAiAttachmentPickerSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 17),
+                        label: const Text('Câmera'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     key: const ValueKey('wish_title_field'),
                     controller: titleCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Título do desejo',
                       hintText: 'Ex.: Fone Bluetooth',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const ValueKey('wish_price_field'),
+                    controller: priceCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Preço estimado (R\$)',
+                      prefixText: 'R\$ ',
+                      hintText: '0,00',
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -625,15 +775,6 @@ Future<void> _showWishFormDialog({
                   ),
                   const SizedBox(height: 10),
                   TextField(
-                    controller: priceCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Preço estimado R\$ (opcional)',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
                     controller: linkCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Link externo (opcional)',
@@ -671,9 +812,12 @@ Future<void> _showWishFormDialog({
                 ),
                 onPressed: () async {
                   if (titleCtrl.text.trim().isEmpty) return;
-                  final parsedPrice = double.tryParse(
-                    priceCtrl.text.trim().replaceAll(',', '.'),
-                  );
+                  final rawPriceText = priceCtrl.text
+                      .trim()
+                      .replaceAll('R\$', '')
+                      .replaceAll(' ', '')
+                      .replaceAll(',', '.');
+                  final parsedPrice = double.tryParse(rawPriceText);
                   await controller.coupleExperienceController.saveWishlistItem(
                     existingId: existing?.id,
                     title: titleCtrl.text.trim(),
@@ -683,6 +827,8 @@ Future<void> _showWishFormDialog({
                     estimatedPrice: parsedPrice,
                     externalLink: linkCtrl.text.trim(),
                     imageUrl: imageCtrl.text.trim(),
+                    photoBase64: currentPhotoBase64,
+                    clearPhotoBase64: clearExistingPhoto,
                     isSharedWish: isSharedWish,
                     actorUid: controller.activeViewer.uid,
                     actorName: controller.activeViewer.displayName,

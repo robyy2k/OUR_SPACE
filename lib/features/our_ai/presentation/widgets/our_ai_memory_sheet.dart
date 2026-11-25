@@ -80,7 +80,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.pureWhite,
+        backgroundColor: AppColors.surfaceOf(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Excluir memória?'),
         content: Text(
@@ -122,8 +122,8 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
           expand: false,
           builder: (context, scrollController) {
             return Container(
-              decoration: const BoxDecoration(
-                color: AppColors.softBlushBackground,
+              decoration: BoxDecoration(
+                color: AppColors.backgroundOf(context),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
               child: Column(
@@ -133,7 +133,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                     width: 44,
                     height: 4.5,
                     decoration: BoxDecoration(
-                      color: AppColors.subtleBorder,
+                      color: AppColors.borderOf(context),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -145,7 +145,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.pastelPink,
+                            color: AppColors.badgePinkOf(context),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -158,18 +158,18 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Memórias da OUR AI',
                                 style: TextStyle(
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.textPrimaryOf(context),
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               Text(
                                 '${ctrl.privateMemories.length} privada(s) • ${ctrl.sharedMemories.length} do casal',
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                style: TextStyle(
+                                  color: AppColors.textSecondaryOf(context),
                                   fontSize: 12,
                                 ),
                               ),
@@ -198,11 +198,11 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.pureWhite,
+                        color: AppColors.surfaceOf(context),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.subtleBorder),
+                        border: Border.all(color: AppColors.borderOf(context)),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(
                             Icons.verified_user_outlined,
@@ -214,7 +214,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                             child: Text(
                               'Memórias privadas nunca são lidas no Chat Compartilhado nem transferidas para o casal automaticamente.',
                               style: TextStyle(
-                                color: AppColors.textSecondary,
+                                color: AppColors.textSecondaryOf(context),
                                 fontSize: 11.5,
                                 height: 1.35,
                               ),
@@ -233,7 +233,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                         ChoiceChip(
                           label: const Text('Todas acessíveis'),
                           selected: _filter == _MemoryFilter.all,
-                          selectedColor: AppColors.pastelPink,
+                          selectedColor: AppColors.badgePinkOf(context),
                           onSelected: (_) =>
                               setState(() => _filter = _MemoryFilter.all),
                         ),
@@ -241,7 +241,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                         ChoiceChip(
                           label: const Text('Privadas (só você)'),
                           selected: _filter == _MemoryFilter.privateOnly,
-                          selectedColor: AppColors.pastelPink,
+                          selectedColor: AppColors.badgePinkOf(context),
                           onSelected: (_) => setState(
                             () => _filter = _MemoryFilter.privateOnly,
                           ),
@@ -250,7 +250,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                         ChoiceChip(
                           label: const Text('Compartilhadas'),
                           selected: _filter == _MemoryFilter.sharedOnly,
-                          selectedColor: AppColors.softBlue,
+                          selectedColor: AppColors.badgeBlueOf(context),
                           onSelected: (_) => setState(
                             () => _filter = _MemoryFilter.sharedOnly,
                           ),
@@ -264,7 +264,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                         ? ListView(
                             controller: scrollController,
                             padding: const EdgeInsets.all(28),
-                            children: const [
+                            children: [
                               Icon(
                                 Icons.auto_awesome_outlined,
                                 size: 38,
@@ -275,7 +275,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                                 'Nenhuma memória salva neste filtro ainda.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.textPrimaryOf(context),
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -285,7 +285,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                                 'Adicione preferências, regras financeiras ou combinados para que a OUR AI personalize as respostas respeitando sua privacidade.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.textSecondaryOf(context),
                                   fontSize: 12.5,
                                   height: 1.4,
                                 ),
@@ -306,12 +306,12 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                               return Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: AppColors.pureWhite,
+                                  color: AppColors.surfaceOf(context),
                                   borderRadius: BorderRadius.circular(18),
                                   border: Border.all(
                                     color: mem.isPinned
                                         ? accent.withValues(alpha: 0.45)
-                                        : AppColors.subtleBorder,
+                                        : AppColors.borderOf(context),
                                   ),
                                   boxShadow: AppColors.softCardShadow,
                                 ),
@@ -335,8 +335,8 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                                                 ),
                                                 decoration: BoxDecoration(
                                                   color: mem.isPrivate
-                                                      ? AppColors.pastelPink
-                                                      : AppColors.softBlue,
+                                                      ? AppColors.badgePinkOf(context)
+                                                      : AppColors.badgeBlueOf(context),
                                                   borderRadius:
                                                       BorderRadius.circular(999),
                                                 ),
@@ -381,9 +381,9 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                                                 ),
                                                 child: Text(
                                                   mem.category.label,
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     color:
-                                                        AppColors.textSecondary,
+                                                        AppColors.textSecondaryOf(context),
                                                     fontSize: 10.5,
                                                     fontWeight: FontWeight.w700,
                                                   ),
@@ -404,7 +404,7 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                                             size: 18,
                                             color: mem.isPinned
                                                 ? accent
-                                                : AppColors.textSecondary,
+                                                : AppColors.textSecondaryOf(context),
                                           ),
                                           onPressed: () => ctrl.updateMemory(
                                             existing: mem,
@@ -415,10 +415,10 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                                         IconButton(
                                           tooltip: 'Editar memória',
                                           visualDensity: VisualDensity.compact,
-                                          icon: const Icon(
+                                          icon: Icon(
                                             Icons.edit_outlined,
                                             size: 18,
-                                            color: AppColors.textSecondary,
+                                            color: AppColors.textSecondaryOf(context),
                                           ),
                                           onPressed: () =>
                                               _openMemoryEditor(existing: mem),
@@ -438,8 +438,8 @@ class _OurAiMemorySheetState extends State<OurAiMemorySheet> {
                                     const SizedBox(height: 6),
                                     Text(
                                       mem.content,
-                                      style: const TextStyle(
-                                        color: AppColors.textPrimary,
+                                      style: TextStyle(
+                                        color: AppColors.textPrimaryOf(context),
                                         fontSize: 13.5,
                                         height: 1.4,
                                       ),
@@ -518,14 +518,14 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
     final isEditing = existing != null;
 
     return AlertDialog(
-      backgroundColor: AppColors.pureWhite,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
       ),
       title: Text(
         isEditing ? 'Editar memória' : 'Nova memória da OUR AI',
-        style: const TextStyle(
-          color: AppColors.textPrimary,
+        style: TextStyle(
+          color: AppColors.textPrimaryOf(context),
           fontSize: 17,
           fontWeight: FontWeight.w800,
         ),
@@ -536,10 +536,10 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!isEditing) ...[
-              const Text(
+              Text(
                 'Privacidade',
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -551,7 +551,7 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
                     child: ChoiceChip(
                       label: const Text('Privada (só você)'),
                       selected: _selectedScope == VisibilityScope.privateScope,
-                      selectedColor: AppColors.pastelPink,
+                      selectedColor: AppColors.badgePinkOf(context),
                       onSelected: (_) {
                         setState(() {
                           _selectedScope = VisibilityScope.privateScope;
@@ -564,7 +564,7 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
                     child: ChoiceChip(
                       label: const Text('Casal'),
                       selected: _selectedScope == VisibilityScope.shared,
-                      selectedColor: AppColors.softBlue,
+                      selectedColor: AppColors.badgeBlueOf(context),
                       onSelected: (_) {
                         setState(() {
                           _selectedScope = VisibilityScope.shared;
@@ -583,16 +583,16 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
                 ),
                 decoration: BoxDecoration(
                   color: existing.isPrivate
-                      ? AppColors.pastelPink
-                      : AppColors.softBlue,
+                      ? AppColors.badgePinkOf(context)
+                      : AppColors.badgeBlueOf(context),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   existing.isPrivate
                       ? 'Memória Privada (exclusiva sua)'
                       : 'Memória Compartilhada do Casal',
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -600,10 +600,10 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
               ),
               const SizedBox(height: 12),
             ],
-            const Text(
+            Text(
               'Categoria',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -613,10 +613,10 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
               initialValue: _selectedCategory,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: AppColors.softBlushBackground,
+                fillColor: AppColors.backgroundOf(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.subtleBorder),
+                  borderSide: BorderSide(color: AppColors.borderOf(context)),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -638,10 +638,10 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
               },
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'O que a OUR AI deve lembrar?',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -655,19 +655,19 @@ class _OurAiMemoryEditorDialogState extends State<_OurAiMemoryEditorDialog> {
                 hintText:
                     'Ex.: Preferimos viagens curtas em pousadas tranquilas...',
                 filled: true,
-                fillColor: AppColors.softBlushBackground,
+                fillColor: AppColors.backgroundOf(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.subtleBorder),
+                  borderSide: BorderSide(color: AppColors.borderOf(context)),
                 ),
               ),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
+              title: Text(
                 'Fixar no contexto prioritário',
                 style: TextStyle(
-                  color: AppColors.textPrimary,
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),

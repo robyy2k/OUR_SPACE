@@ -56,6 +56,35 @@ class EncounterThemeSpec {
 
   bool get isDefaultTheme => type == EncounterThemeType.defaultRomantic;
 
+  /// Cor de identidade do tema usada para tingir superfícies no Dark Mode.
+  Color get _darkTintSource =>
+      isDefaultTheme ? AppColors.primaryPink : accentTextColor;
+
+  /// Gradiente do medalhão respeitando o tema ativo (claro pastel / escuro AMOLED).
+  List<Color> backgroundGradientOf(bool isDark) {
+    if (!isDark) return backgroundGradient;
+    return [
+      AppColors.darkCardSurface,
+      AppColors.darkElevatedSurface,
+      Color.lerp(AppColors.darkElevatedSurface, _darkTintSource, 0.18)!,
+    ];
+  }
+
+  /// Fundo translúcido do badge do tema no Dark Mode.
+  Color badgeBackgroundOf(bool isDark) =>
+      isDark ? _darkTintSource.withValues(alpha: 0.16) : badgeBackgroundColor;
+
+  /// Texto de destaque legível sobre superfícies escuras.
+  Color accentTextOf(bool isDark) =>
+      isDark ? Color.lerp(_darkTintSource, Colors.white, 0.35)! : accentTextColor;
+
+  /// Anel do medalhão harmonizado com o fundo escuro.
+  Color ringColorOf(bool isDark) => isDark
+      ? (isDefaultTheme
+          ? AppColors.primaryPink.withValues(alpha: 0.45)
+          : _darkTintSource.withValues(alpha: 0.65))
+      : ringColor;
+
   static const EncounterThemeSpec defaultRomantic = EncounterThemeSpec(
     type: EncounterThemeType.defaultRomantic,
     label: 'Encontro especial',

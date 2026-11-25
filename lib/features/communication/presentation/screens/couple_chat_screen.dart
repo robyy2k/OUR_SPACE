@@ -125,7 +125,7 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
         final presenceLabel = comm.presenceLabelFor(partner.uid);
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final muted =
-            isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+            isDark ? AppColors.darkTextSecondary : AppColors.textSecondaryOf(context);
 
         return Scaffold(
           appBar: AppBar(
@@ -667,10 +667,10 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCardSurface : AppColors.pureWhite,
+          color: isDark ? AppColors.darkCardSurface : AppColors.surfaceOf(context),
           border: Border(
             top: BorderSide(
-              color: isDark ? AppColors.darkSubtleBorder : AppColors.subtleBorder,
+              color: isDark ? AppColors.darkSubtleBorder : AppColors.borderOf(context),
             ),
           ),
         ),

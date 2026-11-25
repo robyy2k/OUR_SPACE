@@ -29,8 +29,8 @@ Future<void> showFinanceTransactionDetailSheet({
           'R\$ ${v.abs().toStringAsFixed(2).replaceAll('.', ',')}';
 
       return Container(
-        decoration: const BoxDecoration(
-          color: AppColors.pureWhite,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceOf(context),
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
@@ -43,7 +43,7 @@ Future<void> showFinanceTransactionDetailSheet({
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.subtleBorder,
+                    color: AppColors.borderOf(context),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -56,8 +56,8 @@ Future<void> showFinanceTransactionDetailSheet({
                     height: 44,
                     decoration: BoxDecoration(
                       color: transaction.isIncome
-                          ? AppColors.softBlue
-                          : AppColors.pastelPink,
+                          ? AppColors.badgeBlueOf(context)
+                          : AppColors.badgePinkOf(context),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
@@ -76,16 +76,16 @@ Future<void> showFinanceTransactionDetailSheet({
                       children: [
                         Text(
                           transaction.title,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           '${transaction.categoryName} • ${transaction.formattedDate}',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: AppColors.textSecondaryOf(context),
                             fontSize: 12.5,
                           ),
                         ),
@@ -139,17 +139,17 @@ Future<void> showFinanceTransactionDetailSheet({
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.softBlushBackground,
+                    color: AppColors.backgroundOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.subtleBorder),
+                    border: Border.all(color: AppColors.borderOf(context)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Divisão da Despesa • ${split.mode.label}',
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),
@@ -173,10 +173,10 @@ Future<void> showFinanceTransactionDetailSheet({
               ],
 
               const Divider(height: 24),
-              const Text(
+              Text(
                 'Auditoria & Segurança Firestore',
                 style: TextStyle(
-                  color: AppColors.textPrimary,
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
                 ),
@@ -224,7 +224,7 @@ Future<void> showFinanceTransactionDetailSheet({
                         key: const ValueKey('detail_delete_tx_button'),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.primaryPink,
-                          foregroundColor: AppColors.pureWhite,
+                          foregroundColor: AppColors.surfaceOf(context),
                         ),
                         onPressed: () async {
                           final confirm = await showDialog<bool>(
@@ -292,8 +292,8 @@ class _DetailInfoRow extends StatelessWidget {
             flex: 5,
             child: Text(
               label,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -305,8 +305,8 @@ class _DetailInfoRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),

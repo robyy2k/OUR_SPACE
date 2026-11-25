@@ -42,11 +42,15 @@ class MemoryLocalPhotoInfo {
     required this.ownerUid,
     this.sha256 = '',
     this.localFilePath,
+    this.photoBase64,
   });
 
   final String fileName;
   final String ownerUid;
   final String sha256;
+
+  /// Foto comprimida (JPEG/PNG <= 220 KB) em Base64, sincronizada via Firestore.
+  final String? photoBase64;
 
   /// Caminho local mantido apenas na memória/dispositivo de origem (nunca sincronizado na nuvem).
   final String? localFilePath;
@@ -68,6 +72,7 @@ class CoupleMemoryModel {
     this.localPhotoFileName = '',
     this.localPhotoOwnerUid = '',
     this.localPhotoSha256 = '',
+    this.photoBase64,
     required this.createdByName,
     required this.audit,
   });
@@ -87,6 +92,13 @@ class CoupleMemoryModel {
   final String localPhotoFileName;
   final String localPhotoOwnerUid;
   final String localPhotoSha256;
+
+  /// Foto comprimida (<= 220 KB, maior lado <= 900px) codificada em Base64.
+  /// Sincronizada entre os dois aparelhos pelo próprio Firestore (plano Spark),
+  /// sem Firebase Storage. Nulo em memórias antigas ou sem foto.
+  final String? photoBase64;
+
+  bool get hasSyncedPhoto => photoBase64 != null && photoBase64!.isNotEmpty;
 
   final String createdByName;
   final AuditMetadata audit;
@@ -110,6 +122,8 @@ class CoupleMemoryModel {
     String? localPhotoFileName,
     String? localPhotoOwnerUid,
     String? localPhotoSha256,
+    String? photoBase64,
+    bool clearPhotoBase64 = false,
     AuditMetadata? audit,
   }) {
     return CoupleMemoryModel(
@@ -128,9 +142,17 @@ class CoupleMemoryModel {
       localPhotoFileName: localPhotoFileName ?? this.localPhotoFileName,
       localPhotoOwnerUid: localPhotoOwnerUid ?? this.localPhotoOwnerUid,
       localPhotoSha256: localPhotoSha256 ?? this.localPhotoSha256,
+      photoBase64:
+          clearPhotoBase64 ? null : (photoBase64 ?? this.photoBase64),
       createdByName: createdByName,
       audit: audit ?? this.audit,
     );
+  }
+
+  static String? _parsePhotoBase64(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   static String _clampLen(String value, int maxLen) {
@@ -140,7 +162,8 @@ class CoupleMemoryModel {
   }
 
   Map<String, dynamic> toFirestoreMap({String? coupleId}) {
-    // Estritamente metadados leves — NUNCA grava bytes de imagem ou caminhos locais do SO.
+    // Metadados leves + foto comprimida opcional (<= 220 KB em Base64).
+    // NUNCA grava caminhos locais do SO.
     final safeAuthor = _clampLen(createdByName, 80);
     return {
       'id': id,
@@ -158,6 +181,7 @@ class CoupleMemoryModel {
       'localPhotoFileName': _clampLen(localPhotoFileName, 160),
       'localPhotoOwnerUid': _clampLen(localPhotoOwnerUid, 128),
       'localPhotoSha256': _clampLen(localPhotoSha256, 64),
+      'photoBase64': hasSyncedPhoto ? photoBase64 : null,
       'createdByName': safeAuthor.isEmpty ? 'Integrante' : safeAuthor,
       'visibility': audit.visibility.firestoreValue,
       'ownerUid': audit.ownerUid,
@@ -202,6 +226,7 @@ class CoupleMemoryModel {
       localPhotoFileName: data['localPhotoFileName'] as String? ?? '',
       localPhotoOwnerUid: data['localPhotoOwnerUid'] as String? ?? '',
       localPhotoSha256: data['localPhotoSha256'] as String? ?? '',
+      photoBase64: _parsePhotoBase64(data['photoBase64']),
       createdByName: data['createdByName'] as String? ?? 'Integrante',
       audit: AuditMetadata(
         ownerUid: ownerUid,

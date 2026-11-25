@@ -1261,6 +1261,7 @@ service cloud.firestore {
             'estimatedPrice',
             'externalLink',
             'imageUrl',
+            'photoBase64',
             'isSharedWish',
             'ownerUid',
             'ownerName',
@@ -1293,6 +1294,10 @@ service cloud.firestore {
           && request.resource.data.externalLink.size() <= 500
           && request.resource.data.imageUrl is string
           && request.resource.data.imageUrl.size() <= 500
+          && (!('photoBase64' in request.resource.data)
+            || request.resource.data.photoBase64 == null
+            || (request.resource.data.photoBase64 is string
+              && request.resource.data.photoBase64.size() <= 450000))
           && request.resource.data.isSharedWish is bool
           && request.resource.data.ownerName is string
           && request.resource.data.ownerName.size() >= 1
@@ -1329,6 +1334,10 @@ service cloud.firestore {
               && request.resource.data.externalLink.size() <= 500
               && request.resource.data.imageUrl is string
               && request.resource.data.imageUrl.size() <= 500
+              && (!('photoBase64' in request.resource.data)
+                || request.resource.data.photoBase64 == null
+                || (request.resource.data.photoBase64 is string
+                  && request.resource.data.photoBase64.size() <= 450000))
               && request.resource.data.isSharedWish is bool
             )
             ||
@@ -1397,6 +1406,104 @@ service cloud.firestore {
       }
 
       // =======================================================================
+      // TAREFAS DO CASAL (TO-DO COMPARTILHADO COM RESPONSÁVEL E PRAZO)
+      // =======================================================================
+
+      match /couple_tasks/{taskId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'title',
+            'notes',
+            'assigneeType',
+            'assigneeUid',
+            'dueDateIso',
+            'isCompleted',
+            'completedByUid',
+            'completedAt',
+            'createdByUid',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == taskId
+          && request.resource.data.coupleId == coupleId
+          && request.resource.data.createdByUid == request.auth.uid
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 160
+          && request.resource.data.notes is string
+          && request.resource.data.notes.size() <= 600
+          && request.resource.data.assigneeType in ['blue', 'pink', 'both']
+          && (!('assigneeUid' in request.resource.data)
+            || request.resource.data.assigneeUid == null
+            || (request.resource.data.assigneeUid is string
+              && request.resource.data.assigneeUid.size() <= 128))
+          && (!('dueDateIso' in request.resource.data)
+            || request.resource.data.dueDateIso == null
+            || (request.resource.data.dueDateIso is string
+              && request.resource.data.dueDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+          && request.resource.data.isCompleted is bool
+          && (!('completedByUid' in request.resource.data)
+            || request.resource.data.completedByUid == null
+            || (request.resource.data.completedByUid is string
+              && request.resource.data.completedByUid.size() <= 128))
+          && (!('completedAt' in request.resource.data)
+            || request.resource.data.completedAt == null
+            || request.resource.data.completedAt is timestamp)
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+
+        allow update: if isCoupleMember(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'title',
+            'notes',
+            'assigneeType',
+            'assigneeUid',
+            'dueDateIso',
+            'isCompleted',
+            'completedByUid',
+            'completedAt',
+            'createdByUid',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.coupleId == coupleId
+          && request.resource.data.createdByUid == resource.data.createdByUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 160
+          && request.resource.data.notes is string
+          && request.resource.data.notes.size() <= 600
+          && request.resource.data.assigneeType in ['blue', 'pink', 'both']
+          && (!('assigneeUid' in request.resource.data)
+            || request.resource.data.assigneeUid == null
+            || (request.resource.data.assigneeUid is string
+              && request.resource.data.assigneeUid.size() <= 128))
+          && (!('dueDateIso' in request.resource.data)
+            || request.resource.data.dueDateIso == null
+            || (request.resource.data.dueDateIso is string
+              && request.resource.data.dueDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+          && request.resource.data.isCompleted is bool
+          && (!('completedByUid' in request.resource.data)
+            || request.resource.data.completedByUid == null
+            || (request.resource.data.completedByUid is string
+              && request.resource.data.completedByUid.size() <= 128))
+          && (!('completedAt' in request.resource.data)
+            || request.resource.data.completedAt == null
+            || request.resource.data.completedAt is timestamp)
+          && request.resource.data.updatedAt is timestamp;
+
+        allow delete: if isCoupleMember(coupleId);
+      }
+
+      // =======================================================================
       // ETAPA 4 — MEMÓRIAS DO CASAL (SOMENTE METADADOS LEVES, SEM STORAGE)
       // =======================================================================
 
@@ -1419,6 +1526,7 @@ service cloud.firestore {
             'localPhotoFileName',
             'localPhotoOwnerUid',
             'localPhotoSha256',
+            'photoBase64',
             'createdByName',
             'visibility',
             'ownerUid',
@@ -1460,6 +1568,10 @@ service cloud.firestore {
           && request.resource.data.localPhotoSha256.size() <= 64
           && request.resource.data.createdByName is string
           && request.resource.data.createdByName.size() >= 1
+          && (!('photoBase64' in request.resource.data)
+            || request.resource.data.photoBase64 == null
+            || (request.resource.data.photoBase64 is string
+              && request.resource.data.photoBase64.size() <= 450000))
           && request.resource.data.createdByName.size() <= 80;
 
         allow update: if isCoupleMember(coupleId)
@@ -1508,7 +1620,11 @@ service cloud.firestore {
           && request.resource.data.localPhotoOwnerUid is string
           && request.resource.data.localPhotoOwnerUid.size() <= 128
           && request.resource.data.localPhotoSha256 is string
-          && request.resource.data.localPhotoSha256.size() <= 64;
+          && request.resource.data.localPhotoSha256.size() <= 64
+          && (!('photoBase64' in request.resource.data)
+            || request.resource.data.photoBase64 == null
+            || (request.resource.data.photoBase64 is string
+              && request.resource.data.photoBase64.size() <= 450000));
 
         allow delete: if isCoupleMember(coupleId)
           && (

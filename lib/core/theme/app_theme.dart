@@ -115,6 +115,7 @@ abstract final class AppTheme {
       onSurface: AppColors.darkTextPrimary,
       onSurfaceVariant: AppColors.darkTextSecondary,
       outline: AppColors.darkSubtleBorder,
+      outlineVariant: AppColors.darkElevatedBorder,
     );
 
     return ThemeData(
@@ -169,8 +170,13 @@ abstract final class AppTheme {
           fontSize: 13.5,
           height: 1.4,
         ),
+        bodySmall: TextStyle(
+          color: AppColors.darkTextMuted,
+          fontSize: 12,
+          height: 1.35,
+        ),
         labelMedium: TextStyle(
-          color: AppColors.darkTextSecondary,
+          color: AppColors.darkTextMuted,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
@@ -203,15 +209,15 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkElevatedSurface,
-        hintStyle: const TextStyle(color: AppColors.darkTextSecondary),
+        hintStyle: const TextStyle(color: AppColors.darkTextMuted),
         labelStyle: const TextStyle(color: AppColors.darkTextSecondary),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.darkSubtleBorder),
+          borderSide: const BorderSide(color: AppColors.darkElevatedBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.darkSubtleBorder),
+          borderSide: const BorderSide(color: AppColors.darkElevatedBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -219,6 +225,39 @@ abstract final class AppTheme {
         ),
       ),
       dividerColor: AppColors.darkSubtleBorder,
+      dividerTheme: const DividerThemeData(
+        color: AppColors.darkSubtleBorder,
+        thickness: 1,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.darkElevatedSurface,
+        selectedColor: AppColors.primaryPink.withValues(alpha: 0.18),
+        labelStyle: const TextStyle(color: AppColors.darkTextSecondary),
+        side: const BorderSide(color: AppColors.darkElevatedBorder),
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.darkElevatedSurface,
+        surfaceTintColor: Colors.transparent,
+        textStyle: TextStyle(color: AppColors.darkTextPrimary),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.darkElevatedSurface,
+        contentTextStyle: TextStyle(color: AppColors.darkTextPrimary),
+        actionTextColor: AppColors.primaryPink,
+        behavior: SnackBarBehavior.floating,
+      ),
+      datePickerTheme: const DatePickerThemeData(
+        backgroundColor: AppColors.darkCardSurface,
+        surfaceTintColor: Colors.transparent,
+        headerForegroundColor: AppColors.darkTextPrimary,
+      ),
+      timePickerTheme: const TimePickerThemeData(
+        backgroundColor: AppColors.darkCardSurface,
+      ),
+      listTileTheme: const ListTileThemeData(
+        textColor: AppColors.darkTextPrimary,
+        iconColor: AppColors.darkTextSecondary,
+      ),
     );
   }
 }

@@ -140,14 +140,14 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: AppColors.cardWhite,
+              backgroundColor: AppColors.surfaceOf(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
-              title: const Text(
+              title: Text(
                 'Nova Categoria de Meta',
                 style: TextStyle(
-                  color: AppColors.textPrimary,
+                  color: AppColors.textPrimaryOf(context),
                   fontWeight: FontWeight.w700,
                   fontSize: 17,
                 ),
@@ -165,10 +165,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
+                    Text(
                       'Cor da categoria',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryOf(context),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -193,7 +193,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: selected
-                                    ? AppColors.textPrimary
+                                    ? AppColors.textPrimaryOf(context)
                                     : Colors.transparent,
                                 width: 2.2,
                               ),
@@ -356,8 +356,8 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.backgroundSnowPink,
+      decoration: BoxDecoration(
+        color: AppColors.backgroundOf(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
       child: SafeArea(
@@ -370,7 +370,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
               width: 44,
               height: 5,
               decoration: BoxDecoration(
-                color: AppColors.borderSoftRose,
+                color: AppColors.borderOf(context),
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
@@ -381,7 +381,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.pastelPink,
+                      color: AppColors.badgePinkOf(context),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(
@@ -397,16 +397,16 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                       children: [
                         Text(
                           isEditing ? 'Editar Meta' : 'Nova Meta do Casal',
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'Configure objetivo, capa, prazo, responsável e privacidade',
                           style: TextStyle(
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryOf(context),
                             fontSize: 12,
                           ),
                         ),
@@ -513,10 +513,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                     const SizedBox(height: 18),
 
                     // Imagem de capa ilustrada
-                    const Text(
+                    Text(
                       'IMAGEM DE CAPA DA META',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: AppColors.textMutedOf(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
@@ -548,12 +548,12 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                               decoration: BoxDecoration(
                                 color: selected
                                     ? primaryCol.withValues(alpha: 0.14)
-                                    : AppColors.cardWhite,
+                                    : AppColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: selected
                                       ? primaryCol
-                                      : AppColors.borderSoftRose,
+                                      : AppColors.borderOf(context),
                                   width: selected ? 1.8 : 1.0,
                                 ),
                               ),
@@ -578,7 +578,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: AppColors.textPrimary,
+                                        color: AppColors.textPrimaryOf(context),
                                         fontSize: 11.5,
                                         fontWeight: selected
                                             ? FontWeight.w800
@@ -599,10 +599,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'CATEGORIA DA META',
                           style: TextStyle(
-                            color: AppColors.textMuted,
+                            color: AppColors.textMutedOf(context),
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.7,
@@ -635,11 +635,11 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                           ),
                           selected: selected,
                           selectedColor: AppColors.primaryPink,
-                          backgroundColor: AppColors.cardWhite,
+                          backgroundColor: AppColors.surfaceOf(context),
                           labelStyle: TextStyle(
                             color: selected
                                 ? Colors.white
-                                : AppColors.textPrimary,
+                                : AppColors.textPrimaryOf(context),
                             fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
@@ -651,10 +651,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                     const SizedBox(height: 18),
 
                     // Datas de Início e Prazo Final
-                    const Text(
+                    Text(
                       'PERÍODO E PRAZO FINAL',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: AppColors.textMutedOf(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
@@ -673,10 +673,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                                 vertical: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.cardWhite,
+                                color: AppColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: AppColors.borderSoftRose,
+                                  color: AppColors.borderOf(context),
                                 ),
                               ),
                               child: Row(
@@ -691,17 +691,17 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'Início',
                                         style: TextStyle(
-                                          color: AppColors.textMuted,
+                                          color: AppColors.textMutedOf(context),
                                           fontSize: 10.5,
                                         ),
                                       ),
                                       Text(
                                         _formatDate(_startDate),
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
+                                        style: TextStyle(
+                                          color: AppColors.textPrimaryOf(context),
                                           fontWeight: FontWeight.w700,
                                           fontSize: 13,
                                         ),
@@ -724,10 +724,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                                 vertical: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.cardWhite,
+                                color: AppColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: AppColors.borderSoftRose,
+                                  color: AppColors.borderOf(context),
                                 ),
                               ),
                               child: Row(
@@ -742,17 +742,17 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'Prazo Final',
                                         style: TextStyle(
-                                          color: AppColors.textMuted,
+                                          color: AppColors.textMutedOf(context),
                                           fontSize: 10.5,
                                         ),
                                       ),
                                       Text(
                                         _formatDate(_endDate),
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
+                                        style: TextStyle(
+                                          color: AppColors.textPrimaryOf(context),
                                           fontWeight: FontWeight.w700,
                                           fontSize: 13,
                                         ),
@@ -769,10 +769,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                     const SizedBox(height: 18),
 
                     // Tipo: Compartilhada vs Individual e Responsável
-                    const Text(
+                    Text(
                       'TIPO E RESPONSÁVEL',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: AppColors.textMutedOf(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
@@ -789,7 +789,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                             labelStyle: TextStyle(
                               color: _isSharedType
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : AppColors.textPrimaryOf(context),
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -810,7 +810,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                             labelStyle: TextStyle(
                               color: !_isSharedType
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : AppColors.textPrimaryOf(context),
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -838,7 +838,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                             labelStyle: TextStyle(
                               color: _responsibleUid == partnerA.uid
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : AppColors.textPrimaryOf(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -856,7 +856,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                             labelStyle: TextStyle(
                               color: _responsibleUid == partnerB.uid
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : AppColors.textPrimaryOf(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -870,10 +870,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                     const SizedBox(height: 18),
 
                     // Nível de Privacidade
-                    const Text(
+                    Text(
                       'NÍVEL DE PRIVACIDADE',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: AppColors.textMutedOf(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
@@ -893,11 +893,11 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                               ? AppColors.primaryPink
                               : (scope == VisibilityScope.individualTransparent
                                   ? AppColors.primaryBlue
-                                  : AppColors.textPrimary),
+                                  : AppColors.textPrimaryOf(context)),
                           labelStyle: TextStyle(
                             color: selected
                                 ? Colors.white
-                                : AppColors.textPrimary,
+                                : AppColors.textPrimaryOf(context),
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
                           ),
@@ -913,10 +913,10 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                     const SizedBox(height: 18),
 
                     // Cor de identificação visual
-                    const Text(
+                    Text(
                       'COR DE IDENTIFICAÇÃO VISUAL',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: AppColors.textMutedOf(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
@@ -940,7 +940,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: selected
-                                    ? AppColors.textPrimary
+                                    ? AppColors.textPrimaryOf(context)
                                     : Colors.white,
                                 width: selected ? 2.5 : 1.5,
                               ),

@@ -46,7 +46,7 @@ class PlanningModalsAndSheets {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? AppColors.dangerCoral : AppColors.textPrimary,
+        backgroundColor: isError ? AppColors.dangerCoral : AppColors.textPrimaryOf(context),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -104,7 +104,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -155,7 +155,7 @@ class PlanningModalsAndSheets {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: AppColors.cardBorder,
+                          color: AppColors.borderOf(context),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -165,8 +165,8 @@ class PlanningModalsAndSheets {
                       existingEvent == null
                           ? 'Novo Compromisso ou Evento'
                           : 'Editar Compromisso',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
@@ -242,10 +242,10 @@ class PlanningModalsAndSheets {
                     ),
                     const SizedBox(height: 14),
 
-                    const Text(
+                    Text(
                       'Categoria',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -401,16 +401,16 @@ class PlanningModalsAndSheets {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.softBlueCard,
+                          color: AppColors.badgeBlueOf(context),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Evento recorrente: aplicar alterações em:',
                               style: TextStyle(
-                                color: AppColors.textPrimary,
+                                color: AppColors.textPrimaryOf(context),
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -569,7 +569,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -595,7 +595,7 @@ class PlanningModalsAndSheets {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: AppColors.cardBorder,
+                          color: AppColors.borderOf(context),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -605,8 +605,8 @@ class PlanningModalsAndSheets {
                       existingTask == null
                           ? 'Nova Tarefa do Casal'
                           : 'Detalhes & Edição da Tarefa',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
@@ -806,10 +806,10 @@ class PlanningModalsAndSheets {
                     if (existingTask != null &&
                         existingTask.changeLog.isNotEmpty) ...[
                       const SizedBox(height: 14),
-                      const Text(
+                      Text(
                         'Histórico de alterações da tarefa',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -818,7 +818,7 @@ class PlanningModalsAndSheets {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.softPinkCard,
+                          color: AppColors.softPinkCardOf(context),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -831,8 +831,8 @@ class PlanningModalsAndSheets {
                                       const EdgeInsets.symmetric(vertical: 2),
                                   child: Text(
                                     '• ${entry.actorName}: ${entry.actionLabel} (${formatShortDate(entry.timestamp)})',
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
+                                    style: TextStyle(
+                                      color: AppColors.textSecondaryOf(context),
                                       fontSize: 11.5,
                                     ),
                                   ),
@@ -953,7 +953,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -971,10 +971,10 @@ class PlanningModalsAndSheets {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Nova Lista Compartilhada',
                     style: TextStyle(
-                      color: AppColors.textPrimary,
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1135,7 +1135,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -1183,7 +1183,7 @@ class PlanningModalsAndSheets {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: AppColors.cardBorder,
+                          color: AppColors.borderOf(context),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -1193,8 +1193,8 @@ class PlanningModalsAndSheets {
                       existingShift == null
                           ? 'Cadastrar Escala de Trabalho'
                           : 'Editar Escala de Trabalho',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1248,10 +1248,10 @@ class PlanningModalsAndSheets {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Tipo de turno / dia',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1314,10 +1314,10 @@ class PlanningModalsAndSheets {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: AppColors.softBlueCard,
+                            color: AppColors.badgeBlueOf(context),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
                               Icon(
                                 Icons.nights_stay_rounded,
@@ -1329,7 +1329,7 @@ class PlanningModalsAndSheets {
                                 child: Text(
                                   'Turno noturno detectado: atravessa a meia-noite e ocupa também a madrugada/manhã do dia seguinte.',
                                   style: TextStyle(
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.textPrimaryOf(context),
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -1504,7 +1504,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -1557,25 +1557,25 @@ class PlanningModalsAndSheets {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: AppColors.cardBorder,
+                          color: AppColors.borderOf(context),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
+                    Text(
                       'Importar Escala por Foto (OCR) & Revisão Manual',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Selecione uma foto da galeria ou capture pela câmera. O Google ML Kit reconhece o texto localmente e exibe abaixo para sua revisão obrigatória antes de salvar.',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryOf(context),
                         fontSize: 12,
                       ),
                     ),
@@ -1636,9 +1636,9 @@ class PlanningModalsAndSheets {
                       const SizedBox(height: 14),
                       const LinearProgressIndicator(),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Processando imagem com Google ML Kit Text Recognition...',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
                       ),
                     ],
 
@@ -1673,8 +1673,8 @@ class PlanningModalsAndSheets {
                       children: [
                         Text(
                           'Revisão Manual (${draftRows.where((r) => r.isIncluded).length} turnos selecionados)',
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                           ),
@@ -1705,13 +1705,13 @@ class PlanningModalsAndSheets {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppColors.softPinkCard,
+                          color: AppColors.softPinkCardOf(context),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Nenhum turno extraído ainda. Selecione uma foto da escala (Galeria ou Câmera) ou cole o texto da escala acima para revisar antes de salvar.',
                           style: TextStyle(
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryOf(context),
                             fontSize: 12.5,
                           ),
                         ),
@@ -1728,12 +1728,12 @@ class PlanningModalsAndSheets {
                           decoration: BoxDecoration(
                             color: hasWarning
                                 ? AppColors.warningAmber.withValues(alpha: 0.14)
-                                : AppColors.softPinkCard,
+                                : AppColors.softPinkCardOf(context),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: hasWarning
                                   ? AppColors.dangerCoral
-                                  : AppColors.cardBorder,
+                                  : AppColors.borderOf(context),
                             ),
                           ),
                           child: Column(
@@ -1754,8 +1754,8 @@ class PlanningModalsAndSheets {
                                   Expanded(
                                     child: Text(
                                       'OCR: "${row.rawLineText}"',
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
+                                      style: TextStyle(
+                                        color: AppColors.textSecondaryOf(context),
                                         fontSize: 11.5,
                                         fontStyle: FontStyle.italic,
                                       ),
@@ -2002,7 +2002,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -2025,10 +2025,10 @@ class PlanningModalsAndSheets {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Planejar Viagem ou Passeio do Casal',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
@@ -2115,10 +2115,10 @@ class PlanningModalsAndSheets {
                     ),
                     const SizedBox(height: 14),
 
-                    const Text(
+                    Text(
                       'Checklist de Bagagem & Preparativos',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -2183,10 +2183,10 @@ class PlanningModalsAndSheets {
 
                     if (tasks.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      const Text(
+                      Text(
                         'Tarefas vinculadas',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -2218,10 +2218,10 @@ class PlanningModalsAndSheets {
 
                     if (events.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      const Text(
+                      Text(
                         'Compromissos vinculados',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -2320,7 +2320,7 @@ class PlanningModalsAndSheets {
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -2333,10 +2333,10 @@ class PlanningModalsAndSheets {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Lembretes & Notificações do Casal',
                     style: TextStyle(
-                      color: AppColors.textPrimary,
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
@@ -2457,7 +2457,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -2502,25 +2502,25 @@ class PlanningModalsAndSheets {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: AppColors.cardBorder,
+                          color: AppColors.borderOf(context),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
+                    Text(
                       'Adicionar Folgas por Texto',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Digite suas folgas naturalmente. Vamos interpretar, mostrar a prévia e pedir sua confirmação antes de salvar.',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryOf(context),
                         fontSize: 12.5,
                       ),
                     ),
@@ -2590,7 +2590,7 @@ class PlanningModalsAndSheets {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Row(
+                              Row(
                                 children: [
                                   Icon(
                                     Icons.help_outline_rounded,
@@ -2602,7 +2602,7 @@ class PlanningModalsAndSheets {
                                     child: Text(
                                       'Esclarecimento necessário antes de salvar',
                                       style: TextStyle(
-                                        color: AppColors.textPrimary,
+                                        color: AppColors.textPrimaryOf(context),
                                         fontSize: 13,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -2614,8 +2614,8 @@ class PlanningModalsAndSheets {
                               Text(
                                 parsedResult!.clarificationPrompt ??
                                     'Confirme o mês e o ano corretos.',
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                style: TextStyle(
+                                  color: AppColors.textSecondaryOf(context),
                                   fontSize: 12,
                                 ),
                               ),
@@ -2711,8 +2711,8 @@ class PlanningModalsAndSheets {
                         children: [
                           Text(
                             'Prévia (${parsedResult!.includedEntries.length} data(s))',
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
+                            style: TextStyle(
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
                             ),
@@ -2770,10 +2770,10 @@ class PlanningModalsAndSheets {
                       ),
                       const SizedBox(height: 6),
                       if (parsedResult!.entries.isEmpty)
-                        const Text(
+                        Text(
                           'Nenhuma data encontrada ainda.',
                           style: TextStyle(
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryOf(context),
                             fontSize: 12,
                           ),
                         )
@@ -2793,7 +2793,7 @@ class PlanningModalsAndSheets {
                               selectedColor: item.kind ==
                                       InterpretedDayKind.dayOff
                                   ? AppColors.successMint.withValues(alpha: 0.2)
-                                  : AppColors.softBluePill,
+                                  : AppColors.badgeBlueOf(context),
                               label: Text(
                                 label,
                                 style: const TextStyle(fontSize: 11.5),
@@ -2959,7 +2959,7 @@ class PlanningModalsAndSheets {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -3000,7 +3000,7 @@ class PlanningModalsAndSheets {
                             width: 42,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: AppColors.cardBorder,
+                              color: AppColors.borderOf(context),
                               borderRadius: BorderRadius.circular(99),
                             ),
                           ),
@@ -3011,7 +3011,7 @@ class PlanningModalsAndSheets {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: AppColors.pastelPink,
+                                color: AppColors.badgePinkOf(context),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Icon(
@@ -3024,18 +3024,18 @@ class PlanningModalsAndSheets {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Como foi nosso encontro?',
                                     style: TextStyle(
-                                      color: AppColors.textPrimary,
+                                      color: AppColors.textPrimaryOf(context),
                                       fontSize: 18,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                   Text(
                                     '${currentReq.eventTitle} • ${formatShortDate(currentReq.eventStartAt)}',
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
+                                    style: TextStyle(
+                                      color: AppColors.textSecondaryOf(context),
                                       fontSize: 12,
                                     ),
                                   ),
@@ -3052,7 +3052,7 @@ class PlanningModalsAndSheets {
                             width: double.infinity,
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppColors.softPinkCard,
+                              color: AppColors.softPinkCardOf(context),
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                 color: AppColors.primaryPink.withValues(alpha: 0.35),
@@ -3083,8 +3083,8 @@ class PlanningModalsAndSheets {
                                         const SizedBox(width: 4),
                                         Text(
                                           '${liveSummary.averageRating!.toStringAsFixed(1)} / 5.0',
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
                                             fontSize: 16,
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -3095,10 +3095,10 @@ class PlanningModalsAndSheets {
                                 ),
                                 if (liveSummary.sharedHighlights.isNotEmpty) ...[
                                   const SizedBox(height: 10),
-                                  const Text(
+                                  Text(
                                     'Destaques que ambos amaram:',
                                     style: TextStyle(
-                                      color: AppColors.textPrimary,
+                                      color: AppColors.textPrimaryOf(context),
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -3115,7 +3115,7 @@ class PlanningModalsAndSheets {
                                               vertical: 4,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: Colors.white,
+                                              color: AppColors.elevatedSurfaceOf(context),
                                               borderRadius:
                                                   BorderRadius.circular(999),
                                             ),
@@ -3136,14 +3136,14 @@ class PlanningModalsAndSheets {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          _buildSinglePartnerEvaluationCard(
+                          _buildSinglePartnerEvaluationCard(context, 
                             liveSummary.myEvaluation!,
                             accentColor: controller.activeViewer.isBlueTheme
                                 ? AppColors.primaryBlue
                                 : AppColors.primaryPink,
                           ),
                           const SizedBox(height: 10),
-                          _buildSinglePartnerEvaluationCard(
+                          _buildSinglePartnerEvaluationCard(context, 
                             liveSummary.partnerEvaluation!,
                             accentColor: controller.otherPartnerProfile.isBlueTheme
                                 ? AppColors.primaryBlue
@@ -3165,7 +3165,7 @@ class PlanningModalsAndSheets {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
                                     Icon(
                                       Icons.check_circle_rounded,
@@ -3177,7 +3177,7 @@ class PlanningModalsAndSheets {
                                       child: Text(
                                         'Avaliação concluída por ambos!',
                                         style: TextStyle(
-                                          color: AppColors.textPrimary,
+                                          color: AppColors.textPrimaryOf(context),
                                           fontSize: 14,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -3188,8 +3188,8 @@ class PlanningModalsAndSheets {
                                 const SizedBox(height: 6),
                                 Text(
                                   'Você e $partnerName já enviaram as avaliações deste encontro. Assim que o aparelho de $partnerName sincronizar a liberação do sigilo, as respostas completas e a média aparecerão aqui.',
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: AppColors.textSecondaryOf(context),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -3197,7 +3197,7 @@ class PlanningModalsAndSheets {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          _buildSinglePartnerEvaluationCard(
+                          _buildSinglePartnerEvaluationCard(context, 
                             liveSummary.myEvaluation!,
                             accentColor: controller.activeViewer.isBlueTheme
                                 ? AppColors.primaryBlue
@@ -3210,13 +3210,13 @@ class PlanningModalsAndSheets {
                             width: double.infinity,
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: AppColors.softBlueCard,
+                              color: AppColors.badgeBlueOf(context),
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
                                     Icon(
                                       Icons.hourglass_top_rounded,
@@ -3228,7 +3228,7 @@ class PlanningModalsAndSheets {
                                       child: Text(
                                         'Aguardando avaliação do parceiro',
                                         style: TextStyle(
-                                          color: AppColors.textPrimary,
+                                          color: AppColors.textPrimaryOf(context),
                                           fontSize: 14,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -3239,8 +3239,8 @@ class PlanningModalsAndSheets {
                                 const SizedBox(height: 6),
                                 Text(
                                   'Sua resposta está salva e protegida. Assim que $partnerName enviar a avaliação, a média do casal e as mensagens serão reveladas para ambos.',
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: AppColors.textSecondaryOf(context),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -3248,7 +3248,7 @@ class PlanningModalsAndSheets {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          _buildSinglePartnerEvaluationCard(
+                          _buildSinglePartnerEvaluationCard(context, 
                             liveSummary.myEvaluation!,
                             accentColor: controller.activeViewer.isBlueTheme
                                 ? AppColors.primaryBlue
@@ -3329,7 +3329,7 @@ class PlanningModalsAndSheets {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: AppColors.softPinkCard,
+                            color: AppColors.softPinkCardOf(context),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -3341,10 +3341,10 @@ class PlanningModalsAndSheets {
                             ),
                           ),
                         ),
-                      const Text(
+                      Text(
                         'Como foi o encontro? (1 a 5 estrelas)',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -3367,10 +3367,10 @@ class PlanningModalsAndSheets {
                         }),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
+                      Text(
                         'O que você mais gostou?',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -3383,7 +3383,7 @@ class PlanningModalsAndSheets {
                             .map(
                               (tag) => FilterChip(
                                 selected: likedTags.contains(tag),
-                                selectedColor: AppColors.pastelPink,
+                                selectedColor: AppColors.badgePinkOf(context),
                                 label: Text(tag, style: const TextStyle(fontSize: 11.5)),
                                 onSelected: (sel) => setModalState(() {
                                   if (sel) {
@@ -3405,10 +3405,10 @@ class PlanningModalsAndSheets {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Como você se sentiu?',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -3422,7 +3422,7 @@ class PlanningModalsAndSheets {
                                 .map(
                                   (tag) => FilterChip(
                                     selected: feelingTags.contains(tag),
-                                    selectedColor: AppColors.softBluePill,
+                                    selectedColor: AppColors.badgeBlueOf(context),
                                     label: Text(
                                       tag,
                                       style: const TextStyle(fontSize: 11.5),
@@ -3447,10 +3447,10 @@ class PlanningModalsAndSheets {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'O que poderia ter sido melhor?',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -3464,7 +3464,7 @@ class PlanningModalsAndSheets {
                             .map(
                               (tag) => FilterChip(
                                 selected: improvementTags.contains(tag),
-                                selectedColor: AppColors.softPinkPill,
+                                selectedColor: AppColors.badgePinkOf(context),
                                 label: Text(
                                   tag,
                                   style: const TextStyle(fontSize: 11.5),
@@ -3589,7 +3589,7 @@ class PlanningModalsAndSheets {
     msgCtrl.dispose();
   }
 
-  static Widget _buildSinglePartnerEvaluationCard(
+  static Widget _buildSinglePartnerEvaluationCard(BuildContext context, 
     EncounterPartnerEvaluationModel eval, {
     required Color accentColor,
   }) {
@@ -3597,7 +3597,7 @@ class PlanningModalsAndSheets {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.elevatedSurfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: accentColor.withValues(alpha: 0.35)),
       ),
@@ -3636,8 +3636,8 @@ class PlanningModalsAndSheets {
                 ...eval.likedTags,
                 if (eval.whatLikedMost.isNotEmpty) eval.whatLikedMost,
               ].join(" • ")}',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 12,
               ),
             ),
@@ -3649,8 +3649,8 @@ class PlanningModalsAndSheets {
                 ...eval.feelingTags,
                 if (eval.howFelt.isNotEmpty) eval.howFelt,
               ].join(" • ")}',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
               ),
             ),
@@ -3663,8 +3663,8 @@ class PlanningModalsAndSheets {
                 ...eval.improvementTags,
                 if (eval.whatCouldBeBetter.isNotEmpty) eval.whatCouldBeBetter,
               ].join(" • ")}',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
               ),
             ),
@@ -3675,7 +3675,7 @@ class PlanningModalsAndSheets {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.softPinkCard,
+                color: AppColors.softPinkCardOf(context),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(

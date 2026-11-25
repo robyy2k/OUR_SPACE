@@ -69,6 +69,7 @@ class WishlistItemModel {
     this.estimatedPrice,
     this.externalLink = '',
     this.imageUrl = '',
+    this.photoBase64,
     this.isSharedWish = false,
     required this.ownerUid,
     required this.ownerName,
@@ -87,6 +88,13 @@ class WishlistItemModel {
   final double? estimatedPrice;
   final String externalLink;
   final String imageUrl;
+
+  /// Foto comprimida (<= 220 KB, maior lado <= 900px) em Base64, sincronizada
+  /// entre os dois aparelhos pelo Firestore (plano Spark, sem Storage).
+  final String? photoBase64;
+
+  bool get hasSyncedPhoto => photoBase64 != null && photoBase64!.isNotEmpty;
+
   final bool isSharedWish;
   final String ownerUid;
   final String ownerName;
@@ -108,6 +116,8 @@ class WishlistItemModel {
     bool clearEstimatedPrice = false,
     String? externalLink,
     String? imageUrl,
+    String? photoBase64,
+    bool clearPhotoBase64 = false,
     bool? isSharedWish,
     bool? isReserved,
     String? updatedBy,
@@ -124,6 +134,9 @@ class WishlistItemModel {
           : (estimatedPrice ?? this.estimatedPrice),
       externalLink: externalLink ?? this.externalLink,
       imageUrl: imageUrl ?? this.imageUrl,
+      photoBase64: clearPhotoBase64
+          ? null
+          : (photoBase64 ?? this.photoBase64),
       isSharedWish: isSharedWish ?? this.isSharedWish,
       ownerUid: ownerUid,
       ownerName: ownerName,
@@ -133,6 +146,12 @@ class WishlistItemModel {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
+  }
+
+  static String? _parsePhotoBase64(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   Map<String, dynamic> toFirestoreMap() {
@@ -146,6 +165,7 @@ class WishlistItemModel {
       'estimatedPrice': estimatedPrice,
       'externalLink': externalLink.trim(),
       'imageUrl': imageUrl.trim(),
+      'photoBase64': hasSyncedPhoto ? photoBase64 : null,
       'isSharedWish': isSharedWish,
       'ownerUid': ownerUid,
       'ownerName': ownerName.trim(),
@@ -176,6 +196,7 @@ class WishlistItemModel {
       estimatedPrice: price,
       externalLink: data['externalLink'] as String? ?? '',
       imageUrl: data['imageUrl'] as String? ?? '',
+      photoBase64: _parsePhotoBase64(data['photoBase64']),
       isSharedWish: data['isSharedWish'] as bool? ?? false,
       ownerUid: ownerUid,
       ownerName: data['ownerName'] as String? ?? 'Integrante',

@@ -48,9 +48,9 @@ class OurAiAttachmentCard extends StatelessWidget {
       key: ValueKey('our_ai_attachment_card_${attachment.id}'),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.softBlushBackground,
+        color: AppColors.backgroundOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.subtleBorder),
+        border: Border.all(color: AppColors.borderOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,11 +65,11 @@ class OurAiAttachmentCard extends StatelessWidget {
                     width: 48,
                     height: 48,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _kindIconBox(attachment.kind),
+                    errorBuilder: (_, _, _) => _kindIconBox(context, attachment.kind),
                   ),
                 )
               else
-                _kindIconBox(attachment.kind),
+                _kindIconBox(context, attachment.kind),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -79,8 +79,8 @@ class OurAiAttachmentCard extends StatelessWidget {
                       attachment.fileName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                       ),
@@ -90,8 +90,8 @@ class OurAiAttachmentCard extends StatelessWidget {
                       metaParts.join(' • '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -106,9 +106,9 @@ class OurAiAttachmentCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: BoxDecoration(
-              color: AppColors.pureWhite,
+              color: AppColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: AppColors.subtleBorder),
+              border: Border.all(color: AppColors.borderOf(context)),
             ),
             child: Row(
               children: [
@@ -117,14 +117,14 @@ class OurAiAttachmentCard extends StatelessWidget {
                       ? Icons.smartphone_rounded
                       : Icons.sync_alt_rounded,
                   size: 13,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryOf(context),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     syncLabel,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -181,7 +181,7 @@ class OurAiAttachmentCard extends StatelessWidget {
     );
   }
 
-  Widget _kindIconBox(OurAiAttachmentKind kind) {
+  Widget _kindIconBox(BuildContext context, OurAiAttachmentKind kind) {
     final icon = switch (kind) {
       OurAiAttachmentKind.image => Icons.image_rounded,
       OurAiAttachmentKind.pdf => Icons.picture_as_pdf_rounded,
@@ -192,9 +192,9 @@ class OurAiAttachmentCard extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: AppColors.pureWhite,
+        color: AppColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: AppColors.subtleBorder),
+        border: Border.all(color: AppColors.borderOf(context)),
       ),
       child: Icon(icon, size: 22, color: AppColors.primaryBlue),
     );
@@ -204,7 +204,7 @@ class OurAiAttachmentCard extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.pureWhite,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -222,8 +222,8 @@ class OurAiAttachmentCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           attachment.fileName,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                           ),
@@ -237,8 +237,8 @@ class OurAiAttachmentCard extends StatelessWidget {
                   ),
                   Text(
                     '${attachment.kind.label} • ${attachment.formattedByteSize} • Motor: ${attachment.extractionEngine}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -256,10 +256,10 @@ class OurAiAttachmentCard extends StatelessWidget {
                   ],
                   if (attachment.sheetSummaries.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Abas identificadas',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
@@ -268,17 +268,17 @@ class OurAiAttachmentCard extends StatelessWidget {
                     for (final sheet in attachment.sheetSummaries)
                       Text(
                         '• ${sheet.name}: ${sheet.totalRowCount} linha(s) × ${sheet.totalColumnCount} coluna(s)',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12,
                         ),
                       ),
                   ],
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Conteúdo extraído localmente',
                     style: TextStyle(
-                      color: AppColors.textPrimary,
+                      color: AppColors.textPrimaryOf(context),
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -288,16 +288,16 @@ class OurAiAttachmentCard extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.softBlushBackground,
+                      color: AppColors.backgroundOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.subtleBorder),
+                      border: Border.all(color: AppColors.borderOf(context)),
                     ),
                     child: SelectableText(
                       attachment.extractedText.trim().isEmpty
                           ? 'Nenhum texto legível extraído deste anexo.'
                           : attachment.extractedText,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 12.5,
                         height: 1.45,
                       ),

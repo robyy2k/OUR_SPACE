@@ -4,6 +4,7 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../data/models/shared_list_model.dart';
+import 'couple_tasks_screen.dart';
 
 /// Cartão modular de Listas Compartilhadas na Home (meia ou largura inteira).
 class SharedListsHomeCard extends StatelessWidget {
@@ -21,8 +22,10 @@ class SharedListsHomeCard extends StatelessWidget {
       listenable: exp,
       builder: (context, _) {
         final lists = exp.sharedLists;
-        final totalPending =
+        final totalPendingListItems =
             lists.fold<int>(0, (sum, list) => sum + list.pendingCount);
+        final pendingTasks = exp.pendingCoupleTasksCount;
+        final totalPending = totalPendingListItems + pendingTasks;
 
         return OurSpaceGlassCard(
           key: const ValueKey('home_card_shared_lists'),
@@ -55,7 +58,7 @@ class SharedListsHomeCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Listas',
+                      'Tarefas & Listas',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -65,13 +68,36 @@ class SharedListsHomeCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  IconButton(
+                    key: const ValueKey('home_open_couple_tasks_btn'),
+                    tooltip: 'Tarefas do Casal',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              CoupleTasksScreen(controller: controller),
+                        ),
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.task_alt_rounded,
+                      color: AppColors.primaryPink,
+                      size: 18,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
               Text(
-                lists.isEmpty
-                    ? 'Nenhuma lista ativa'
-                    : '${lists.length} ${lists.length == 1 ? 'lista' : 'listas'}',
+                (lists.isEmpty && exp.coupleTasks.isEmpty)
+                    ? 'Nenhuma lista ou tarefa'
+                    : '$pendingTasks ${pendingTasks == 1 ? 'tarefa' : 'tarefas'} • ${lists.length} ${lists.length == 1 ? 'lista' : 'listas'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -82,11 +108,11 @@ class SharedListsHomeCard extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                lists.isEmpty
-                    ? 'Compras, mercado, casa e viagens'
+                (lists.isEmpty && exp.coupleTasks.isEmpty)
+                    ? 'To-Do com responsável, mercado e casa'
                     : totalPending == 0
                         ? 'Tudo concluído!'
-                        : '$totalPending ${totalPending == 1 ? 'item pendente' : 'itens pendentes'}',
+                        : '$totalPending ${totalPending == 1 ? 'pendência ativa' : 'pendências ativas'}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -124,6 +150,18 @@ class SharedListsScreen extends StatelessWidget {
         title: const Text('Listas Compartilhadas'),
         actions: [
           IconButton(
+            key: const ValueKey('open_couple_tasks_from_lists_btn'),
+            tooltip: 'Tarefas do Casal',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CoupleTasksScreen(controller: controller),
+                ),
+              );
+            },
+            icon: const Icon(Icons.task_alt_rounded),
+          ),
+          IconButton(
             key: const ValueKey('create_shared_list_btn'),
             tooltip: 'Nova lista',
             onPressed: () => _showListFormDialog(
@@ -138,17 +176,80 @@ class SharedListsScreen extends StatelessWidget {
         listenable: exp,
         builder: (context, _) {
           final lists = exp.sharedLists;
-          if (lists.isEmpty) {
-            return _buildEmptyState(context);
-          }
-
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: lists.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (ctx, index) {
-              final list = lists[index];
-              return OurSpaceGlassCard(
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: OurSpaceGlassCard(
+                  key: const ValueKey('couple_tasks_banner_card'),
+                  padding: const EdgeInsets.all(14),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            CoupleTasksScreen(controller: controller),
+                      ),
+                    );
+                  },
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.coupleGradient,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(
+                          Icons.task_alt_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tarefas do Casal (Quem faz e até quando)',
+                              style: TextStyle(
+                                color: AppColors.textPrimaryOf(context),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              exp.coupleTasks.isEmpty
+                                  ? 'Toque para cadastrar tarefas com responsável e prazo'
+                                  : '${exp.pendingCoupleTasksCount} pendente(s) • ${exp.completedCoupleTasksCount} concluída(s)',
+                              style: TextStyle(
+                                color: AppColors.textSecondaryOf(context),
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textSecondaryOf(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: lists.isEmpty
+                    ? _buildEmptyState(context)
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: lists.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, index) {
+                          final list = lists[index];
+                          return OurSpaceGlassCard(
                 key: ValueKey('shared_list_card_${list.id}'),
                 padding: const EdgeInsets.all(15),
                 onTap: () {
@@ -259,19 +360,22 @@ class SharedListsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${list.completedCount}/${list.totalCount} concluído(s) • ${list.pendingCount} pendente(s)',
-                      style: TextStyle(
-                        color: AppColors.textSecondaryOf(ctx),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(height: 6),
+                      Text(
+                        '${list.completedCount}/${list.totalCount} concluído(s) • ${list.pendingCount} pendente(s)',
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(ctx),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                    ],
+                  ),
+                );
+              },
+            ),
+              ),
+            ],
           );
         },
       ),

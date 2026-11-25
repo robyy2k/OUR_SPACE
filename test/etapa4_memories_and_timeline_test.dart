@@ -393,8 +393,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Nosso primeiro show'), findsOneWidget);
-        // Honestidade visual: foto salva em outro dispositivo não é fingida como compartilhada
-        expect(find.textContaining('sem nuvem no plano gratuito'), findsOneWidget);
+        // Honestidade visual: foto antiga sem photoBase64 exibe nota neutra e remove aviso "sem nuvem no plano gratuito"
+        expect(find.textContaining('Foto antiga no aparelho de'), findsOneWidget);
+        expect(find.textContaining('sem nuvem no plano gratuito'), findsNothing);
         expect(tester.takeException(), isNull);
 
         // Alterna para a aba Linha do Tempo

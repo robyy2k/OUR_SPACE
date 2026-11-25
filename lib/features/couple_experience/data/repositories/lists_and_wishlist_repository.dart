@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/couple_task_model.dart';
 import '../models/shared_list_model.dart';
 import '../models/wishlist_model.dart';
 
@@ -293,5 +294,60 @@ class ListsAndWishlistRepository {
       tx.delete(resRef);
       tx.update(wishRef, {'isReserved': false});
     });
+  }
+
+  // =========================================================================
+  // TAREFAS DO CASAL (`/couples/{coupleId}/couple_tasks/{taskId}`)
+  // =========================================================================
+
+  Stream<List<CoupleTaskModel>> watchCoupleTasks(String coupleId) {
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('couple_tasks')
+        .snapshots()
+        .map((snap) {
+      final tasks = snap.docs
+          .map((d) => CoupleTaskModel.fromFirestore(d.id, d.data()))
+          .toList()
+        ..sort((a, b) {
+          if (a.isCompleted != b.isCompleted) {
+            return a.isCompleted ? 1 : -1;
+          }
+          final aDue = a.dueDateIso ?? '9999-99-99';
+          final bDue = b.dueDateIso ?? '9999-99-99';
+          final cmp = aDue.compareTo(bDue);
+          if (cmp != 0) return cmp;
+          return b.updatedAt.compareTo(a.updatedAt);
+        });
+      return tasks;
+    });
+  }
+
+  Future<void> saveCoupleTask({
+    required String coupleId,
+    required CoupleTaskModel task,
+  }) async {
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('couple_tasks')
+        .doc(task.id)
+        .set(
+          task.toFirestoreMap(coupleIdOverride: coupleId),
+          SetOptions(merge: false),
+        );
+  }
+
+  Future<void> deleteCoupleTask({
+    required String coupleId,
+    required String taskId,
+  }) async {
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('couple_tasks')
+        .doc(taskId)
+        .delete();
   }
 }

@@ -137,14 +137,14 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                 // Cabeçalho + Seletor de Mês
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Finanças do Casal',
                             style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.3,
@@ -154,7 +154,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                           Text(
                             'Controle individual e compartilhado com transparência',
                             style: TextStyle(
-                              color: AppColors.textSecondary,
+                              color: AppColors.textSecondaryOf(context),
                               fontSize: 12.5,
                             ),
                           ),
@@ -163,10 +163,10 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                     ),
                     Container(
                       decoration: BoxDecoration(
-                        color: AppColors.pureWhite,
+                        color: AppColors.surfaceOf(context),
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: AppColors.softCardShadow,
-                        border: Border.all(color: AppColors.subtleBorder),
+                        border: Border.all(color: AppColors.borderOf(context)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -179,8 +179,8 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                           ),
                           Text(
                             controller.selectedFinanceMonthKey,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
+                            style: TextStyle(
+                              color: AppColors.textPrimaryOf(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
                             ),
@@ -213,7 +213,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                         ),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
-                          foregroundColor: AppColors.pureWhite,
+                          foregroundColor: AppColors.surfaceOf(context),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -240,7 +240,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                         ),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.primaryPink,
-                          foregroundColor: AppColors.pureWhite,
+                          foregroundColor: AppColors.surfaceOf(context),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -275,10 +275,10 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                           spacing: 8,
                           runSpacing: 6,
                           children: [
-                            const Text(
+                            Text(
                               'Saldo Conjunto Disponível',
                               style: TextStyle(
-                                color: AppColors.textSecondary,
+                                color: AppColors.textSecondaryOf(context),
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -290,8 +290,8 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: report.monthlyNetResult >= 0
-                                    ? AppColors.softBlue
-                                    : AppColors.pastelPink,
+                                    ? AppColors.badgeBlueOf(context)
+                                    : AppColors.badgePinkOf(context),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
@@ -311,8 +311,8 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                       const SizedBox(height: 4),
                       Text(
                         _formatCurrency(controller.sharedBalance),
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
@@ -321,8 +321,8 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                       const SizedBox(height: 6),
                       Text(
                         _buildPreviousMonthComparisonText(report),
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -335,7 +335,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               title: 'Receitas do Mês',
                               value: _formatCurrency(report.monthlyIncomeTotal),
                               icon: Icons.arrow_upward_rounded,
-                              bgColor: AppColors.softBlue,
+                              bgColor: AppColors.badgeBlueOf(context),
                               accentColor: AppColors.primaryBlue,
                             ),
                           ),
@@ -345,7 +345,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               title: 'Despesas do Mês',
                               value: _formatCurrency(report.monthlyExpenseTotal),
                               icon: Icons.arrow_downward_rounded,
-                              bgColor: AppColors.pastelPink,
+                              bgColor: AppColors.badgePinkOf(context),
                               accentColor: AppColors.primaryPink,
                             ),
                           ),
@@ -359,7 +359,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               title: 'Individual (Azul)',
                               value: _formatCurrency(controller.partnerABalance),
                               icon: Icons.person_outline_rounded,
-                              bgColor: AppColors.softBlushBackground,
+                              bgColor: AppColors.backgroundOf(context),
                               accentColor: AppColors.primaryBlue,
                             ),
                           ),
@@ -369,7 +369,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               title: 'Individual (Rosa)',
                               value: _formatCurrency(controller.partnerBBalance),
                               icon: Icons.person_outline_rounded,
-                              bgColor: AppColors.softBlushBackground,
+                              bgColor: AppColors.backgroundOf(context),
                               accentColor: AppColors.primaryPink,
                             ),
                           ),
@@ -386,7 +386,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                                 report.userIndividualBalance,
                               ),
                               icon: Icons.account_balance_wallet_outlined,
-                              bgColor: AppColors.softBlue,
+                              bgColor: AppColors.badgeBlueOf(context),
                               accentColor: AppColors.primaryBlue,
                             ),
                           ),
@@ -399,7 +399,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                                 report.partnerIndividualBalance,
                               ),
                               icon: Icons.favorite_border_rounded,
-                              bgColor: AppColors.pastelPink,
+                              bgColor: AppColors.badgePinkOf(context),
                               accentColor: AppColors.primaryPink,
                             ),
                           ),
@@ -417,19 +417,19 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Divisão de Despesas no Mês',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 3),
-                      const Text(
+                      Text(
                         'Consolidado das modalidades 50/50, Personalizada e Responsável Único',
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 11.5,
                         ),
                       ),
@@ -446,7 +446,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               remainingAmount: _formatCurrency(
                                 report.partnerARemainingToPay,
                               ),
-                              bgColor: AppColors.softBlue,
+                              bgColor: AppColors.badgeBlueOf(context),
                               accentColor: AppColors.primaryBlue,
                             ),
                           ),
@@ -461,7 +461,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               remainingAmount: _formatCurrency(
                                 report.partnerBRemainingToPay,
                               ),
-                              bgColor: AppColors.pastelPink,
+                              bgColor: AppColors.badgePinkOf(context),
                               accentColor: AppColors.primaryPink,
                             ),
                           ),
@@ -497,19 +497,19 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Evolução Mensal do Casal',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Receitas vs. Despesas nos últimos 6 meses e comparativo entre integrantes',
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 12,
                         ),
                       ),
@@ -518,10 +518,10 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                         points: report.sixMonthsEvolution,
                       ),
                       const Divider(height: 24),
-                      const Text(
+                      Text(
                         'Comparação entre Integrantes e Despesas Compartilhadas',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -570,14 +570,14 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                     children: [
                       Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   'Categorias Financeiras',
                                   style: TextStyle(
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.textPrimaryOf(context),
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -585,7 +585,7 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                                 Text(
                                   'Toque para filtrar, segure para editar ou excluir',
                                   style: TextStyle(
-                                    color: AppColors.textSecondary,
+                                    color: AppColors.textSecondaryOf(context),
                                     fontSize: 11.5,
                                   ),
                                 ),
@@ -652,8 +652,8 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                                             isSelected ? null : cat.name;
                                       });
                                     },
-                                    selectedColor: AppColors.pastelPink,
-                                    backgroundColor: AppColors.pureWhite,
+                                    selectedColor: AppColors.badgePinkOf(context),
+                                    backgroundColor: AppColors.surfaceOf(context),
                                   ),
                                 ),
                               );
@@ -787,9 +787,9 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                   OurSpaceGlassCard(
                     child: Column(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.receipt_long_outlined,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryOf(context),
                           size: 28,
                         ),
                         const SizedBox(height: 8),
@@ -798,8 +798,8 @@ class _FinanceOverviewScreenState extends State<FinanceOverviewScreen> {
                               ? 'Nenhum lançamento visível para ${controller.activeViewer.displayName} neste filtro.'
                               : 'Nenhuma movimentação cadastrada neste filtro. Toque em "Nova Receita" ou "Nova Despesa".',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: AppColors.textSecondaryOf(context),
                             fontSize: 13,
                           ),
                         ),
@@ -924,16 +924,16 @@ class _DistributionAndIncomeVsExpenseCard extends StatelessWidget {
 
     if (entries.isEmpty || totalExp <= 0) {
       segments.add(
-        const DonutSegmentData(
+        DonutSegmentData(
           label: 'Sem gastos',
           fraction: 1.0,
-          color: AppColors.pastelPink,
+          color: AppColors.badgePinkOf(context),
           percentageText: '0%',
         ),
       );
       legendRows.add(
-        const _DonutLegendRow(
-          color: AppColors.pastelPink,
+        _DonutLegendRow(
+          color: AppColors.badgePinkOf(context),
           label: 'Sem despesas no período',
           pct: 'R\$ 0,00 (0%)',
         ),
@@ -975,19 +975,19 @@ class _DistributionAndIncomeVsExpenseCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Distribuição Financeira',
             style: TextStyle(
-              color: AppColors.textPrimary,
+              color: AppColors.textPrimaryOf(context),
               fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Gráfico de Receitas vs. Despesas e Gastos por Categoria',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryOf(context),
               fontSize: 11.5,
             ),
           ),
@@ -1082,14 +1082,14 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Orçamento Mensal & Limites',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1097,7 +1097,7 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
                     Text(
                       'Planejado vs. Gasto Real com alertas automáticos',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryOf(context),
                         fontSize: 11.5,
                       ),
                     ),
@@ -1117,10 +1117,10 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (limit <= 0)
-            const Text(
+            Text(
               'Nenhum orçamento mensal geral definido para este mês. Toque em "Definir" para configurar.',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
               ),
             )
@@ -1130,8 +1130,8 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
               children: [
                 Text(
                   'Gasto Real: ${formatCurrency(spent)} de ${formatCurrency(limit)}',
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1158,8 +1158,8 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: alert == BudgetAlertLevel.normal
-                    ? AppColors.softBlue
-                    : AppColors.pastelPink,
+                    ? AppColors.badgeBlueOf(context)
+                    : AppColors.badgePinkOf(context),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1177,8 +1177,8 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       alert.label,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1190,10 +1190,10 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
           ],
           if (report.categoryBudgetStatuses.isNotEmpty) ...[
             const Divider(height: 22),
-            const Text(
+            Text(
               'Limites por Categoria:',
               style: TextStyle(
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -1210,8 +1210,8 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
                       children: [
                         Text(
                           '${catStatus.categoryName} (${catStatus.percentageUsed}%)',
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1221,7 +1221,7 @@ class _BudgetsAndAlertsCard extends StatelessWidget {
                           style: TextStyle(
                             color: catStatus.alertLevel ==
                                     BudgetAlertLevel.normal
-                                ? AppColors.textSecondary
+                                ? AppColors.textSecondaryOf(context)
                                 : AppColors.primaryPink,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -1277,8 +1277,8 @@ class _TransactionRichCard extends StatelessWidget {
                   height: 40,
                   decoration: BoxDecoration(
                     color: transaction.isIncome
-                        ? AppColors.softBlue
-                        : AppColors.pastelPink,
+                        ? AppColors.badgeBlueOf(context)
+                        : AppColors.badgePinkOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -1298,8 +1298,8 @@ class _TransactionRichCard extends StatelessWidget {
                     children: [
                       Text(
                         transaction.title,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1308,8 +1308,8 @@ class _TransactionRichCard extends StatelessWidget {
                       Text(
                         '${transaction.categoryName} • ${transaction.formattedDate}'
                         '${transaction.isIncome ? " • ${transaction.incomeSource}" : " • ${transaction.paymentMethod}"}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                           fontSize: 11.5,
                         ),
                       ),
@@ -1340,14 +1340,14 @@ class _TransactionRichCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.softBlushBackground,
+                      color: AppColors.backgroundOf(context),
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: AppColors.subtleBorder),
+                      border: Border.all(color: AppColors.borderOf(context)),
                     ),
                     child: Text(
                       split.mode.shortLabel,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1362,8 +1362,8 @@ class _TransactionRichCard extends StatelessWidget {
                     textAlign: TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 11,
                     ),
                   ),
@@ -1418,23 +1418,23 @@ class _PartnerSplitStatusBox extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Deve pagar: $shareAmount',
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           Text(
             'Já pago: $paidAmount',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: AppColors.textSecondaryOf(context),
               fontSize: 11,
             ),
           ),
           Text(
             'Pendente: $remainingAmount',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: AppColors.textSecondaryOf(context),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -1465,8 +1465,8 @@ class _MiniCompareStat extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
@@ -1520,8 +1520,8 @@ class _SummaryMetricBox extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1532,8 +1532,8 @@ class _SummaryMetricBox extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
             ),
@@ -1572,8 +1572,8 @@ class _DonutLegendRow extends StatelessWidget {
           child: Text(
             label,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -1582,8 +1582,8 @@ class _DonutLegendRow extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           pct,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: AppColors.textPrimaryOf(context),
             fontSize: 11.5,
             fontWeight: FontWeight.w800,
           ),
@@ -1639,8 +1639,8 @@ class _SoftMonthlyBarsChart extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               p.monthShortLabel,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -1669,13 +1669,13 @@ class _FilterChipButton extends StatelessWidget {
       label: Text(label),
       selected: isSelected,
       onSelected: (_) => onTap(),
-      selectedColor: AppColors.pastelPink,
-      backgroundColor: AppColors.pureWhite,
+      selectedColor: AppColors.badgePinkOf(context),
+      backgroundColor: AppColors.surfaceOf(context),
       side: BorderSide(
-        color: isSelected ? AppColors.primaryPink : AppColors.subtleBorder,
+        color: isSelected ? AppColors.primaryPink : AppColors.borderOf(context),
       ),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
+        color: isSelected ? AppColors.textPrimaryOf(context) : AppColors.textSecondaryOf(context),
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
         fontSize: 12.5,
       ),

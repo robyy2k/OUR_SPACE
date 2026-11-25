@@ -87,11 +87,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               final isDark = AppColors.isDark(context);
               final navSurface = isDark
                   ? AppColors.darkCardSurface
-                  : AppColors.pureWhite;
+                  : AppColors.surfaceOf(context);
               final navBorder = AppColors.borderOf(context);
               final navIndicator = isDark
                   ? AppColors.darkSoftBlue
-                  : AppColors.pastelPink;
+                  : AppColors.badgePinkOf(context);
               final navActiveIcon = isDark
                   ? AppColors.primaryBlue
                   : AppColors.primaryPink;

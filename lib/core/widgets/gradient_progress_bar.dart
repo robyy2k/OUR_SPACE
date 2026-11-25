@@ -21,7 +21,7 @@ class GradientProgressBar extends StatelessWidget {
       child: Container(
         height: height,
         width: double.infinity,
-        color: AppColors.pastelPink,
+        color: AppColors.badgePinkOf(context),
         child: LayoutBuilder(
           builder: (context, constraints) {
             return Align(

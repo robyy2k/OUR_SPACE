@@ -72,8 +72,8 @@ class _FinanceCategoryFormSheetState extends State<_FinanceCategoryFormSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.pureWhite,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(
@@ -88,8 +88,8 @@ class _FinanceCategoryFormSheetState extends State<_FinanceCategoryFormSheet> {
           children: [
             Text(
               widget.existing == null ? 'Nova Categoria' : 'Editar Categoria',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
@@ -116,10 +116,10 @@ class _FinanceCategoryFormSheetState extends State<_FinanceCategoryFormSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Ícone Suave:',
               style: TextStyle(
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -136,21 +136,21 @@ class _FinanceCategoryFormSheetState extends State<_FinanceCategoryFormSheet> {
                     size: 16,
                     color: selected
                         ? AppColors.primaryPink
-                        : AppColors.textSecondary,
+                        : AppColors.textSecondaryOf(context),
                   ),
                   label: Text(item.$2),
                   selected: selected,
                   onSelected: (_) =>
                       setState(() => _selectedIconKey = item.$1),
-                  selectedColor: AppColors.pastelPink,
+                  selectedColor: AppColors.badgePinkOf(context),
                 );
               }).toList(),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Cor Pastel / Floral:',
               style: TextStyle(
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -166,7 +166,7 @@ class _FinanceCategoryFormSheetState extends State<_FinanceCategoryFormSheet> {
                   selected: selected,
                   onSelected: (_) =>
                       setState(() => _selectedColorHex = item.$1),
-                  selectedColor: AppColors.softBlue,
+                  selectedColor: AppColors.badgeBlueOf(context),
                 );
               }).toList(),
             ),
@@ -178,7 +178,7 @@ class _FinanceCategoryFormSheetState extends State<_FinanceCategoryFormSheet> {
                 onPressed: _save,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primaryPink,
-                  foregroundColor: AppColors.pureWhite,
+                  foregroundColor: AppColors.surfaceOf(context),
                 ),
                 child: const Text('Salvar Categoria'),
               ),
@@ -269,8 +269,8 @@ class _FinanceBudgetFormSheetState extends State<_FinanceBudgetFormSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.88,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.pureWhite,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(
@@ -285,8 +285,8 @@ class _FinanceBudgetFormSheetState extends State<_FinanceBudgetFormSheet> {
           children: [
             Text(
               'Orçamento Mensal (${widget.controller.selectedFinanceMonthKey})',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
@@ -303,10 +303,10 @@ class _FinanceBudgetFormSheetState extends State<_FinanceBudgetFormSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Limites Planejados por Categoria (R\$):',
               style: TextStyle(
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
               ),
@@ -334,7 +334,7 @@ class _FinanceBudgetFormSheetState extends State<_FinanceBudgetFormSheet> {
                 onPressed: _saveBudget,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primaryBlue,
-                  foregroundColor: AppColors.pureWhite,
+                  foregroundColor: AppColors.surfaceOf(context),
                 ),
                 child: const Text('Salvar Orçamento'),
               ),

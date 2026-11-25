@@ -275,10 +275,10 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.pastelPink,
+                            color: AppColors.badgePinkOf(context),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
                               Icon(
                                 Icons.wifi_off_rounded,
@@ -290,7 +290,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                                 child: Text(
                                   'Modo offline detectado. O Firestore sincronizará automaticamente assim que a conexão voltar.',
                                   style: TextStyle(
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.textPrimaryOf(context),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -310,8 +310,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: _isFeedbackSuccess
-                                ? AppColors.softBlue
-                                : AppColors.pastelPink,
+                                ? AppColors.badgeBlueOf(context)
+                                : AppColors.badgePinkOf(context),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: _isFeedbackSuccess
@@ -334,8 +334,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                               Expanded(
                                 child: Text(
                                   _feedbackBannerMessage!,
-                                  style: const TextStyle(
-                                    color: AppColors.textPrimary,
+                                  style: TextStyle(
+                                    color: AppColors.textPrimaryOf(context),
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -378,7 +378,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: AppColors.pastelPink,
+                  color: AppColors.badgePinkOf(context),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
@@ -388,14 +388,14 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Acesso Exclusivo do Casal',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                       ),
@@ -403,7 +403,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                     Text(
                       'Conta privada protegida para vocês dois',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: AppColors.textSecondaryOf(context),
                         fontSize: 12,
                       ),
                     ),
@@ -456,10 +456,10 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Escolha sua identidade visual no casal:',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryOf(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -479,13 +479,13 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: _selectedTheme == 'blue'
-                            ? AppColors.softBlue
-                            : AppColors.softBlushBackground,
+                            ? AppColors.badgeBlueOf(context)
+                            : AppColors.backgroundOf(context),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: _selectedTheme == 'blue'
                               ? AppColors.primaryBlue
-                              : AppColors.subtleBorder,
+                              : AppColors.borderOf(context),
                           width: 1.4,
                         ),
                       ),
@@ -523,13 +523,13 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: _selectedTheme == 'pink'
-                            ? AppColors.pastelPink
-                            : AppColors.softBlushBackground,
+                            ? AppColors.badgePinkOf(context)
+                            : AppColors.backgroundOf(context),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: _selectedTheme == 'pink'
                               ? AppColors.primaryPink
-                              : AppColors.subtleBorder,
+                              : AppColors.borderOf(context),
                           width: 1.4,
                         ),
                       ),
@@ -590,7 +590,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
               onPressed: controller.isBusy ? null : _submitAuth,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primaryPink,
-                foregroundColor: AppColors.pureWhite,
+                foregroundColor: AppColors.surfaceOf(context),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -627,7 +627,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
         children: [
           CircleAvatar(
             radius: 24,
-            backgroundColor: isBlue ? AppColors.softBlue : AppColors.pastelPink,
+            backgroundColor: isBlue ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context),
             child: Text(
               user.initials,
               style: TextStyle(
@@ -644,16 +644,16 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
               children: [
                 Text(
                   user.displayName,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   user.email,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 12.5,
                   ),
                 ),
@@ -664,7 +664,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: isBlue ? AppColors.softBlue : AppColors.pastelPink,
+                    color: isBlue ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -708,19 +708,19 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '1. Criar Espaço Privado do Casal',
                   style: TextStyle(
-                    color: AppColors.textPrimary,
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Crie o ambiente exclusivo para vocês dois e gere um código de convite de uso único.',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 12,
                   ),
                 ),
@@ -741,7 +741,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                     onPressed: controller.isBusy ? null : _handleCreateSpace,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryBlue,
-                      foregroundColor: AppColors.pureWhite,
+                      foregroundColor: AppColors.surfaceOf(context),
                     ),
                     child: const Text('Criar Nosso Espaço'),
                   ),
@@ -757,19 +757,19 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '2. Ou Entrar com Código de Convite',
                   style: TextStyle(
-                    color: AppColors.textPrimary,
+                    color: AppColors.textPrimaryOf(context),
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Recebeu o código do seu par? Digite abaixo para vincular sua conta atomicamente.',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 12,
                   ),
                 ),
@@ -791,7 +791,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                     onPressed: controller.isBusy ? null : _handleJoinWithInvite,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryPink,
-                      foregroundColor: AppColors.pureWhite,
+                      foregroundColor: AppColors.surfaceOf(context),
                     ),
                     child: const Text('Entrar no Espaço do Casal'),
                   ),
@@ -822,7 +822,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: isComplete ? AppColors.softBlue : AppColors.pastelPink,
+                    color: isComplete ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -845,16 +845,16 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
               if (kDebugMode)
                 Text(
                   'ID: ${space.coupleId.substring(0, space.coupleId.length.clamp(1, 8))}',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 11,
                   ),
                 )
               else
-                const Text(
+                Text(
                   'Espaço privado',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(context),
                     fontSize: 11,
                   ),
                 ),
@@ -863,8 +863,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
           const SizedBox(height: 10),
           Text(
             space.name,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
               fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
@@ -886,8 +886,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                   Expanded(
                     child: Text(
                       '${member.displayName} (${member.role == 'creator' ? 'Criador' : 'Parceiro(a)'})',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -900,10 +900,10 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
           if (!isComplete && space.ownerUid == controller.currentUser?.uid) ...[
             const Divider(height: 24),
             if (inviteCode != null && inviteCode.isNotEmpty) ...[
-              const Text(
+              Text(
                 'Código de Convite Seguro Ativo (Uso Único):',
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryOf(context),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -915,7 +915,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.softBlushBackground,
+                  color: AppColors.backgroundOf(context),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppColors.primaryPink),
                 ),
@@ -925,8 +925,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                       child: SelectableText(
                         inviteCode,
                         key: const ValueKey('generated_invite_code_text'),
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: AppColors.textPrimaryOf(context),
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.1,
@@ -976,7 +976,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                   label: const Text('Gerar Convite Seguro de Uso Único'),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primaryPink,
-                    foregroundColor: AppColors.pureWhite,
+                    foregroundColor: AppColors.surfaceOf(context),
                   ),
                 ),
               ),
@@ -993,19 +993,19 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Registro Rápido',
             style: TextStyle(
-              color: AppColors.textPrimary,
+              color: AppColors.textPrimaryOf(context),
               fontSize: 15.5,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Crie lançamentos, metas ou compromissos rápidos com controle de privacidade.',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryOf(context),
               fontSize: 12,
             ),
           ),
@@ -1100,10 +1100,10 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
               ),
             const SizedBox(height: 10),
           ],
-          const Text(
+          Text(
             'Nível de Privacidade:',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: AppColors.textSecondaryOf(context),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -1142,7 +1142,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
               onPressed: controller.isBusy ? null : _handleAddRealRecord,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primaryBlue,
-                foregroundColor: AppColors.pureWhite,
+                foregroundColor: AppColors.surfaceOf(context),
               ),
               child: const Text('Salvar registro'),
             ),
@@ -1173,11 +1173,11 @@ class _ModePillButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.pastelPink
-              : AppColors.softBlushBackground,
+              ? AppColors.badgePinkOf(context)
+              : AppColors.backgroundOf(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primaryPink : AppColors.subtleBorder,
+            color: isSelected ? AppColors.primaryPink : AppColors.borderOf(context),
           ),
         ),
         child: Center(
@@ -1185,7 +1185,7 @@ class _ModePillButton extends StatelessWidget {
             label,
             style: TextStyle(
               color:
-                  isSelected ? AppColors.primaryPink : AppColors.textSecondary,
+                  isSelected ? AppColors.primaryPink : AppColors.textSecondaryOf(context),
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),

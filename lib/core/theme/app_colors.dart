@@ -40,14 +40,17 @@ abstract final class AppColors {
   /// Fundo principal do Dark Mode oficial (evoluído para Preto Puro AMOLED #000000)
   static const Color darkNavyBackground = amoledBlackBackground;
 
-  /// Superfície de cards no Dark Mode AMOLED: #0B0E14
-  static const Color darkCardSurface = Color(0xFF0B0E14);
+  /// Card nível 1 no Dark Mode AMOLED: #0D1117
+  static const Color darkCardSurface = Color(0xFF0D1117);
 
-  /// Superfície elevada (sheets, barra inferior, pills, inputs) no Dark Mode AMOLED: #121620
-  static const Color darkElevatedSurface = Color(0xFF121620);
+  /// Borda sutil (1px) do card nível 1 no Dark Mode: #1E2634
+  static const Color darkSubtleBorder = Color(0xFF1E2634);
 
-  /// Borda sutil de alto contraste no Dark Mode AMOLED: #1F2636
-  static const Color darkSubtleBorder = Color(0xFF1F2636);
+  /// Card nível 2 / superfície elevada / inputs no Dark Mode: #161B24
+  static const Color darkElevatedSurface = Color(0xFF161B24);
+
+  /// Borda do card nível 2 / inputs no Dark Mode: #263042
+  static const Color darkElevatedBorder = Color(0xFF263042);
 
   /// Texto principal branco nítido (WCAG AA+) no Dark Mode AMOLED: #F8FAFC
   static const Color darkTextPrimary = Color(0xFFF8FAFC);
@@ -55,11 +58,17 @@ abstract final class AppColors {
   /// Texto secundário cinza claro legível (WCAG AA+) no Dark Mode AMOLED: #CBD5E1
   static const Color darkTextSecondary = Color(0xFFCBD5E1);
 
+  /// Legenda / texto auxiliar no Dark Mode AMOLED: #8B98A9
+  static const Color darkTextMuted = Color(0xFF8B98A9);
+
+  /// Verde esmeralda legível no Dark Mode
+  static const Color darkSuccessEmerald = Color(0xFF34D399);
+
   /// Azul suave no Dark Mode AMOLED
-  static const Color darkSoftBlue = Color(0xFF111C35);
+  static const Color darkSoftBlue = Color(0xFF121D33);
 
   /// Rosa suave no Dark Mode AMOLED
-  static const Color darkSoftPink = Color(0xFF261224);
+  static const Color darkSoftPink = Color(0xFF241322);
 
   /// Sombra natural para cards no Dark Mode
   static const List<BoxShadow> darkCardShadow = [
@@ -101,6 +110,24 @@ abstract final class AppColors {
 
   static Color softPinkOf(BuildContext context) =>
       isDark(context) ? darkSoftPink : pastelPink;
+
+  static Color elevatedBorderOf(BuildContext context) =>
+      isDark(context) ? darkElevatedBorder : subtleBorder;
+
+  static Color textMutedOf(BuildContext context) =>
+      isDark(context) ? darkTextMuted : textSecondary;
+
+  /// Card rosado suave (claro) ou card nível 2 (escuro).
+  static Color softPinkCardOf(BuildContext context) =>
+      isDark(context) ? darkElevatedSurface : softBlushBackground;
+
+  /// Badge azul translúcido harmonizado com o tema ativo.
+  static Color badgeBlueOf(BuildContext context) =>
+      isDark(context) ? primaryBlue.withValues(alpha: 0.14) : softBlue;
+
+  /// Badge rosa translúcido harmonizado com o tema ativo.
+  static Color badgePinkOf(BuildContext context) =>
+      isDark(context) ? primaryPink.withValues(alpha: 0.14) : pastelPink;
 
   static List<BoxShadow> cardShadowOf(BuildContext context) =>
       isDark(context) ? darkCardShadow : softCardShadow;

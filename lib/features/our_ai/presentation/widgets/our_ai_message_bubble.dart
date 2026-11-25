@@ -49,8 +49,8 @@ class OurAiMessageBubble extends StatelessWidget {
     final isMine = !isAi && message.senderUid == currentViewerUid;
 
     final Color bubbleBg = isAi
-        ? AppColors.pureWhite
-        : (message.isBluePartner ? AppColors.softBlue : AppColors.pastelPink);
+        ? AppColors.surfaceOf(context)
+        : (message.isBluePartner ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context));
 
     final Color accentColor = isAi
         ? AppColors.primaryPink
@@ -116,8 +116,8 @@ class OurAiMessageBubble extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     _formatTime(message.createdAt),
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -133,12 +133,12 @@ class OurAiMessageBubble extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: message.isSimulatedResponse
-                        ? AppColors.softBlushBackground
-                        : AppColors.softBlue.withValues(alpha: 0.7),
+                        ? AppColors.backgroundOf(context)
+                        : AppColors.badgeBlueOf(context).withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: message.isSimulatedResponse
-                          ? AppColors.subtleBorder
+                          ? AppColors.borderOf(context)
                           : AppColors.primaryBlue.withValues(alpha: 0.28),
                     ),
                   ),
@@ -150,7 +150,7 @@ class OurAiMessageBubble extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       color: message.isSimulatedResponse
-                          ? AppColors.textSecondary
+                          ? AppColors.textSecondaryOf(context)
                           : AppColors.primaryBlue,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
@@ -166,7 +166,7 @@ class OurAiMessageBubble extends StatelessWidget {
                     vertical: 2.5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.pureWhite.withValues(alpha: 0.78),
+                    color: AppColors.surfaceOf(context).withValues(alpha: 0.78),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: accentColor.withValues(alpha: 0.25),
@@ -196,8 +196,8 @@ class OurAiMessageBubble extends StatelessWidget {
               const SizedBox(height: 7),
               Text(
                 message.text,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
                   fontSize: 13.5,
                   height: 1.42,
                 ),
@@ -265,7 +265,7 @@ class OurAiMessageBubble extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.pureWhite,
+                      color: AppColors.surfaceOf(context),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: AppColors.alertCoral.withValues(alpha: 0.5),

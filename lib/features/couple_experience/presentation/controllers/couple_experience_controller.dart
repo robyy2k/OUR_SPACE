@@ -7,6 +7,7 @@ import '../../../../core/models/audited_record.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../data/models/couple_activity_model.dart';
 import '../../data/models/couple_memory_model.dart';
+import '../../data/models/couple_task_model.dart';
 import '../../data/models/daily_question_model.dart';
 import '../../data/models/home_layout_config_model.dart';
 import '../../data/models/partner_guide_model.dart';
@@ -17,6 +18,7 @@ import '../../data/repositories/activities_repository.dart';
 import '../../data/repositories/couple_experience_repository.dart';
 import '../../data/repositories/lists_and_wishlist_repository.dart';
 import '../../data/repositories/memories_repository.dart';
+import '../../../../core/utils/image_sync_codec.dart';
 
 /// Controlador das Etapas 2, 3, 4 e 5 — Contador de Dias Juntos, Marcos/Datas Especiais,
 /// Motor Modular da Home, Guia do Parceiro, Listas Compartilhadas, Wishlist com Reserva Secreta,
@@ -65,6 +67,9 @@ class CoupleExperienceController extends ChangeNotifier {
   /// Listas compartilhadas do casal (Etapa 3).
   List<SharedListModel> _sharedLists = <SharedListModel>[];
 
+  /// Tarefas do casal com responsável e prazo (`/couples/{coupleId}/couple_tasks`).
+  List<CoupleTaskModel> _coupleTasks = <CoupleTaskModel>[];
+
   /// Desejos públicos da Wishlist (Etapa 3 — NUNCA contêm `reservedByUid`).
   List<WishlistItemModel> _wishlistItems = <WishlistItemModel>[];
 
@@ -107,6 +112,7 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<PartnerPrivateGuideNotesModel>? _privateNotesSub;
   StreamSubscription<HomeLayoutConfig>? _homeLayoutSub;
   StreamSubscription<List<SharedListModel>>? _sharedListsSub;
+  StreamSubscription<List<CoupleTaskModel>>? _coupleTasksSub;
   StreamSubscription<List<WishlistItemModel>>? _wishlistItemsSub;
   StreamSubscription<Set<String>>? _myReservationsSub;
   StreamSubscription<List<CoupleMemoryModel>>? _memoriesSub;
@@ -165,6 +171,7 @@ class CoupleExperienceController extends ChangeNotifier {
       _memories = <CoupleMemoryModel>[];
       _specialDates = <SpecialDateModel>[];
       _sharedLists = <SharedListModel>[];
+      _coupleTasks = <CoupleTaskModel>[];
       _wishlistItems = <WishlistItemModel>[];
       _myFirestoreReservedWishIds = <String>{};
       _activities = <CoupleActivityModel>[];
@@ -261,13 +268,25 @@ class CoupleExperienceController extends ChangeNotifier {
         );
       }
 
-      // Etapa 3: Listas Compartilhadas + Wishlist + Reservas Secretas (somente do usuário atual)
+      // Etapa 3: Listas Compartilhadas + Tarefas do Casal + Wishlist + Reservas Secretas
       _sharedListsSub = _listsAndWishlistRepo.watchSharedLists(coupleId).listen(
         (lists) {
           _sharedLists = lists;
           notifyListeners();
         },
         onError: (_) {},
+      );
+
+      _coupleTasksSub = _listsAndWishlistRepo.watchCoupleTasks(coupleId).listen(
+        (tasks) {
+          _coupleTasks = tasks;
+          _lastSyncError = null;
+          notifyListeners();
+        },
+        onError: (Object err) {
+          _lastSyncError = err.toString();
+          notifyListeners();
+        },
       );
 
       _wishlistItemsSub =
@@ -353,6 +372,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _privateNotesSub?.cancel();
     _homeLayoutSub?.cancel();
     _sharedListsSub?.cancel();
+    _coupleTasksSub?.cancel();
     _wishlistItemsSub?.cancel();
     _myReservationsSub?.cancel();
     _memoriesSub?.cancel();
@@ -365,6 +385,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _privateNotesSub = null;
     _homeLayoutSub = null;
     _sharedListsSub = null;
+    _coupleTasksSub = null;
     _wishlistItemsSub = null;
     _myReservationsSub = null;
     _memoriesSub = null;
@@ -1033,6 +1054,9 @@ class CoupleExperienceController extends ChangeNotifier {
     double? estimatedPrice,
     String externalLink = '',
     String imageUrl = '',
+    String? photoBase64,
+    String? localPhotoFilePath,
+    bool clearPhotoBase64 = false,
     bool isSharedWish = false,
     required String actorUid,
     required String actorName,
@@ -1045,6 +1069,29 @@ class CoupleExperienceController extends ChangeNotifier {
     final id = existingId ?? 'wish_${now.microsecondsSinceEpoch}';
     final existingIdx = _wishlistItems.indexWhere((w) => w.id == id);
 
+    String? resolvedPhotoBase64 = photoBase64;
+    if (!clearPhotoBase64 &&
+        (resolvedPhotoBase64 == null || resolvedPhotoBase64.isEmpty) &&
+        localPhotoFilePath != null &&
+        localPhotoFilePath.isNotEmpty) {
+      try {
+        resolvedPhotoBase64 = (await ImageSyncCodec.compressFileForFirestore(
+          localPhotoFilePath,
+        ))
+            .base64Data;
+      } catch (e) {
+        debugPrint('[OUR SPACE] Falha ao comprimir foto do desejo: $e');
+        resolvedPhotoBase64 = null;
+      }
+    }
+    if (resolvedPhotoBase64 != null &&
+        (resolvedPhotoBase64.isEmpty ||
+            resolvedPhotoBase64.length >
+                ImageSyncCodec.maxFirestoreBase64Length)) {
+      resolvedPhotoBase64 = null;
+    }
+
+    final previousItems = List<WishlistItemModel>.from(_wishlistItems);
     final WishlistItemModel model;
     if (existingIdx >= 0) {
       final prev = _wishlistItems[existingIdx];
@@ -1060,6 +1107,8 @@ class CoupleExperienceController extends ChangeNotifier {
         clearEstimatedPrice: estimatedPrice == null,
         externalLink: externalLink.trim(),
         imageUrl: imageUrl.trim(),
+        photoBase64: resolvedPhotoBase64,
+        clearPhotoBase64: clearPhotoBase64,
         isSharedWish: isSharedWish,
         updatedBy: actorUid,
         updatedAt: now,
@@ -1076,6 +1125,7 @@ class CoupleExperienceController extends ChangeNotifier {
         estimatedPrice: estimatedPrice,
         externalLink: externalLink.trim(),
         imageUrl: imageUrl.trim(),
+        photoBase64: clearPhotoBase64 ? null : resolvedPhotoBase64,
         isSharedWish: isSharedWish,
         ownerUid: actorUid,
         ownerName: actorName.trim().isEmpty ? 'Integrante' : actorName.trim(),
@@ -1090,12 +1140,193 @@ class CoupleExperienceController extends ChangeNotifier {
     notifyListeners();
 
     if (_activeCoupleId != null && _activeUserUid != null) {
-      await _listsAndWishlistRepo.saveWishlistItem(
-        coupleId: _activeCoupleId!,
-        item: model,
-      );
+      try {
+        await _listsAndWishlistRepo.saveWishlistItem(
+          coupleId: _activeCoupleId!,
+          item: model,
+        );
+      } catch (e) {
+        _wishlistItems = previousItems;
+        notifyListeners();
+        rethrow;
+      }
     }
     return model;
+  }
+
+  // =========================================================================
+  // 6.B. TAREFAS DO CASAL (`/couples/{coupleId}/couple_tasks/{taskId}`)
+  // =========================================================================
+
+  List<CoupleTaskModel> get coupleTasks => List.unmodifiable(_coupleTasks);
+
+  int get pendingCoupleTasksCount =>
+      _coupleTasks.where((t) => !t.isCompleted).length;
+
+  int get completedCoupleTasksCount =>
+      _coupleTasks.where((t) => t.isCompleted).length;
+
+  int overdueCoupleTasksCount({DateTime? now}) =>
+      _coupleTasks.where((t) => t.isOverdue(now: now)).length;
+
+  Future<CoupleTaskModel> saveCoupleTask({
+    String? existingId,
+    required String title,
+    String notes = '',
+    CoupleTaskAssigneeType assigneeType = CoupleTaskAssigneeType.both,
+    String? assigneeUid,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+    required String actorUid,
+  }) async {
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) {
+      throw ArgumentError('O título da tarefa é obrigatório.');
+    }
+    final now = DateTime.now();
+    final id = existingId ?? 'ctask_${now.microsecondsSinceEpoch}';
+    final coupleId = (_activeCoupleId != null && _activeCoupleId!.isNotEmpty)
+        ? _activeCoupleId!
+        : 'couple_preview_01';
+    final existingIdx = _coupleTasks.indexWhere((t) => t.id == id);
+
+    final String? normalizedAssigneeUid =
+        assigneeType == CoupleTaskAssigneeType.both
+            ? null
+            : ((assigneeUid != null && assigneeUid.trim().isNotEmpty)
+                ? assigneeUid.trim()
+                : null);
+
+    final previousTasks = List<CoupleTaskModel>.from(_coupleTasks);
+    final CoupleTaskModel model;
+    if (existingIdx >= 0) {
+      final prev = _coupleTasks[existingIdx];
+      model = prev.copyWith(
+        coupleId: coupleId,
+        title: trimmedTitle,
+        notes: notes.trim(),
+        assigneeType: assigneeType,
+        assigneeUid: normalizedAssigneeUid,
+        clearAssigneeUid: normalizedAssigneeUid == null,
+        dueDateIso: dueDate != null ? CivilDateUtils.formatIso(dueDate) : null,
+        clearDueDate: clearDueDate || dueDate == null,
+        updatedAt: now,
+      );
+      _coupleTasks = List<CoupleTaskModel>.from(_coupleTasks)
+        ..[existingIdx] = model;
+    } else {
+      model = CoupleTaskModel(
+        id: id,
+        coupleId: coupleId,
+        title: trimmedTitle,
+        notes: notes.trim(),
+        assigneeType: assigneeType,
+        assigneeUid: normalizedAssigneeUid,
+        dueDateIso: dueDate != null ? CivilDateUtils.formatIso(dueDate) : null,
+        isCompleted: false,
+        completedByUid: null,
+        completedAt: null,
+        createdByUid: actorUid,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _coupleTasks = [model, ..._coupleTasks];
+    }
+    _sortCoupleTasksInPlace();
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _listsAndWishlistRepo.saveCoupleTask(
+          coupleId: _activeCoupleId!,
+          task: model,
+        );
+      } catch (e) {
+        _coupleTasks = previousTasks;
+        notifyListeners();
+        rethrow;
+      }
+    }
+    return model;
+  }
+
+  Future<CoupleTaskModel> toggleCoupleTaskCompleted({
+    required String taskId,
+    required String actorUid,
+    bool? completedOverride,
+  }) async {
+    final idx = _coupleTasks.indexWhere((t) => t.id == taskId);
+    if (idx < 0) {
+      throw StateError('Tarefa não encontrada.');
+    }
+    final prev = _coupleTasks[idx];
+    final nextCompleted = completedOverride ?? !prev.isCompleted;
+    final now = DateTime.now();
+    final updated = prev.copyWith(
+      isCompleted: nextCompleted,
+      completedByUid: nextCompleted ? actorUid : null,
+      clearCompletedBy: !nextCompleted,
+      completedAt: nextCompleted ? now : null,
+      clearCompletedAt: !nextCompleted,
+      updatedAt: now,
+    );
+
+    final previousTasks = List<CoupleTaskModel>.from(_coupleTasks);
+    _coupleTasks = List<CoupleTaskModel>.from(_coupleTasks)..[idx] = updated;
+    _sortCoupleTasksInPlace();
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _listsAndWishlistRepo.saveCoupleTask(
+          coupleId: _activeCoupleId!,
+          task: updated,
+        );
+      } catch (e) {
+        _coupleTasks = previousTasks;
+        notifyListeners();
+        rethrow;
+      }
+    }
+    return updated;
+  }
+
+  Future<void> deleteCoupleTask({
+    required String taskId,
+    required String actorUid,
+  }) async {
+    final idx = _coupleTasks.indexWhere((t) => t.id == taskId);
+    if (idx < 0) return;
+    final previousTasks = List<CoupleTaskModel>.from(_coupleTasks);
+    _coupleTasks = List<CoupleTaskModel>.from(_coupleTasks)..removeAt(idx);
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _listsAndWishlistRepo.deleteCoupleTask(
+          coupleId: _activeCoupleId!,
+          taskId: taskId,
+        );
+      } catch (e) {
+        _coupleTasks = previousTasks;
+        notifyListeners();
+        rethrow;
+      }
+    }
+  }
+
+  void _sortCoupleTasksInPlace() {
+    _coupleTasks = List<CoupleTaskModel>.from(_coupleTasks)
+      ..sort((a, b) {
+        if (a.isCompleted != b.isCompleted) {
+          return a.isCompleted ? 1 : -1;
+        }
+        final aDue = a.dueDateIso ?? '9999-99-99';
+        final bDue = b.dueDateIso ?? '9999-99-99';
+        final cmp = aDue.compareTo(bDue);
+        if (cmp != 0) return cmp;
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
   }
 
   Future<void> deleteWishlistItem({
@@ -1326,6 +1557,7 @@ class CoupleExperienceController extends ChangeNotifier {
     String localPhotoFileName = '';
     String localPhotoOwnerUid = '';
     String localPhotoSha256 = '';
+    String? photoBase64;
 
     if (existingIdx >= 0) {
       final prev = _memories[existingIdx];
@@ -1345,6 +1577,7 @@ class CoupleExperienceController extends ChangeNotifier {
       localPhotoFileName = prev.localPhotoFileName;
       localPhotoOwnerUid = prev.localPhotoOwnerUid;
       localPhotoSha256 = prev.localPhotoSha256;
+      photoBase64 = prev.photoBase64;
     } else {
       audit = AuditMetadata(
         ownerUid: actorUid,
@@ -1361,6 +1594,7 @@ class CoupleExperienceController extends ChangeNotifier {
       localPhotoFileName = '';
       localPhotoOwnerUid = '';
       localPhotoSha256 = '';
+      photoBase64 = null;
       _localPhotoPathByMemoryId.remove(id);
     } else if (localPhoto != null) {
       hasLocalPhoto = true;
@@ -1371,6 +1605,26 @@ class CoupleExperienceController extends ChangeNotifier {
           localPhoto.localFilePath!.isNotEmpty) {
         _localPhotoPathByMemoryId[id] = localPhoto.localFilePath!;
       }
+      // Foto comprimida (<= 220 KB) sincronizada pelo Firestore (plano Spark).
+      String? compressed = localPhoto.photoBase64;
+      if ((compressed == null || compressed.isEmpty) &&
+          localPhoto.localFilePath != null &&
+          localPhoto.localFilePath!.isNotEmpty) {
+        try {
+          compressed = (await ImageSyncCodec.compressFileForFirestore(
+            localPhoto.localFilePath!,
+          ))
+              .base64Data;
+        } catch (e) {
+          debugPrint('[OUR SPACE] Falha ao comprimir foto da memória: $e');
+          compressed = null;
+        }
+      }
+      photoBase64 = (compressed != null &&
+              compressed.isNotEmpty &&
+              compressed.length <= ImageSyncCodec.maxFirestoreBase64Length)
+          ? compressed
+          : null;
     }
 
     final model = CoupleMemoryModel(
@@ -1387,6 +1641,7 @@ class CoupleExperienceController extends ChangeNotifier {
       localPhotoFileName: localPhotoFileName,
       localPhotoOwnerUid: localPhotoOwnerUid,
       localPhotoSha256: localPhotoSha256,
+      photoBase64: photoBase64,
       createdByName: existingIdx >= 0
           ? _memories[existingIdx].createdByName
           : (actorName.trim().isEmpty ? 'Integrante' : actorName.trim()),
