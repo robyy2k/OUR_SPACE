@@ -14,6 +14,7 @@ import 'package:our_space/features/couple_experience/data/models/couple_activity
 import 'package:our_space/features/couple_experience/data/models/couple_memory_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_task_model.dart';
 import 'package:our_space/features/couple_experience/data/models/daily_question_model.dart';
+import 'package:our_space/features/couple_experience/data/models/daily_vibe_model.dart';
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
 import 'package:our_space/features/couple_experience/data/models/partner_guide_model.dart';
 import 'package:our_space/features/couple_experience/data/models/shared_list_model.dart';
@@ -993,6 +994,160 @@ void main() {
       },
     );
   });
+
+  group('Etapa 7 — Humor/Vibe do Dia + Marcos Automáticos & Sugestão Segura da Wishlist', () {
+    test(
+      '1. Humor/Vibe do Dia sincroniza em tempo real entre os dois aparelhos, trunca frase em 80 chars e bloqueia escrita em UID alheio',
+      () async {
+        final cloudBus = _FakeCoupleFirestoreBus();
+        addTearDown(cloudBus.dispose);
+        final deviceA = CoupleExperienceController(
+          repository: _FakeCoupleExperienceRepo(cloudBus),
+          memoriesRepository: _FakeMemoriesRepo(cloudBus),
+          listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+          activitiesRepository: _FakeActivitiesRepo(),
+        );
+        final deviceB = CoupleExperienceController(
+          repository: _FakeCoupleExperienceRepo(cloudBus),
+          memoriesRepository: _FakeMemoriesRepo(cloudBus),
+          listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+          activitiesRepository: _FakeActivitiesRepo(),
+        );
+        addTearDown(deviceA.dispose);
+        addTearDown(deviceB.dispose);
+
+        deviceA.bindAuthenticatedSession(
+          userUid: 'uid_roberth',
+          coupleId: 'couple_real_99',
+          partnerUid: 'uid_juciele',
+          coupleRelationshipStartDate: '2024-06-12',
+        );
+        deviceB.bindAuthenticatedSession(
+          userUid: 'uid_juciele',
+          coupleId: 'couple_real_99',
+          partnerUid: 'uid_roberth',
+          coupleRelationshipStartDate: '2024-06-12',
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        // Bloqueia tentativa de Roberth gravar no documento de Juciele
+        expect(
+          () => deviceA.updateMyDailyVibe(
+            actorUid: 'uid_juciele',
+            mood: DailyMoodOption.excited,
+          ),
+          throwsStateError,
+        );
+
+        // Roberth atualiza sua própria vibe + frase curta
+        final longNote = 'Chegando em casa com pizza quentinha! ' * 3;
+        final savedVibe = await deviceA.updateMyDailyVibe(
+          actorUid: 'uid_roberth',
+          mood: DailyMoodOption.missingPartner,
+          note: longNote,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(savedVibe.note.length, 80);
+        const allowedVibeKeys = {
+          'moodKey',
+          'emoji',
+          'label',
+          'note',
+          'updatedAt',
+        };
+        final vibeMap = savedVibe.toFirestoreMap();
+        expect(allowedVibeKeys.containsAll(vibeMap.keys), isTrue);
+        expect(vibeMap['moodKey'], 'com_saudade');
+
+        // Aparelho B (Juciele) recebe o humor de Roberth em tempo real
+        final onB = deviceB.dailyVibeFor('uid_roberth');
+        expect(onB, isNotNull);
+        expect(onB!.label, 'Com saudade');
+        expect(onB.emoji, '🥹');
+        expect(onB.note.length, 80);
+      },
+    );
+
+    test(
+      '2. Marcos automáticos calculam múltiplos de 100 dias, aniversário de namoro e aniversários dos perfis + sugestões da Wishlist filtram estritamente !isReserved',
+      () async {
+        final exp = CoupleExperienceController();
+        addTearDown(exp.dispose);
+
+        // Data de início: 01/01/2025 -> em 16/09/2025 são 258 dias juntos
+        // Próximo múltiplo de 100 dias = 300 dias (28/10/2025, faltam 42 dias)
+        // Próximo aniversário de namoro = 1 ano (01/01/2026, faltam 107 dias)
+        await exp.setRelationshipStartDate(
+          date: DateTime(2025, 1, 1),
+          actorUid: 'uid_roberth',
+        );
+        exp.setMemberBirthDate(
+          memberUid: 'uid_juciele',
+          birthDateIso: '1998-10-05', // Aniversário em 05/10/2025 (faltam 19 dias)
+        );
+
+        final refNow = DateTime(2025, 9, 16);
+        final milestones = exp.upcomingAutomaticMilestones(
+          viewerUid: 'uid_roberth',
+          partnerUid: 'uid_juciele',
+          viewerName: 'Roberth',
+          partnerName: 'Juciele',
+          now: refNow,
+        );
+
+        expect(milestones.length, greaterThanOrEqualTo(3));
+        // 1º mais próximo: Aniversário de Juciele (19 dias)
+        expect(milestones[0].title, 'Aniversário de Juciele');
+        expect(milestones[0].daysUntil, 19);
+        // 2º: 300 dias juntos (42 dias — múltiplo de 100!)
+        expect(milestones[1].title, '300 dias juntos');
+        expect(milestones[1].daysUntil, 42);
+        // 3º: 1 ano de namoro (107 dias)
+        expect(milestones[2].title, '1 ano de namoro');
+        expect(milestones[2].daysUntil, 107);
+
+        // Sugestões da Wishlist do parceiro: filtra estritamente ownerUid == partnerUid && !isReserved
+        final wishAvailable = await exp.saveWishlistItem(
+          title: 'Perfume Floral',
+          priority: WishlistPriority.high,
+          estimatedPrice: 320.0,
+          actorUid: 'uid_juciele',
+          actorName: 'Juciele',
+        );
+        final wishReserved = await exp.saveWishlistItem(
+          title: 'Bolsa Surpresa',
+          priority: WishlistPriority.high,
+          estimatedPrice: 450.0,
+          actorUid: 'uid_juciele',
+          actorName: 'Juciele',
+        );
+        // Meu próprio desejo (não deve aparecer nas sugestões para presentear o par)
+        await exp.saveWishlistItem(
+          title: 'Controle Sem Fio',
+          priority: WishlistPriority.high,
+          actorUid: 'uid_roberth',
+          actorName: 'Roberth',
+        );
+
+        // Reserva secretamente `wishReserved`
+        await exp.reserveWishSecretly(
+          wishId: wishReserved.id,
+          reserverUid: 'uid_roberth',
+        );
+
+        final suggestionsForRoberth = exp.unreservedPartnerWishlistSuggestions(
+          viewerUid: 'uid_roberth',
+          partnerUid: 'uid_juciele',
+        );
+        expect(suggestionsForRoberth.map((w) => w.id).toList(), [wishAvailable.id]);
+        expect(
+          suggestionsForRoberth.any((w) => w.id == wishReserved.id),
+          isFalse,
+        );
+      },
+    );
+  });
 }
 
 Future<Uint8List> _buildTestPhotoPng(int width, int height) async {
@@ -1026,6 +1181,7 @@ Future<Uint8List> _buildTestPhotoPng(int width, int height) async {
 class _FakeCoupleFirestoreBus {
   final Map<String, Map<String, dynamic>> memoriesById = {};
   final Map<String, Map<String, dynamic>> dailyQuestionsByDate = {};
+  final Map<String, Map<String, dynamic>> dailyVibesByUid = {};
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool failWrites = false;
 
@@ -1124,6 +1280,33 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
       final sub = bus.onChanged.listen((_) => ctrl.add(current()));
       ctrl.onCancel = sub.cancel;
     });
+  }
+
+  @override
+  Stream<List<DailyVibeModel>> watchDailyVibes(String coupleId) {
+    List<DailyVibeModel> current() {
+      return bus.dailyVibesByUid.entries
+          .map((e) => DailyVibeModel.fromFirestore(e.key, e.value))
+          .toList();
+    }
+
+    return Stream<List<DailyVibeModel>>.multi((ctrl) {
+      ctrl.add(current());
+      final sub = bus.onChanged.listen((_) => ctrl.add(current()));
+      ctrl.onCancel = sub.cancel;
+    });
+  }
+
+  @override
+  Future<void> saveDailyVibe({
+    required String coupleId,
+    required DailyVibeModel vibe,
+  }) async {
+    if (bus.failWrites) {
+      throw StateError('Permissão negada simulada ao salvar humor do dia.');
+    }
+    bus.dailyVibesByUid[vibe.memberUid] = vibe.toFirestoreMap();
+    bus.notify();
   }
 
   @override

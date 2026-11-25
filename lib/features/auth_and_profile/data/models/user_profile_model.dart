@@ -9,6 +9,7 @@ class UserProfileModel {
     this.photoUrl,
     this.coupleId,
     required this.partnerTheme,
+    this.birthDateIso,
     required this.createdBy,
     required this.createdAt,
     required this.updatedBy,
@@ -21,6 +22,10 @@ class UserProfileModel {
   final String? photoUrl;
   final String? coupleId;
   final String partnerTheme; // 'blue' ou 'pink'
+
+  /// Data de nascimento opcional (`YYYY-MM-DD`, data civil) para cálculo automático de aniversários.
+  final String? birthDateIso;
+
   final String createdBy;
   final DateTime createdAt;
   final String updatedBy;
@@ -39,6 +44,10 @@ class UserProfileModel {
 
   Map<String, dynamic> toFirestoreCreateMap() {
     final now = Timestamp.fromDate(createdAt);
+    final normalizedBirth =
+        (birthDateIso != null && birthDateIso!.trim().isNotEmpty)
+            ? birthDateIso!.trim()
+            : null;
     return {
       'uid': uid,
       'displayName': displayName,
@@ -46,6 +55,7 @@ class UserProfileModel {
       'photoUrl': photoUrl,
       'coupleId': coupleId,
       'partnerTheme': partnerTheme,
+      'birthDateIso': ?normalizedBirth,
       'createdBy': createdBy,
       'createdAt': now,
       'updatedBy': updatedBy,
@@ -54,6 +64,7 @@ class UserProfileModel {
   }
 
   factory UserProfileModel.fromFirestore(Map<String, dynamic> data) {
+    final rawBirth = (data['birthDateIso'] as String?)?.trim();
     return UserProfileModel(
       uid: data['uid'] as String? ?? '',
       displayName: data['displayName'] as String? ?? 'Integrante',
@@ -61,6 +72,7 @@ class UserProfileModel {
       photoUrl: data['photoUrl'] as String?,
       coupleId: data['coupleId'] as String?,
       partnerTheme: data['partnerTheme'] as String? ?? 'blue',
+      birthDateIso: (rawBirth != null && rawBirth.isNotEmpty) ? rawBirth : null,
       createdBy: data['createdBy'] as String? ?? '',
       createdAt: _parseDate(data['createdAt']),
       updatedBy: data['updatedBy'] as String? ?? '',

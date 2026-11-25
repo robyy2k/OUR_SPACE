@@ -214,6 +214,18 @@ class MainActivity : FlutterActivity() {
                         result.success(shown)
                     }
 
+                    "readThemePreference" -> {
+                        val prefs = getSharedPreferences("our_space_device_prefs", Context.MODE_PRIVATE)
+                        result.success(prefs.getString("theme_mode", null))
+                    }
+
+                    "writeThemePreference" -> {
+                        val mode = call.argument<String>("mode") ?: "light"
+                        val prefs = getSharedPreferences("our_space_device_prefs", Context.MODE_PRIVATE)
+                        prefs.edit().putString("theme_mode", mode).apply()
+                        result.success(true)
+                    }
+
                     else -> result.notImplemented()
                 }
             }

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/daily_question_model.dart';
+import '../models/daily_vibe_model.dart';
 import '../models/home_layout_config_model.dart';
 import '../models/partner_guide_model.dart';
 import '../models/special_date_model.dart';
@@ -382,6 +383,39 @@ class CoupleExperienceRepository {
       });
     } on FirebaseException catch (e) {
       throw _mapFirestoreError(e, 'pular a Pergunta Diária');
+    }
+  }
+
+  // =========================================================================
+  // HUMOR / "VIBE" DO DIA (/couples/{coupleId}/daily_vibes/{uid})
+  // =========================================================================
+
+  Stream<List<DailyVibeModel>> watchDailyVibes(String coupleId) {
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('daily_vibes')
+        .snapshots()
+        .map((snap) {
+      return snap.docs
+          .map((d) => DailyVibeModel.fromFirestore(d.id, d.data()))
+          .toList(growable: false);
+    });
+  }
+
+  Future<void> saveDailyVibe({
+    required String coupleId,
+    required DailyVibeModel vibe,
+  }) async {
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('daily_vibes')
+          .doc(vibe.memberUid)
+          .set(vibe.toFirestoreMap(), SetOptions(merge: false));
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'salvar seu humor do dia');
     }
   }
 

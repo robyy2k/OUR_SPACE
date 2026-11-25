@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_space/app.dart';
@@ -9,8 +11,20 @@ import 'package:our_space/core/widgets/our_space_logo.dart';
 import 'package:our_space/features/planning/data/services/encounter_theme_service.dart';
 
 void main() {
+  late Directory tempThemeDir;
+
+  setUp(() {
+    tempThemeDir = Directory.systemTemp.createTempSync('our_space_theme_test_');
+    AppThemeController.storageDirectoryOverride = tempThemeDir;
+    AppThemeController.instance.resetToDefault();
+  });
+
   tearDown(() {
     AppThemeController.instance.resetToDefault();
+    AppThemeController.storageDirectoryOverride = null;
+    if (tempThemeDir.existsSync()) {
+      tempThemeDir.deleteSync(recursive: true);
+    }
   });
 
   test('1. Paleta oficial OUR SPACE preserva Azul #397BFA, Rosa #F078B5 e Dark Mode AMOLED #000000', () {
@@ -93,6 +107,26 @@ void main() {
         expect(darkGradient.first, AppColors.darkCardSurface);
         expect(darkGradient[1], AppColors.darkElevatedSurface);
       }
+    },
+  );
+
+  test(
+    '4. Persistência local do Modo Escuro carrega ThemeMode.dark antes do primeiro frame',
+    () async {
+      expect(AppThemeController.instance.themeMode, ThemeMode.light);
+
+      // Usuário escolhe Modo Escuro no aparelho -> grava no storage local do dispositivo
+      AppThemeController.instance.setThemeMode(ThemeMode.dark);
+      expect(AppThemeController.instance.themeMode, ThemeMode.dark);
+
+      // Simula reinicialização do app em memória sem apagar o arquivo local
+      AppThemeController.instance.resetToDefault(clearStorage: false);
+      expect(AppThemeController.instance.themeMode, ThemeMode.light);
+
+      // Antes de runApp(...), loadSavedThemeMode() restaura ThemeMode.dark
+      final loaded = await AppThemeController.instance.loadSavedThemeMode();
+      expect(loaded, ThemeMode.dark);
+      expect(AppThemeController.instance.themeMode, ThemeMode.dark);
     },
   );
 }

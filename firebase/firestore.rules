@@ -186,6 +186,7 @@ service cloud.firestore {
           'photoUrl',
           'coupleId',
           'partnerTheme',
+          'birthDateIso',
           'createdBy',
           'createdAt',
           'updatedBy',
@@ -197,6 +198,10 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.email is string
         && request.resource.data.partnerTheme in ['blue', 'pink']
+        && (!('birthDateIso' in request.resource.data)
+          || request.resource.data.birthDateIso == null
+          || (request.resource.data.birthDateIso is string
+            && request.resource.data.birthDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && (
           request.resource.data.coupleId == null ||
           isCoupleMemberAfter(request.resource.data.coupleId)
@@ -210,6 +215,7 @@ service cloud.firestore {
           'photoUrl',
           'coupleId',
           'partnerTheme',
+          'birthDateIso',
           'updatedBy',
           'updatedAt'
         ])
@@ -219,6 +225,10 @@ service cloud.firestore {
         && request.resource.data.displayName.size() >= 2
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.partnerTheme in ['blue', 'pink']
+        && (!('birthDateIso' in request.resource.data)
+          || request.resource.data.birthDateIso == null
+          || (request.resource.data.birthDateIso is string
+            && request.resource.data.birthDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && (
           request.resource.data.coupleId == resource.data.coupleId ||
           (
@@ -2357,6 +2367,43 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp;
 
         allow delete: if false;
+      }
+
+      // =======================================================================
+      // HUMOR / "VIBE" DO DIA (/couples/{coupleId}/daily_vibes/{memberUid})
+      // =======================================================================
+      match /daily_vibes/{memberUid} {
+        allow read: if isCoupleMember(coupleId);
+
+        allow create, update: if isCoupleMember(coupleId)
+          && request.auth.uid == memberUid
+          && request.resource.data.keys().hasOnly([
+            'moodKey',
+            'emoji',
+            'label',
+            'note',
+            'updatedAt'
+          ])
+          && request.resource.data.moodKey in [
+            'animado',
+            'cansado_trabalho',
+            'com_saudade',
+            'precisando_carinho',
+            'estressado',
+            'tranquilo'
+          ]
+          && request.resource.data.emoji is string
+          && request.resource.data.emoji.size() >= 1
+          && request.resource.data.emoji.size() <= 16
+          && request.resource.data.label is string
+          && request.resource.data.label.size() >= 1
+          && request.resource.data.label.size() <= 60
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 80
+          && request.resource.data.updatedAt is timestamp;
+
+        allow delete: if isCoupleMember(coupleId)
+          && request.auth.uid == memberUid;
       }
     }
 

@@ -9,6 +9,7 @@ import '../../data/models/couple_activity_model.dart';
 import '../../data/models/couple_memory_model.dart';
 import '../../data/models/couple_task_model.dart';
 import '../../data/models/daily_question_model.dart';
+import '../../data/models/daily_vibe_model.dart';
 import '../../data/models/home_layout_config_model.dart';
 import '../../data/models/partner_guide_model.dart';
 import '../../data/models/shared_list_model.dart';
@@ -103,6 +104,13 @@ class CoupleExperienceController extends ChangeNotifier {
   /// A categoria `intima` só é desbloqueada se AMBOS os integrantes consentirem.
   final Map<String, bool> _intimateQuestionsConsentByUid = <String, bool>{};
 
+  /// Humor / "Vibe" do Dia por integrante (`uid -> DailyVibeModel`).
+  final Map<String, DailyVibeModel> _dailyVibesByUid =
+      <String, DailyVibeModel>{};
+
+  /// Datas de nascimento opcionais dos integrantes (`uid -> YYYY-MM-DD`).
+  final Map<String, String> _memberBirthDatesByUid = <String, String>{};
+
   String? _lastSyncError;
   String? get lastSyncError => _lastSyncError;
 
@@ -119,6 +127,7 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<List<CoupleActivityModel>>? _activitiesSub;
   StreamSubscription<Set<String>>? _favoriteSuggestionsSub;
   StreamSubscription<List<DailyQuestionSessionModel>>? _dailyQuestionsSub;
+  StreamSubscription<List<DailyVibeModel>>? _dailyVibesSub;
 
   String? get relationshipStartDateIso => _relationshipStartDateIso;
 
@@ -168,6 +177,7 @@ class CoupleExperienceController extends ChangeNotifier {
       // para nunca contaminar o coupleId real nem sortear perguntas divergentes.
       _dailyQuestionsByDateKey.clear();
       _intimateQuestionsConsentByUid.clear();
+      _dailyVibesByUid.clear();
       _memories = <CoupleMemoryModel>[];
       _specialDates = <SpecialDateModel>[];
       _sharedLists = <SharedListModel>[];
@@ -360,6 +370,21 @@ class CoupleExperienceController extends ChangeNotifier {
           notifyListeners();
         },
       );
+
+      // Humor / Vibe do Dia (/couples/{coupleId}/daily_vibes/{uid})
+      _dailyVibesSub = _repository.watchDailyVibes(coupleId).listen(
+        (vibes) {
+          _dailyVibesByUid
+            ..clear()
+            ..addEntries(vibes.map((v) => MapEntry(v.memberUid, v)));
+          _lastSyncError = null;
+          notifyListeners();
+        },
+        onError: (Object err) {
+          _lastSyncError = err.toString();
+          notifyListeners();
+        },
+      );
     }
 
     notifyListeners();
@@ -379,6 +404,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _activitiesSub?.cancel();
     _favoriteSuggestionsSub?.cancel();
     _dailyQuestionsSub?.cancel();
+    _dailyVibesSub?.cancel();
     _specialDatesSub = null;
     _myGuideSub = null;
     _partnerGuideSub = null;
@@ -392,6 +418,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _activitiesSub = null;
     _favoriteSuggestionsSub = null;
     _dailyQuestionsSub = null;
+    _dailyVibesSub = null;
   }
 
   // =========================================================================
@@ -2591,6 +2618,274 @@ class CoupleExperienceController extends ChangeNotifier {
           ),
         )
         .toList(growable: false);
+  }
+
+  // =========================================================================
+  // 10. HUMOR / "VIBE" DO DIA + MARCOS AUTOMÁTICOS & SUGESTÕES DA WISHLIST
+  // =========================================================================
+
+  /// Retorna o Humor / Vibe do Dia atual do integrante [memberUid], ou `null` se não definido.
+  DailyVibeModel? dailyVibeFor(String memberUid) =>
+      _dailyVibesByUid[memberUid];
+
+  /// Atualiza o Humor / Vibe do Dia do próprio integrante (`actorUid`).
+  ///
+  /// SEGURANÇA: Bloqueia qualquer tentativa de gravar em nome de outro UID.
+  Future<DailyVibeModel> updateMyDailyVibe({
+    required String actorUid,
+    required DailyMoodOption mood,
+    String note = '',
+    DateTime? now,
+  }) async {
+    final trimmedUid = actorUid.trim();
+    if (trimmedUid.isEmpty) {
+      throw ArgumentError('actorUid obrigatório para atualizar o humor do dia.');
+    }
+    if (_activeUserUid != null &&
+        _activeUserUid!.isNotEmpty &&
+        _activeUserUid != trimmedUid) {
+      throw StateError('Você só pode atualizar o seu próprio humor do dia.');
+    }
+
+    final timestamp = now ?? DateTime.now();
+    final previous = _dailyVibesByUid[trimmedUid];
+    final model = DailyVibeModel(
+      memberUid: trimmedUid,
+      moodKey: mood.moodKey,
+      emoji: mood.emoji,
+      label: mood.label,
+      note: DailyVibeModel.clampNote(note),
+      updatedAt: timestamp,
+    );
+
+    _dailyVibesByUid[trimmedUid] = model;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.saveDailyVibe(
+          coupleId: _activeCoupleId!,
+          vibe: model,
+        );
+      } catch (e) {
+        if (previous == null) {
+          _dailyVibesByUid.remove(trimmedUid);
+        } else {
+          _dailyVibesByUid[trimmedUid] = previous;
+        }
+        notifyListeners();
+        rethrow;
+      }
+    }
+    return model;
+  }
+
+  /// Registra opcionalmente a data civil de nascimento (`YYYY-MM-DD`) de um integrante
+  /// para cálculo automático de contagem regressiva de aniversário.
+  void setMemberBirthDate({
+    required String memberUid,
+    required String? birthDateIso,
+  }) {
+    final parsed = CivilDateUtils.parseIso(birthDateIso);
+    if (parsed == null) {
+      if (_memberBirthDatesByUid.remove(memberUid) != null) {
+        notifyListeners();
+      }
+      return;
+    }
+    final normalized = CivilDateUtils.formatIso(parsed);
+    if (_memberBirthDatesByUid[memberUid] == normalized) return;
+    _memberBirthDatesByUid[memberUid] = normalized;
+    notifyListeners();
+  }
+
+  String? memberBirthDateFor(String memberUid) =>
+      _memberBirthDatesByUid[memberUid];
+
+  /// Calcula automaticamente os próximos marcos do casal e aniversários ordenados por proximidade:
+  /// - Próximo múltiplo de 100 dias juntos (100, 200, 300, 400, 500...)
+  /// - Próximo aniversário anual de namoro
+  /// - Aniversários individuais (cadastrados nos perfis ou na coleção `special_dates`)
+  List<UpcomingCoupleMilestone> upcomingAutomaticMilestones({
+    required String viewerUid,
+    String? partnerUid,
+    String? viewerName,
+    String? partnerName,
+    String? viewerBirthDateIso,
+    String? partnerBirthDateIso,
+    DateTime? now,
+  }) {
+    final today = now ?? DateTime.now();
+    final todayCivil = DateTime(today.year, today.month, today.day);
+    final items = <UpcomingCoupleMilestone>[];
+
+    // 1. Marcos a partir da data de início do relacionamento (múltiplo de 100 dias + aniversário anual)
+    final start = CivilDateUtils.parseIso(_relationshipStartDateIso);
+    if (start != null) {
+      final elapsed = CivilDateUtils.daysBetween(start, todayCivil);
+      final daysTogether = elapsed < 0 ? 0 : elapsed;
+      final nextHundredDays = ((daysTogether ~/ 100) + 1) * 100;
+      final hundredUtc = DateTime.utc(start.year, start.month, start.day)
+          .add(Duration(days: nextHundredDays));
+      final hundredCivil =
+          DateTime(hundredUtc.year, hundredUtc.month, hundredUtc.day);
+      final daysToHundred =
+          CivilDateUtils.daysBetween(todayCivil, hundredCivil);
+
+      items.add(
+        UpcomingCoupleMilestone(
+          kind: UpcomingCoupleMilestoneKind.roundDays,
+          title: '$nextHundredDays dias juntos',
+          targetDate: hundredCivil,
+          daysUntil: daysToHundred,
+        ),
+      );
+
+      var nextAnnivYear = todayCivil.year;
+      var nextAnniv = CivilDateUtils.safeDateForYear(
+        nextAnnivYear,
+        start.month,
+        start.day,
+      );
+      if (CivilDateUtils.daysBetween(todayCivil, nextAnniv) < 0) {
+        nextAnnivYear += 1;
+        nextAnniv = CivilDateUtils.safeDateForYear(
+          nextAnnivYear,
+          start.month,
+          start.day,
+        );
+      }
+      final annivYears = nextAnnivYear - start.year;
+      if (annivYears > 0) {
+        final daysToAnniv = CivilDateUtils.daysBetween(todayCivil, nextAnniv);
+        items.add(
+          UpcomingCoupleMilestone(
+            kind: UpcomingCoupleMilestoneKind.relationshipAnniversary,
+            title: annivYears == 1
+                ? '1 ano de namoro'
+                : '$annivYears anos de namoro',
+            targetDate: nextAnniv,
+            daysUntil: daysToAnniv,
+          ),
+        );
+      }
+    }
+
+    // 2. Aniversários individuais cadastrados nos perfis
+    void addProfileBirthday(String? birthIso, String labelName) {
+      final birth = CivilDateUtils.parseIso(birthIso);
+      if (birth == null) return;
+      var targetYear = todayCivil.year;
+      var nextBday = CivilDateUtils.safeDateForYear(
+        targetYear,
+        birth.month,
+        birth.day,
+      );
+      if (CivilDateUtils.daysBetween(todayCivil, nextBday) < 0) {
+        targetYear += 1;
+        nextBday = CivilDateUtils.safeDateForYear(
+          targetYear,
+          birth.month,
+          birth.day,
+        );
+      }
+      final daysUntil = CivilDateUtils.daysBetween(todayCivil, nextBday);
+      final title = 'Aniversário de $labelName';
+      final alreadyListed = items.any(
+        (m) =>
+            m.kind == UpcomingCoupleMilestoneKind.partnerBirthday &&
+            m.targetDate == nextBday &&
+            m.title.toLowerCase() == title.toLowerCase(),
+      );
+      if (!alreadyListed) {
+        items.add(
+          UpcomingCoupleMilestone(
+            kind: UpcomingCoupleMilestoneKind.partnerBirthday,
+            title: title,
+            targetDate: nextBday,
+            daysUntil: daysUntil,
+          ),
+        );
+      }
+    }
+
+    final effectivePartnerUid = partnerUid ?? _partnerUid;
+    addProfileBirthday(
+      partnerBirthDateIso ??
+          (effectivePartnerUid != null
+              ? _memberBirthDatesByUid[effectivePartnerUid]
+              : null),
+      (partnerName != null && partnerName.trim().isNotEmpty)
+          ? partnerName.trim()
+          : 'seu par',
+    );
+    addProfileBirthday(
+      viewerBirthDateIso ?? _memberBirthDatesByUid[viewerUid],
+      (viewerName != null && viewerName.trim().isNotEmpty)
+          ? viewerName.trim()
+          : 'você',
+    );
+
+    // 3. Datas especiais e aniversários cadastrados em special_dates
+    for (final sd in visibleSpecialDatesFor(viewerUid)) {
+      if (sd.category == SpecialDateCategory.relationshipStart) continue;
+      final occ = sd.nextOccurrence(now: todayCivil);
+      if (occ == null) continue;
+      final daysUntil = CivilDateUtils.daysBetween(todayCivil, occ);
+      if (daysUntil < 0) continue;
+      final kind = sd.category == SpecialDateCategory.birthday
+          ? UpcomingCoupleMilestoneKind.partnerBirthday
+          : UpcomingCoupleMilestoneKind.specialDate;
+      final duplicate = items.any(
+        (m) =>
+            m.targetDate == occ &&
+            m.title.toLowerCase() == sd.title.trim().toLowerCase(),
+      );
+      if (!duplicate) {
+        items.add(
+          UpcomingCoupleMilestone(
+            kind: kind,
+            title: sd.title,
+            targetDate: occ,
+            daysUntil: daysUntil,
+          ),
+        );
+      }
+    }
+
+    items.sort((a, b) => a.daysUntil.compareTo(b.daysUntil));
+    return List.unmodifiable(items);
+  }
+
+  /// Retorna sugestões seguras de presente da Wishlist do parceiro:
+  /// - Filtra estritamente `item.ownerUid == partnerUid && !item.isReserved`.
+  /// - NUNCA inclui desejos já reservados (`isReserved == true`), preservando 100% o sigilo da Reserva Secreta.
+  List<WishlistItemModel> unreservedPartnerWishlistSuggestions({
+    required String viewerUid,
+    String? partnerUid,
+  }) {
+    final effectivePartnerUid = partnerUid ?? _partnerUid;
+    final filtered = _wishlistItems.where((item) {
+      if (item.isReserved) return false;
+      if (effectivePartnerUid != null && effectivePartnerUid.isNotEmpty) {
+        return item.ownerUid == effectivePartnerUid;
+      }
+      return item.ownerUid != viewerUid;
+    }).toList();
+
+    // Prioriza desejos de alta prioridade primeiro
+    int priorityRank(WishlistPriority p) => switch (p) {
+          WishlistPriority.high => 0,
+          WishlistPriority.medium => 1,
+          WishlistPriority.low => 2,
+        };
+    filtered.sort((a, b) {
+      final cmp = priorityRank(a.priority).compareTo(priorityRank(b.priority));
+      if (cmp != 0) return cmp;
+      return b.updatedAt.compareTo(a.updatedAt);
+    });
+
+    return List.unmodifiable(filtered);
   }
 
   @override

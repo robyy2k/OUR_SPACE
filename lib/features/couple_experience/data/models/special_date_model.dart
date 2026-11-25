@@ -104,32 +104,16 @@ class RelationshipMilestoneSummary {
     final elapsed = CivilDateUtils.daysBetween(start, todayCivil);
     final daysTogether = elapsed < 0 ? 0 : elapsed;
 
-    // Próximo marco redondo em dias (ex.: 100, 200, 300, 500, 1000, 1500...)
-    const roundDayMilestones = [
-      30,
-      50,
-      100,
-      200,
-      300,
-      400,
-      500,
-      750,
-      1000,
-      1500,
-      2000,
-      2500,
-      3000,
-      3650,
-      5000,
-    ];
-    int? nextRoundDays;
-    for (final m in roundDayMilestones) {
-      if (m > daysTogether) {
-        nextRoundDays = m;
-        break;
+      // Próximo marco redondo em dias: todo múltiplo de 100 dias (100, 200, 300, 400, 500, 600...)
+      // além dos marcos iniciais de 30 e 50 dias.
+      int nextRoundDays;
+      if (daysTogether < 30) {
+        nextRoundDays = 30;
+      } else if (daysTogether < 50) {
+        nextRoundDays = 50;
+      } else {
+        nextRoundDays = ((daysTogether ~/ 100) + 1) * 100;
       }
-    }
-    nextRoundDays ??= ((daysTogether ~/ 500) + 1) * 500;
     final roundDate = DateTime.utc(start.year, start.month, start.day)
         .add(Duration(days: nextRoundDays));
     final roundCivil = DateTime(roundDate.year, roundDate.month, roundDate.day);
@@ -167,6 +151,39 @@ class RelationshipMilestoneSummary {
       daysUntilNextMilestone: daysToRound,
       nextMilestoneDate: roundCivil,
     );
+  }
+}
+
+/// Tipo de marco automático futuro do casal (múltiplo de 100 dias, aniversário anual ou aniversário individual).
+enum UpcomingCoupleMilestoneKind {
+  roundDays('Marco de dias juntos'),
+  relationshipAnniversary('Aniversário de namoro'),
+  partnerBirthday('Aniversário'),
+  specialDate('Data comemorativa');
+
+  const UpcomingCoupleMilestoneKind(this.defaultCategoryLabel);
+
+  final String defaultCategoryLabel;
+}
+
+/// Item de contagem regressiva automática para marcos do casal e aniversários.
+class UpcomingCoupleMilestone {
+  const UpcomingCoupleMilestone({
+    required this.kind,
+    required this.title,
+    required this.targetDate,
+    required this.daysUntil,
+  });
+
+  final UpcomingCoupleMilestoneKind kind;
+  final String title;
+  final DateTime targetDate;
+  final int daysUntil;
+
+  String get countdownLabel {
+    if (daysUntil <= 0) return 'Hoje: $title!';
+    if (daysUntil == 1) return 'Amanhã: $title';
+    return 'Em $daysUntil dias: $title';
   }
 }
 

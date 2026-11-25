@@ -4,6 +4,8 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../data/models/special_date_model.dart';
+import '../../data/models/wishlist_model.dart';
+import '../screens/wishlist_screen.dart';
 
 /// Cartão elegante do Contador de Dias Juntos na Home.
 /// Nunca inventa uma data inicial: solicita que o casal configure quando ausente.
@@ -103,9 +105,24 @@ class DaysTogetherCard extends StatelessWidget {
         final dayLabel = summary.daysTogether == 1
             ? '1 dia juntos'
             : '${summary.daysTogether} dias juntos';
-        final nextCountdown = summary.daysUntilNextMilestone == 0
-            ? 'Hoje: ${summary.nextMilestoneLabel}!'
-            : 'Em ${summary.daysUntilNextMilestone} dias: ${summary.nextMilestoneLabel}';
+        final autoMilestones = exp.upcomingAutomaticMilestones(
+          viewerUid: controller.activeViewer.uid,
+          partnerUid: controller.companionViewer.uid,
+          viewerName: controller.activeViewer.displayName,
+          partnerName: controller.companionViewer.displayName,
+          now: controller.currentLocalTime,
+        );
+        final nextCountdown = autoMilestones.isNotEmpty
+            ? autoMilestones.first.countdownLabel
+            : (summary.daysUntilNextMilestone == 0
+                ? 'Hoje: ${summary.nextMilestoneLabel}!'
+                : 'Em ${summary.daysUntilNextMilestone} dias: ${summary.nextMilestoneLabel}');
+        final giftIdeasCount = exp
+            .unreservedPartnerWishlistSuggestions(
+              viewerUid: controller.activeViewer.uid,
+              partnerUid: controller.companionViewer.uid,
+            )
+            .length;
 
         return OurSpaceGlassCard(
           key: const ValueKey('days_together_active_card'),
@@ -115,76 +132,135 @@ class DaysTogetherCard extends StatelessWidget {
             context: context,
             controller: controller,
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  gradient: AppColors.coupleGradient,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.favorite_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 2,
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.coupleGradient,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.favorite_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          dayLabel,
-                          style: TextStyle(
-                            color: AppColors.textPrimaryOf(context),
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 2,
+                          children: [
+                            Text(
+                              dayLabel,
+                              style: TextStyle(
+                                color: AppColors.textPrimaryOf(context),
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Desde ${CivilDateUtils.formatBr(summary.startDate)}',
+                              style: TextStyle(
+                                color: AppColors.textSecondaryOf(context),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 3),
                         Text(
-                          'Desde ${CivilDateUtils.formatBr(summary.startDate)}',
-                          style: TextStyle(
-                            color: AppColors.textSecondaryOf(context),
-                            fontSize: 11.5,
+                          nextCountdown,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.primaryPink,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      nextCountdown,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.primaryPink,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                  ),
+                  IconButton(
+                    key: const ValueKey('days_together_edit_btn'),
+                    tooltip: 'Editar data de início',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => showRelationshipStartDateSheet(
+                      context: context,
+                      controller: controller,
+                    ),
+                    icon: Icon(
+                      Icons.edit_calendar_rounded,
+                      size: 19,
+                      color: AppColors.textSecondaryOf(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  InkWell(
+                    key: const ValueKey('days_together_wishlist_ideas_btn'),
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => showMilestoneWishlistIdeasSheet(
+                      context: context,
+                      controller: controller,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.badgePinkOf(context),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: AppColors.primaryPink.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.card_giftcard_rounded,
+                            size: 13.5,
+                            color: AppColors.primaryPink,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              giftIdeasCount > 0
+                                  ? 'Ver ideias da Wishlist ($giftIdeasCount)'
+                                  : 'Ver ideias da Wishlist',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.primaryPink,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              IconButton(
-                key: const ValueKey('days_together_edit_btn'),
-                tooltip: 'Editar data de início',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => showRelationshipStartDateSheet(
-                  context: context,
-                  controller: controller,
-                ),
-                icon: Icon(
-                  Icons.edit_calendar_rounded,
-                  size: 19,
-                  color: AppColors.textSecondaryOf(context),
-                ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -455,4 +531,222 @@ Future<void> showRelationshipStartDateSheet({
       );
     },
   );
+}
+
+/// Modal com os próximos marcos automáticos do casal (múltiplos de 100 dias,
+/// aniversário de namoro e aniversários individuais) + sugestões seguras de presente
+/// puxadas estritamente dos itens ainda não reservados (`!item.isReserved`) da Wishlist do parceiro.
+Future<void> showMilestoneWishlistIdeasSheet({
+  required BuildContext context,
+  required CoupleWorkspaceController controller,
+}) async {
+  final exp = controller.coupleExperienceController;
+  final viewer = controller.activeViewer;
+  final partner = controller.companionViewer;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetCtx) {
+      return ListenableBuilder(
+        listenable: exp,
+        builder: (ctx, _) {
+          final milestones = exp.upcomingAutomaticMilestones(
+            viewerUid: viewer.uid,
+            partnerUid: partner.uid,
+            viewerName: viewer.displayName,
+            partnerName: partner.displayName,
+            now: controller.currentLocalTime,
+          );
+          final suggestions = exp.unreservedPartnerWishlistSuggestions(
+            viewerUid: viewer.uid,
+            partnerUid: partner.uid,
+          );
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Próximos Marcos & Ideias da Wishlist',
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(ctx),
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Sugestões disponíveis na Wishlist de ${partner.displayName} (itens já reservados ficam ocultos para manter o sigilo).',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(ctx),
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (milestones.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      for (final m in milestones.take(3)) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.elevatedSurfaceOf(ctx),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.borderOf(ctx),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.celebration_rounded,
+                                color: AppColors.primaryPink,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '${m.title} • ${CivilDateUtils.formatBr(m.targetDate)}',
+                                  style: TextStyle(
+                                    color: AppColors.textPrimaryOf(ctx),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                m.daysUntil <= 0
+                                    ? 'Hoje!'
+                                    : 'Em ${m.daysUntil}d',
+                                style: const TextStyle(
+                                  color: AppColors.primaryPink,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                    const SizedBox(height: 8),
+                    if (suggestions.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.elevatedSurfaceOf(ctx),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.borderOf(ctx)),
+                        ),
+                        child: Text(
+                          'Nenhum desejo disponível (não reservado) de ${partner.displayName} no momento.',
+                          style: TextStyle(
+                            color: AppColors.textSecondaryOf(ctx),
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      )
+                    else
+                      for (final wish in suggestions.take(4)) ...[
+                        _WishlistSuggestionTile(wish: wish),
+                        const SizedBox(height: 8),
+                      ],
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      key: const ValueKey('open_full_wishlist_from_ideas_btn'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primaryPink,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                WishlistScreen(controller: controller),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.card_giftcard_rounded, size: 17),
+                      label: const Text('Abrir Wishlist Completa'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+class _WishlistSuggestionTile extends StatelessWidget {
+  const _WishlistSuggestionTile({required this.wish});
+
+  final WishlistItemModel wish;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: ValueKey('milestone_wish_idea_${wish.id}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.elevatedSurfaceOf(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderOf(context)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.redeem_rounded,
+            color: AppColors.primaryBlue,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  wish.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '${wish.category.label} • Prioridade ${wish.priority.label}',
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (wish.estimatedPrice != null)
+            Text(
+              'R\$ ${wish.estimatedPrice!.toStringAsFixed(2).replaceAll('.', ',')}',
+              style: const TextStyle(
+                color: AppColors.primaryBlue,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

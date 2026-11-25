@@ -13,6 +13,7 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../auth_and_profile/presentation/screens/couple_account_screen.dart';
 import '../../../communication/presentation/screens/couple_chat_screen.dart';
 import '../../../communication/presentation/screens/notifications_center_screen.dart';
+import '../../../couple_experience/data/models/daily_vibe_model.dart';
 import '../../../couple_experience/data/models/home_layout_config_model.dart';
 import '../../../couple_experience/presentation/screens/experiences_and_activities_screen.dart';
 import '../../../couple_experience/presentation/screens/memories_and_timeline_screen.dart';
@@ -297,6 +298,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     // 2B. Cards Visuais de Status ao Vivo (Seção 3: Azul & Rosa)
                     _CoupleLiveStatusRow(
+                      controller: controller,
                       blueStatus: controller.bluePartnerStatus,
                       pinkStatus: controller.pinkPartnerStatus,
                     ),
@@ -1640,30 +1642,71 @@ class _EmptyWhiteStateCard extends StatelessWidget {
 
 class _CoupleLiveStatusRow extends StatelessWidget {
   const _CoupleLiveStatusRow({
+    required this.controller,
     required this.blueStatus,
     required this.pinkStatus,
   });
 
+  final CoupleWorkspaceController controller;
   final PartnerStatusSnapshot blueStatus;
   final PartnerStatusSnapshot pinkStatus;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: _SinglePartnerStatusCard(status: blueStatus)),
-        const SizedBox(width: 10),
-        Expanded(child: _SinglePartnerStatusCard(status: pinkStatus)),
-      ],
+    final exp = controller.coupleExperienceController;
+    return ListenableBuilder(
+      listenable: exp,
+      builder: (context, _) {
+        final viewerUid = controller.activeViewer.uid;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _SinglePartnerStatusCard(
+                status: blueStatus,
+                vibe: exp.dailyVibeFor(blueStatus.memberUid),
+                isCurrentUser: blueStatus.memberUid == viewerUid,
+                onTapMyVibe: blueStatus.memberUid == viewerUid
+                    ? () => showDailyVibePickerSheet(
+                          context: context,
+                          controller: controller,
+                        )
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _SinglePartnerStatusCard(
+                status: pinkStatus,
+                vibe: exp.dailyVibeFor(pinkStatus.memberUid),
+                isCurrentUser: pinkStatus.memberUid == viewerUid,
+                onTapMyVibe: pinkStatus.memberUid == viewerUid
+                    ? () => showDailyVibePickerSheet(
+                          context: context,
+                          controller: controller,
+                        )
+                    : null,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
 class _SinglePartnerStatusCard extends StatelessWidget {
-  const _SinglePartnerStatusCard({required this.status});
+  const _SinglePartnerStatusCard({
+    required this.status,
+    this.vibe,
+    this.isCurrentUser = false,
+    this.onTapMyVibe,
+  });
 
   final PartnerStatusSnapshot status;
+  final DailyVibeModel? vibe;
+  final bool isCurrentUser;
+  final VoidCallback? onTapMyVibe;
 
   String _shortDate(DateTime dt) =>
       '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}';
@@ -1699,122 +1742,294 @@ class _SinglePartnerStatusCard extends StatelessWidget {
         break;
     }
 
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: status.isInDate ? AppColors.softPinkCardOf(context) : AppColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
+    return GestureDetector(
+      key: ValueKey('partner_status_card_${status.memberUid}'),
+      onTap: onTapMyVibe,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
           color: status.isInDate
-              ? AppColors.primaryPink
-              : themeColor.withValues(alpha: 0.28),
-          width: status.isInDate ? 1.6 : 1.0,
+              ? AppColors.softPinkCardOf(context)
+              : AppColors.surfaceOf(context),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: status.isInDate
+                ? AppColors.primaryPink
+                : themeColor.withValues(alpha: 0.28),
+            width: status.isInDate ? 1.6 : 1.0,
+          ),
+          boxShadow: status.isInDate
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryPink.withValues(alpha: 0.16),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : AppColors.cardShadowOf(context),
         ),
-        boxShadow: status.isInDate
-            ? [
-                BoxShadow(
-                  color: AppColors.primaryPink.withValues(alpha: 0.16),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : AppColors.softCardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: themeColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  status.memberName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.textPrimaryOf(context),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: themeColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: stateBg,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(stateIcon, size: 12.5, color: stateColor),
-                const SizedBox(width: 4),
-                Flexible(
+                const SizedBox(width: 6),
+                Expanded(
                   child: Text(
-                    status.state.label,
+                    status.memberName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: stateColor,
-                      fontSize: 11,
+                      color: AppColors.textPrimaryOf(context),
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
+                if (isCurrentUser)
+                  Icon(
+                    Icons.mood_rounded,
+                    size: 15,
+                    color: themeColor.withValues(alpha: 0.85),
+                  ),
               ],
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            status.statusDetail,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: AppColors.textSecondaryOf(context),
-              fontSize: 10.5,
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: stateBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(stateIcon, size: 12.5, color: stateColor),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      status.state.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: stateColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            status.nextCommitment != null
-                ? 'Próx.: ${status.nextCommitment!.title} (${_shortDate(status.nextCommitment!.eventDate)})'
-                : 'Próx. compromisso: nenhum',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: AppColors.textPrimaryOf(context),
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
+            if (vibe != null) ...[
+              const SizedBox(height: 6),
+              Container(
+                key: ValueKey('partner_vibe_badge_${status.memberUid}'),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.elevatedSurfaceOf(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: themeColor.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${vibe!.emoji} ${vibe!.label}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (vibe!.note.isNotEmpty)
+                      Text(
+                        vibe!.note,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
+                          fontSize: 10,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ] else if (isCurrentUser) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Toque para definir seu humor de hoje',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: themeColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              status.statusDetail,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
+                fontSize: 10.5,
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            status.nextDayOff != null
-                ? 'Próx. folga: ${_shortDate(status.nextDayOff!)}'
-                : 'Folga: não cadastrada',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: status.nextDayOff != null ? themeColor : AppColors.textMutedOf(context),
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+            const SizedBox(height: 6),
+            Text(
+              status.nextCommitment != null
+                  ? 'Próx.: ${status.nextCommitment!.title} (${_shortDate(status.nextCommitment!.eventDate)})'
+                  : 'Próx. compromisso: nenhum',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Text(
+              status.nextDayOff != null
+                  ? 'Próx. folga: ${_shortDate(status.nextDayOff!)}'
+                  : 'Folga: não cadastrada',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: status.nextDayOff != null
+                    ? themeColor
+                    : AppColors.textMutedOf(context),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Bottom sheet compacto para escolher com 1 toque o Humor / Vibe do Dia + frase curta opcional (<= 80 chars).
+Future<void> showDailyVibePickerSheet({
+  required BuildContext context,
+  required CoupleWorkspaceController controller,
+}) async {
+  final exp = controller.coupleExperienceController;
+  final viewer = controller.activeViewer;
+  final existing = exp.dailyVibeFor(viewer.uid);
+  DailyMoodOption selectedMood = existing?.moodOption ?? DailyMoodOption.calm;
+  final noteCtrl = TextEditingController(text: existing?.note ?? '');
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetCtx) {
+      return StatefulBuilder(
+        builder: (ctx, setModalState) {
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                6,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Como está sua vibe hoje?',
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(ctx),
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Seu par verá seu humor atualizado em tempo real na Home.',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(ctx),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final opt in DailyMoodOption.values)
+                          ChoiceChip(
+                            key: ValueKey('vibe_chip_${opt.moodKey}'),
+                            label: Text('${opt.emoji} ${opt.label}'),
+                            selected: selectedMood == opt,
+                            onSelected: (_) =>
+                                setModalState(() => selectedMood = opt),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      key: const ValueKey('daily_vibe_note_field'),
+                      controller: noteCtrl,
+                      maxLength: 80,
+                      decoration: const InputDecoration(
+                        labelText: 'Frase curta opcional (até 80 caracteres)',
+                        hintText: 'Ex.: Chego em casa às 19h ❤️',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      key: const ValueKey('save_daily_vibe_btn'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: viewer.isBlueTheme
+                            ? AppColors.primaryBlue
+                            : AppColors.primaryPink,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () async {
+                        await exp.updateMyDailyVibe(
+                          actorUid: viewer.uid,
+                          mood: selectedMood,
+                          note: noteCtrl.text,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      },
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Atualizar minha vibe'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  noteCtrl.dispose();
 }
 
 class _EncounterEvaluationHomeCard extends StatelessWidget {
