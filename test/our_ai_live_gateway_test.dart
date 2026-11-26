@@ -735,7 +735,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('gpt-6-luna'), findsOneWidget);
+      expect(find.text('OUR AI'), findsWidgets);
+      expect(find.textContaining('gpt-6-luna'), findsNothing);
       expect(find.textContaining('Simulado'), findsNothing);
     },
   );

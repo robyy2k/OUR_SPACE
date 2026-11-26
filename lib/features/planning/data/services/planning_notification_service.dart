@@ -67,19 +67,55 @@ class PlanningReminderAlert {
 
 /// Serviço de Lembretes e Notificações locais + sincronizadas do Casal (Seção 6).
 class PlanningNotificationService {
+  static const String chatChannelId = 'our_space_chat_channel';
+  static const String goalsChannelId = 'our_space_goals_channel';
+  static const String dailyQuestionChannelId =
+      'our_space_daily_question_channel';
+  static const String planningChannelId = 'our_space_planning_channel';
+
   static const MethodChannel _channel = MethodChannel(
     'br.com.ourspace.our_space/planning_native',
   );
 
   final Set<String> _dispatchedNotificationKeys = <String>{};
 
-  /// Dispara uma notificação nativa no Android (NotificationChannel `our_space_planning_channel`)
-  /// respeitando a preferência de ativação/desativação do usuário.
+  /// Solicita permissão de notificações no Android 13+ (POST_NOTIFICATIONS).
+  Future<bool> requestNotificationPermission() async {
+    try {
+      final granted = await _channel
+          .invokeMethod<bool>('requestNotificationPermission')
+          .timeout(const Duration(seconds: 5));
+      return granted ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ativa ou desativa o Foreground Service leve ("Espaço do casal conectado")
+  /// que mantém o listener Firestore ativo no plano gratuito Spark.
+  Future<bool> setBackgroundSyncServiceEnabled(bool enabled) async {
+    try {
+      final ok = await _channel
+          .invokeMethod<bool>('setBackgroundSyncServiceEnabled', {
+            'enabled': enabled,
+          })
+          .timeout(const Duration(seconds: 3));
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Dispara uma notificação nativa estilo WhatsApp no Android
+  /// respeitando a preferência de ativação/desativação do usuário e deduplicação.
   Future<bool> showLocalNotification({
     required PlanningNotificationPreferences preferences,
     required String uniqueKey,
     required String title,
     required String body,
+    String channelId = planningChannelId,
+    String? targetRoute,
+    String? targetRecordId,
   }) async {
     if (!preferences.notificationsEnabled) {
       return false;
@@ -93,8 +129,12 @@ class PlanningNotificationService {
       await _channel
           .invokeMethod<bool>('showLocalNotification', {
             'id': uniqueKey.hashCode & 0x7fffffff,
+            'uniqueKey': uniqueKey,
             'title': title,
             'body': body,
+            'channelId': channelId,
+            'targetRoute': ?targetRoute,
+            'targetRecordId': ?targetRecordId,
           })
           .timeout(const Duration(seconds: 3));
       return true;

@@ -3,8 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/daily_question_model.dart';
 import '../models/daily_vibe_model.dart';
 import '../models/home_layout_config_model.dart';
+import '../models/open_when_letter_model.dart';
 import '../models/partner_guide_model.dart';
 import '../models/special_date_model.dart';
+import '../models/time_capsule_model.dart';
 
 /// Repositório Firestore da Etapa 2 (Contador de Dias Juntos, Marcos/Datas Especiais,
 /// Home Modular e Guia do Parceiro). Compatível com Firebase Spark e cache offline.
@@ -416,6 +418,114 @@ class CoupleExperienceRepository {
           .set(vibe.toFirestoreMap(), SetOptions(merge: false));
     } on FirebaseException catch (e) {
       throw _mapFirestoreError(e, 'salvar seu humor do dia');
+    }
+  }
+
+  // =========================================================================
+  // CARTINHAS "ABRA QUANDO..." (/couples/{coupleId}/open_when_letters/{letterId})
+  // =========================================================================
+
+  Stream<List<OpenWhenLetterModel>> watchOpenWhenLetters(String coupleId) {
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('open_when_letters')
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => OpenWhenLetterModel.fromFirestore(d.id, d.data()))
+          .toList()
+        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return list;
+    });
+  }
+
+  Future<void> saveOpenWhenLetter({
+    required String coupleId,
+    required OpenWhenLetterModel letter,
+  }) async {
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('open_when_letters')
+          .doc(letter.id)
+          .set(
+            letter.toFirestoreMap(coupleIdOverride: coupleId),
+            SetOptions(merge: false),
+          );
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'salvar a cartinha');
+    }
+  }
+
+  Future<void> deleteOpenWhenLetter({
+    required String coupleId,
+    required String letterId,
+  }) async {
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('open_when_letters')
+          .doc(letterId)
+          .delete();
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'excluir a cartinha');
+    }
+  }
+
+  // =========================================================================
+  // CÁPSULA DO TEMPO (/couples/{coupleId}/time_capsules/{capsuleId})
+  // =========================================================================
+
+  Stream<List<TimeCapsuleModel>> watchTimeCapsules(String coupleId) {
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('time_capsules')
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => TimeCapsuleModel.fromFirestore(d.id, d.data()))
+          .toList()
+        ..sort((a, b) => a.unlockDateIso.compareTo(b.unlockDateIso));
+      return list;
+    });
+  }
+
+  Future<void> saveTimeCapsule({
+    required String coupleId,
+    required TimeCapsuleModel capsule,
+  }) async {
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('time_capsules')
+          .doc(capsule.id)
+          .set(
+            capsule.toFirestoreMap(coupleIdOverride: coupleId),
+            SetOptions(merge: false),
+          );
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'salvar a cápsula do tempo');
+    }
+  }
+
+  Future<void> deleteTimeCapsule({
+    required String coupleId,
+    required String capsuleId,
+  }) async {
+    try {
+      await _db
+          .collection('couples')
+          .doc(coupleId)
+          .collection('time_capsules')
+          .doc(capsuleId)
+          .delete();
+    } on FirebaseException catch (e) {
+      throw _mapFirestoreError(e, 'excluir a cápsula do tempo');
     }
   }
 

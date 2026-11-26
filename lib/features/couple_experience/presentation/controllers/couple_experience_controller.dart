@@ -11,9 +11,11 @@ import '../../data/models/couple_task_model.dart';
 import '../../data/models/daily_question_model.dart';
 import '../../data/models/daily_vibe_model.dart';
 import '../../data/models/home_layout_config_model.dart';
+import '../../data/models/open_when_letter_model.dart';
 import '../../data/models/partner_guide_model.dart';
 import '../../data/models/shared_list_model.dart';
 import '../../data/models/special_date_model.dart';
+import '../../data/models/time_capsule_model.dart';
 import '../../data/models/wishlist_model.dart';
 import '../../data/repositories/activities_repository.dart';
 import '../../data/repositories/couple_experience_repository.dart';
@@ -52,6 +54,13 @@ class CoupleExperienceController extends ChangeNotifier {
   /// Callback opcional acionado sempre que `relationshipStartDateIso` é alterado
   /// localmente ou sincronizado, mantendo `CoupleWorkspaceController` em sincronia imediata.
   void Function(String? startDateIso)? onRelationshipStartDateChanged;
+
+  /// Callback opcional acionado quando um integrante envia resposta na Pergunta Diária.
+  void Function(
+    DailyQuestionSessionModel session,
+    String actorUid,
+    String actorName,
+  )? onDailyQuestionAnswered;
 
   /// Marcos e datas especiais em memória/sincronizados.
   List<SpecialDateModel> _specialDates = <SpecialDateModel>[];
@@ -108,6 +117,12 @@ class CoupleExperienceController extends ChangeNotifier {
   final Map<String, DailyVibeModel> _dailyVibesByUid =
       <String, DailyVibeModel>{};
 
+  /// Cartinhas "Abra Quando..." (`/couples/{coupleId}/open_when_letters`).
+  List<OpenWhenLetterModel> _openWhenLetters = <OpenWhenLetterModel>[];
+
+  /// Cápsulas do Tempo (`/couples/{coupleId}/time_capsules`).
+  List<TimeCapsuleModel> _timeCapsules = <TimeCapsuleModel>[];
+
   /// Datas de nascimento opcionais dos integrantes (`uid -> YYYY-MM-DD`).
   final Map<String, String> _memberBirthDatesByUid = <String, String>{};
 
@@ -128,6 +143,8 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<Set<String>>? _favoriteSuggestionsSub;
   StreamSubscription<List<DailyQuestionSessionModel>>? _dailyQuestionsSub;
   StreamSubscription<List<DailyVibeModel>>? _dailyVibesSub;
+  StreamSubscription<List<OpenWhenLetterModel>>? _openWhenLettersSub;
+  StreamSubscription<List<TimeCapsuleModel>>? _timeCapsulesSub;
 
   String? get relationshipStartDateIso => _relationshipStartDateIso;
 
@@ -178,6 +195,8 @@ class CoupleExperienceController extends ChangeNotifier {
       _dailyQuestionsByDateKey.clear();
       _intimateQuestionsConsentByUid.clear();
       _dailyVibesByUid.clear();
+      _openWhenLetters = <OpenWhenLetterModel>[];
+      _timeCapsules = <TimeCapsuleModel>[];
       _memories = <CoupleMemoryModel>[];
       _specialDates = <SpecialDateModel>[];
       _sharedLists = <SharedListModel>[];
@@ -385,6 +404,36 @@ class CoupleExperienceController extends ChangeNotifier {
           notifyListeners();
         },
       );
+
+      // Cartinhas "Abra Quando..." (/couples/{coupleId}/open_when_letters)
+      try {
+        _openWhenLettersSub = _repository.watchOpenWhenLetters(coupleId).listen(
+          (letters) {
+            _openWhenLetters = letters;
+            _lastSyncError = null;
+            notifyListeners();
+          },
+          onError: (Object err) {
+            _lastSyncError = err.toString();
+            notifyListeners();
+          },
+        );
+      } catch (_) {}
+
+      // Cápsulas do Tempo (/couples/{coupleId}/time_capsules)
+      try {
+        _timeCapsulesSub = _repository.watchTimeCapsules(coupleId).listen(
+          (capsules) {
+            _timeCapsules = capsules;
+            _lastSyncError = null;
+            notifyListeners();
+          },
+          onError: (Object err) {
+            _lastSyncError = err.toString();
+            notifyListeners();
+          },
+        );
+      } catch (_) {}
     }
 
     notifyListeners();
@@ -405,6 +454,8 @@ class CoupleExperienceController extends ChangeNotifier {
     _favoriteSuggestionsSub?.cancel();
     _dailyQuestionsSub?.cancel();
     _dailyVibesSub?.cancel();
+    _openWhenLettersSub?.cancel();
+    _timeCapsulesSub?.cancel();
     _specialDatesSub = null;
     _myGuideSub = null;
     _partnerGuideSub = null;
@@ -419,6 +470,8 @@ class CoupleExperienceController extends ChangeNotifier {
     _favoriteSuggestionsSub = null;
     _dailyQuestionsSub = null;
     _dailyVibesSub = null;
+    _openWhenLettersSub = null;
+    _timeCapsulesSub = null;
   }
 
   // =========================================================================
@@ -2492,6 +2545,11 @@ class CoupleExperienceController extends ChangeNotifier {
         rethrow;
       }
     }
+    onDailyQuestionAnswered?.call(
+      updated,
+      actorUid,
+      answer.authorName,
+    );
     return updated;
   }
 
@@ -2886,6 +2944,334 @@ class CoupleExperienceController extends ChangeNotifier {
     });
 
     return List.unmodifiable(filtered);
+  }
+
+  // =========================================================================
+  // 11. CARTINHAS "ABRA QUANDO..." & CÁPSULA DO TEMPO DO CASAL
+  // =========================================================================
+
+  List<OpenWhenLetterModel> get openWhenLetters =>
+      List.unmodifiable(_openWhenLetters);
+
+  List<OpenWhenLetterModel> openWhenLettersFor(String viewerUid) =>
+      List.unmodifiable(_openWhenLetters);
+
+  List<OpenWhenLetterModel> receivedUnopenedLettersFor(String viewerUid) =>
+      _openWhenLetters
+          .where((l) => l.recipientUid == viewerUid && !l.isOpened)
+          .toList(growable: false);
+
+  Future<OpenWhenLetterModel> saveOpenWhenLetter({
+    String? existingId,
+    required OpenWhenTrigger trigger,
+    String customTitle = '',
+    required String message,
+    String? photoBase64,
+    bool clearPhotoBase64 = false,
+    required String senderUid,
+    required String senderName,
+    required String recipientUid,
+  }) async {
+    final trimmedMessage = message.trim();
+    if (trimmedMessage.isEmpty) {
+      throw ArgumentError('Escreva uma mensagem para a cartinha.');
+    }
+    if (trigger == OpenWhenTrigger.custom && customTitle.trim().isEmpty) {
+      throw ArgumentError('Informe um título para o gatilho personalizado.');
+    }
+    final now = DateTime.now();
+    final id = existingId ?? 'letter_${now.microsecondsSinceEpoch}';
+    final coupleId = (_activeCoupleId != null && _activeCoupleId!.isNotEmpty)
+        ? _activeCoupleId!
+        : 'couple_preview_01';
+    final existingIdx = _openWhenLetters.indexWhere((l) => l.id == id);
+
+    final safePhoto = (photoBase64 != null &&
+            photoBase64.isNotEmpty &&
+            photoBase64.length <= ImageSyncCodec.maxFirestoreBase64Length)
+        ? photoBase64
+        : null;
+
+    final previous = List<OpenWhenLetterModel>.from(_openWhenLetters);
+    final OpenWhenLetterModel model;
+    if (existingIdx >= 0) {
+      final prev = _openWhenLetters[existingIdx];
+      if (prev.senderUid != senderUid) {
+        throw StateError('Apenas quem escreveu pode editar esta cartinha.');
+      }
+      model = prev.copyWith(
+        trigger: trigger,
+        customTitle: customTitle.trim(),
+        message: trimmedMessage,
+        photoBase64: safePhoto,
+        clearPhotoBase64: clearPhotoBase64,
+        updatedAt: now,
+      );
+      _openWhenLetters = List<OpenWhenLetterModel>.from(_openWhenLetters)
+        ..[existingIdx] = model;
+    } else {
+      model = OpenWhenLetterModel(
+        id: id,
+        coupleId: coupleId,
+        trigger: trigger,
+        customTitle: customTitle.trim(),
+        message: trimmedMessage,
+        photoBase64: clearPhotoBase64 ? null : safePhoto,
+        senderUid: senderUid,
+        senderName:
+            senderName.trim().isEmpty ? 'Integrante' : senderName.trim(),
+        recipientUid: recipientUid,
+        isOpened: false,
+        openedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _openWhenLetters = [model, ..._openWhenLetters];
+    }
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.saveOpenWhenLetter(
+          coupleId: _activeCoupleId!,
+          letter: model,
+        );
+      } catch (e) {
+        _openWhenLetters = previous;
+        notifyListeners();
+        rethrow;
+      }
+    }
+    return model;
+  }
+
+  /// Abre uma cartinha destinada a [actorUid] marcando `isOpened = true` e `openedAt`.
+  Future<OpenWhenLetterModel> openOpenWhenLetter({
+    required String letterId,
+    required String actorUid,
+    DateTime? now,
+  }) async {
+    final idx = _openWhenLetters.indexWhere((l) => l.id == letterId);
+    if (idx < 0) {
+      throw StateError('Cartinha não encontrada.');
+    }
+    final prev = _openWhenLetters[idx];
+    if (prev.senderUid == actorUid && prev.recipientUid != actorUid) {
+      throw StateError(
+        'Apenas o destinatário pode abrir o envelope desta cartinha.',
+      );
+    }
+    if (prev.isOpened) return prev;
+
+    final ts = now ?? DateTime.now();
+    final updated = prev.copyWith(
+      isOpened: true,
+      openedAt: ts,
+      updatedAt: ts,
+    );
+    final previous = List<OpenWhenLetterModel>.from(_openWhenLetters);
+    _openWhenLetters = List<OpenWhenLetterModel>.from(_openWhenLetters)
+      ..[idx] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.saveOpenWhenLetter(
+          coupleId: _activeCoupleId!,
+          letter: updated,
+        );
+      } catch (e) {
+        _openWhenLetters = previous;
+        notifyListeners();
+        rethrow;
+      }
+    }
+    return updated;
+  }
+
+  Future<void> deleteOpenWhenLetter({
+    required String letterId,
+    required String actorUid,
+  }) async {
+    final idx = _openWhenLetters.indexWhere((l) => l.id == letterId);
+    if (idx < 0) return;
+    final prev = _openWhenLetters[idx];
+    if (prev.senderUid != actorUid) {
+      throw StateError('Apenas o remetente pode excluir esta cartinha.');
+    }
+    final previous = List<OpenWhenLetterModel>.from(_openWhenLetters);
+    _openWhenLetters = List<OpenWhenLetterModel>.from(_openWhenLetters)
+      ..removeAt(idx);
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.deleteOpenWhenLetter(
+          coupleId: _activeCoupleId!,
+          letterId: letterId,
+        );
+      } catch (e) {
+        _openWhenLetters = previous;
+        notifyListeners();
+        rethrow;
+      }
+    }
+  }
+
+  List<TimeCapsuleModel> get timeCapsules => List.unmodifiable(_timeCapsules);
+
+  Future<TimeCapsuleModel> saveTimeCapsule({
+    String? existingId,
+    required String title,
+    required String message,
+    String? photoBase64,
+    bool clearPhotoBase64 = false,
+    bool isJoint = true,
+    required DateTime unlockDate,
+    required String authorUid,
+    required String authorName,
+  }) async {
+    final trimmedTitle = title.trim();
+    final trimmedMsg = message.trim();
+    if (trimmedTitle.isEmpty) {
+      throw ArgumentError('O título da cápsula é obrigatório.');
+    }
+    if (trimmedMsg.isEmpty) {
+      throw ArgumentError('Escreva uma mensagem para guardar na cápsula.');
+    }
+    final now = DateTime.now();
+    final id = existingId ?? 'capsule_${now.microsecondsSinceEpoch}';
+    final coupleId = (_activeCoupleId != null && _activeCoupleId!.isNotEmpty)
+        ? _activeCoupleId!
+        : 'couple_preview_01';
+    final existingIdx = _timeCapsules.indexWhere((c) => c.id == id);
+
+    final safePhoto = (photoBase64 != null &&
+            photoBase64.isNotEmpty &&
+            photoBase64.length <= ImageSyncCodec.maxFirestoreBase64Length)
+        ? photoBase64
+        : null;
+
+    final previous = List<TimeCapsuleModel>.from(_timeCapsules);
+    final TimeCapsuleModel model;
+    if (existingIdx >= 0) {
+      final prev = _timeCapsules[existingIdx];
+      model = prev.copyWith(
+        title: trimmedTitle,
+        message: trimmedMsg,
+        photoBase64: safePhoto,
+        clearPhotoBase64: clearPhotoBase64,
+        isJoint: isJoint,
+        unlockDateIso: CivilDateUtils.formatIso(unlockDate),
+        updatedAt: now,
+      );
+      _timeCapsules = List<TimeCapsuleModel>.from(_timeCapsules)
+        ..[existingIdx] = model;
+    } else {
+      model = TimeCapsuleModel(
+        id: id,
+        coupleId: coupleId,
+        title: trimmedTitle,
+        message: trimmedMsg,
+        photoBase64: clearPhotoBase64 ? null : safePhoto,
+        isJoint: isJoint,
+        authorUid: authorUid,
+        authorName:
+            authorName.trim().isEmpty ? 'Casal' : authorName.trim(),
+        unlockDateIso: CivilDateUtils.formatIso(unlockDate),
+        isUnlocked: false,
+        unlockedAt: null,
+        unlockedByUid: null,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _timeCapsules = [model, ..._timeCapsules]
+        ..sort((a, b) => a.unlockDateIso.compareTo(b.unlockDateIso));
+    }
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.saveTimeCapsule(
+          coupleId: _activeCoupleId!,
+          capsule: model,
+        );
+      } catch (e) {
+        _timeCapsules = previous;
+        notifyListeners();
+        rethrow;
+      }
+    }
+    return model;
+  }
+
+  /// Destranca uma Cápsula do Tempo somente se `hoje >= unlockDateIso`.
+  Future<TimeCapsuleModel> unlockTimeCapsule({
+    required String capsuleId,
+    required String actorUid,
+    DateTime? now,
+  }) async {
+    final idx = _timeCapsules.indexWhere((c) => c.id == capsuleId);
+    if (idx < 0) {
+      throw StateError('Cápsula do tempo não encontrada.');
+    }
+    final prev = _timeCapsules[idx];
+    final refNow = now ?? DateTime.now();
+    if (!prev.isReadyToUnlock(now: refNow)) {
+      final remaining = prev.daysUntilUnlock(now: refNow);
+      throw StateError(
+        'Esta cápsula ainda está selada. Faltam $remaining dia(s) para abrir.',
+      );
+    }
+    if (prev.isUnlocked) return prev;
+
+    final updated = prev.copyWith(
+      isUnlocked: true,
+      unlockedAt: refNow,
+      unlockedByUid: actorUid,
+      updatedAt: refNow,
+    );
+    final previous = List<TimeCapsuleModel>.from(_timeCapsules);
+    _timeCapsules = List<TimeCapsuleModel>.from(_timeCapsules)..[idx] = updated;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.saveTimeCapsule(
+          coupleId: _activeCoupleId!,
+          capsule: updated,
+        );
+      } catch (e) {
+        _timeCapsules = previous;
+        notifyListeners();
+        rethrow;
+      }
+    }
+    return updated;
+  }
+
+  Future<void> deleteTimeCapsule({
+    required String capsuleId,
+    required String actorUid,
+  }) async {
+    final idx = _timeCapsules.indexWhere((c) => c.id == capsuleId);
+    if (idx < 0) return;
+    final previous = List<TimeCapsuleModel>.from(_timeCapsules);
+    _timeCapsules = List<TimeCapsuleModel>.from(_timeCapsules)..removeAt(idx);
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.deleteTimeCapsule(
+          coupleId: _activeCoupleId!,
+          capsuleId: capsuleId,
+        );
+      } catch (e) {
+        _timeCapsules = previous;
+        notifyListeners();
+        rethrow;
+      }
+    }
   }
 
   @override

@@ -243,7 +243,8 @@ class CoupleWorkspaceController extends ChangeNotifier {
 
   late final CoupleExperienceController coupleExperienceController =
       CoupleExperienceController()
-        ..onRelationshipStartDateChanged = _handleRelationshipStartDateChanged;
+        ..onRelationshipStartDateChanged = _handleRelationshipStartDateChanged
+        ..onDailyQuestionAnswered = _handleDailyQuestionAnswered;
 
   void _handleRelationshipStartDateChanged(String? startDateIso) {
     if (_coupleSpace != null &&
@@ -254,6 +255,61 @@ class CoupleWorkspaceController extends ChangeNotifier {
       );
     }
     notifyListeners();
+  }
+
+  void _handleDailyQuestionAnswered(
+    dynamic session,
+    String actorUid,
+    String actorName,
+  ) {
+    final partnerUid = companionViewer.uid;
+    if (partnerUid.isEmpty || partnerUid == actorUid) return;
+    final dateKey = (session as dynamic).dateKey as String? ?? 'hoje';
+    // SIGILO ESTRITO: nunca inclui o texto da resposta na notificação antes da revelação mútua.
+    unawaited(
+      communicationController.emitNotification(
+        recipientUid: partnerUid,
+        actorUid: actorUid,
+        actorName: actorName,
+        type: InAppNotificationType.dailyQuestionAnswered,
+        title: 'Pergunta Diária do Casal',
+        body:
+            '$actorName respondeu à Pergunta Diária! Responda também para revelar.',
+        dedupKey: 'daily_q_${dateKey}_$actorUid',
+        targetRoute: NotificationTargetRoute.dailyQuestion,
+        targetRecordId: dateKey,
+      ),
+    );
+  }
+
+  String? _pendingNotificationRoute;
+  String? consumePendingNotificationRoute() {
+    final route = _pendingNotificationRoute;
+    _pendingNotificationRoute = null;
+    return route;
+  }
+
+  void handleNotificationRoute(String rawRoute) {
+    final route = NotificationTargetRoute.fromString(rawRoute);
+    switch (route) {
+      case NotificationTargetRoute.goals:
+        setTabIndex(2);
+        break;
+      case NotificationTargetRoute.planning:
+        setTabIndex(3);
+        break;
+      case NotificationTargetRoute.ourAi:
+        setTabIndex(4);
+        break;
+      case NotificationTargetRoute.coupleChat:
+      case NotificationTargetRoute.memories:
+      case NotificationTargetRoute.experiences:
+      case NotificationTargetRoute.specialDates:
+      case NotificationTargetRoute.dailyQuestion:
+        _pendingNotificationRoute = route.firestoreValue;
+        setTabIndex(0);
+        break;
+    }
   }
 
   late final CommunicationController communicationController =
@@ -2471,7 +2527,28 @@ class CoupleWorkspaceController extends ChangeNotifier {
       ),
     );
 
-    return _runGuarded(() => _goalsRepository.createGoal(model));
+    return _runGuarded(() async {
+      final created = await _goalsRepository.createGoal(model);
+      final partnerUid = companionViewer.uid;
+      if (visibility != VisibilityScope.privateScope &&
+          partnerUid.isNotEmpty &&
+          partnerUid != actorUid) {
+        unawaited(
+          communicationController.emitNotification(
+            recipientUid: partnerUid,
+            actorUid: actorUid,
+            actorName: activeViewer.displayName,
+            type: InAppNotificationType.newGoal,
+            title: 'Nova meta criada por ${activeViewer.displayName}',
+            body: created.title,
+            dedupKey: 'goal_created_${created.id}',
+            targetRoute: NotificationTargetRoute.goals,
+            targetRecordId: created.id,
+          ),
+        );
+      }
+      return created;
+    });
   }
 
   Future<DetailedGoalModel> updateDetailedGoal(DetailedGoalModel updated) {

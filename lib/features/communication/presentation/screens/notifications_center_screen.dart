@@ -358,6 +358,10 @@ class NotificationsCenterScreen extends StatelessWidget {
         return Icons.cake_outlined;
       case InAppNotificationType.coupleUpdate:
         return Icons.auto_awesome_outlined;
+      case InAppNotificationType.newGoal:
+        return Icons.flag_outlined;
+      case InAppNotificationType.dailyQuestionAnswered:
+        return Icons.quiz_outlined;
     }
   }
 
@@ -398,6 +402,18 @@ class NotificationsCenterScreen extends StatelessWidget {
       case NotificationTargetRoute.ourAi:
         Navigator.of(context).pop();
         controller.setTabIndex(4);
+        break;
+      case NotificationTargetRoute.goals:
+        Navigator.of(context).pop();
+        controller.setTabIndex(3);
+        break;
+      case NotificationTargetRoute.dailyQuestion:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                ExperiencesAndActivitiesScreen(controller: controller),
+          ),
+        );
         break;
     }
   }

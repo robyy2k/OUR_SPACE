@@ -8,6 +8,8 @@ enum InAppNotificationType {
   sharedActivity,
   newMemory,
   newSpecialDate,
+  newGoal,
+  dailyQuestionAnswered,
   coupleUpdate;
 
   String get firestoreValue {
@@ -24,6 +26,10 @@ enum InAppNotificationType {
         return 'new_memory';
       case InAppNotificationType.newSpecialDate:
         return 'new_special_date';
+      case InAppNotificationType.newGoal:
+        return 'new_goal';
+      case InAppNotificationType.dailyQuestionAnswered:
+        return 'daily_question_answered';
       case InAppNotificationType.coupleUpdate:
         return 'couple_update';
     }
@@ -43,6 +49,10 @@ enum InAppNotificationType {
         return 'Novas memórias';
       case InAppNotificationType.newSpecialDate:
         return 'Datas especiais';
+      case InAppNotificationType.newGoal:
+        return 'Novas metas';
+      case InAppNotificationType.dailyQuestionAnswered:
+        return 'Pergunta Diária';
       case InAppNotificationType.coupleUpdate:
         return 'Atualizações do casal';
     }
@@ -62,6 +72,10 @@ enum InAppNotificationType {
         return InAppNotificationType.newMemory;
       case 'new_special_date':
         return InAppNotificationType.newSpecialDate;
+      case 'new_goal':
+        return InAppNotificationType.newGoal;
+      case 'daily_question_answered':
+        return InAppNotificationType.dailyQuestionAnswered;
       default:
         return InAppNotificationType.coupleUpdate;
     }
@@ -75,6 +89,8 @@ enum NotificationTargetRoute {
   experiences,
   specialDates,
   planning,
+  goals,
+  dailyQuestion,
   ourAi;
 
   String get firestoreValue => name;
@@ -218,6 +234,8 @@ class CommunicationPreferencesModel {
         return notifyNewMemory;
       case InAppNotificationType.newSpecialDate:
         return notifyNewSpecialDate;
+      case InAppNotificationType.newGoal:
+      case InAppNotificationType.dailyQuestionAnswered:
       case InAppNotificationType.coupleUpdate:
         return notifyCoupleUpdate;
     }

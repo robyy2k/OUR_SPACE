@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../features/communication/presentation/screens/couple_chat_screen.dart';
+import '../../features/couple_experience/presentation/screens/experiences_and_activities_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/finance/presentation/screens/finance_overview_screen.dart';
 import '../../features/goals/presentation/screens/goals_overview_screen.dart';
@@ -26,10 +29,78 @@ class MainNavigationShell extends StatefulWidget {
 }
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
+  static const MethodChannel _nativeChannel = MethodChannel(
+    'br.com.ourspace.our_space/planning_native',
+  );
+
   CoupleWorkspaceController? _ownedController;
 
   CoupleWorkspaceController get _effectiveController =>
       widget.controller ?? (_ownedController ??= CoupleWorkspaceController());
+
+  @override
+  void initState() {
+    super.initState();
+    _nativeChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onNotificationTapped' && call.arguments is Map) {
+        final args = call.arguments as Map;
+        final route = args['targetRoute'] as String?;
+        if (route != null && route.isNotEmpty) {
+          _openNotificationDestination(route);
+        }
+      }
+      return null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkInitialNotificationLaunch();
+    });
+  }
+
+  Future<void> _checkInitialNotificationLaunch() async {
+    try {
+      final raw = await _nativeChannel.invokeMethod<dynamic>(
+        'consumeInitialNotificationLaunch',
+      );
+      if (raw is Map && raw['targetRoute'] is String) {
+        _openNotificationDestination(raw['targetRoute'] as String);
+      }
+    } catch (_) {
+      // Ambiente sem plugin nativo (testes/desktop)
+    }
+  }
+
+  void _openNotificationDestination(String rawRoute) {
+    if (!mounted) return;
+    final controller = _effectiveController;
+    controller.handleNotificationRoute(rawRoute);
+    final pending = controller.consumePendingNotificationRoute();
+    if (pending == null) return;
+    if (pending == 'coupleChat') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CoupleChatScreen(controller: controller),
+        ),
+      );
+    } else if (pending == 'dailyQuestion') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ExperiencesAndActivitiesScreen(
+            controller: controller,
+            initialTabIndex: 3,
+          ),
+        ),
+      );
+    } else if (pending == 'experiences') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ExperiencesAndActivitiesScreen(
+            controller: controller,
+            initialTabIndex: 0,
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {

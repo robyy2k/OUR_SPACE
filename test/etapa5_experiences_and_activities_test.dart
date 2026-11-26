@@ -8,6 +8,7 @@ import 'package:our_space/core/models/visibility_scope.dart';
 import 'package:our_space/core/theme/app_theme.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_activity_model.dart';
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
+import 'package:our_space/features/couple_experience/data/models/open_when_letter_model.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/experiences_and_activities_screen.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
@@ -527,6 +528,122 @@ void main() {
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 5));
+        controller.dispose();
+      },
+    );
+
+    testWidgets(
+      '9. Cartinhas "Abra Quando..." (criação + abertura pelo destinatário) e Cápsula do Tempo (bloqueio antes da data e liberação após a data)',
+      (tester) async {
+        final controller = CoupleWorkspaceController();
+        final exp = controller.coupleExperienceController;
+        final sender = controller.activeViewer;
+        final recipient = controller.companionViewer;
+
+        // 1) Cartinha "Abra Quando..."
+        final letter = await exp.saveOpenWhenLetter(
+          trigger: OpenWhenTrigger.hardDay,
+          message: 'Lembra que eu sempre estou do seu lado ❤️',
+          senderUid: sender.uid,
+          senderName: sender.displayName,
+          recipientUid: recipient.uid,
+        );
+        expect(letter.isOpened, isFalse);
+        expect(letter.displayTitle, 'Abra quando estiver num dia difícil');
+
+        // Remetente não abre a própria cartinha destinada ao par
+        expect(
+          () => exp.openOpenWhenLetter(
+            letterId: letter.id,
+            actorUid: sender.uid,
+          ),
+          throwsStateError,
+        );
+
+        // Alterna para o destinatário e abre pela UI
+        controller.switchActiveViewer(recipient);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: ExperiencesAndActivitiesScreen(
+              controller: controller,
+              initialTabIndex: 4,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(ValueKey('open_letter_btn_${letter.id}')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(ValueKey('open_letter_btn_${letter.id}')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Lembra que eu sempre estou do seu lado ❤️'),
+          findsWidgets,
+        );
+        await tester.tap(find.text('Guardar com carinho'));
+        await tester.pumpAndSettle();
+        expect(exp.openWhenLetters.first.isOpened, isTrue);
+        expect(exp.openWhenLetters.first.openedAt, isNotNull);
+
+        // 2) Cápsula do Tempo (bloqueio antes da data e liberação na/após a data)
+        final baseToday = DateTime(2026, 11, 26);
+        controller.setClockOverrideForTesting(baseToday);
+        final capsule = await exp.saveTimeCapsule(
+          title: 'Nosso 1º ano juntos',
+          message: 'Mensagem secreta do passado para o futuro!',
+          isJoint: true,
+          unlockDate: DateTime(2026, 12, 25),
+          authorUid: sender.uid,
+          authorName: sender.displayName,
+        );
+
+        // Antes da data (26/11 < 25/12): bloqueada!
+        expect(capsule.isReadyToUnlock(now: baseToday), isFalse);
+        expect(capsule.isSealed(now: baseToday), isTrue);
+        expect(
+          () => exp.unlockTimeCapsule(
+            capsuleId: capsule.id,
+            actorUid: recipient.uid,
+            now: baseToday,
+          ),
+          throwsStateError,
+        );
+
+        // Na aba Cápsula antes da data, mostra selada (faltam 29 dias)
+        await tester.tap(find.byKey(const ValueKey('capsules_section_chip')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(ValueKey('capsule_sealed_badge_${capsule.id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Mensagem secreta do passado para o futuro!'),
+          findsNothing,
+        );
+
+        // Avança o relógio para 25/12/2026 -> destranca e revela!
+        controller.setClockOverrideForTesting(DateTime(2026, 12, 25));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(ValueKey('unlock_capsule_btn_${capsule.id}')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(ValueKey('capsule_unlocked_message_${capsule.id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Mensagem secreta do passado para o futuro!'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 5));
         controller.dispose();
       },
     );

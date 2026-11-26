@@ -2405,6 +2405,179 @@ service cloud.firestore {
         allow delete: if isCoupleMember(coupleId)
           && request.auth.uid == memberUid;
       }
+
+      // =======================================================================
+      // CARTINHAS "ABRA QUANDO..." (/couples/{coupleId}/open_when_letters/{letterId})
+      // =======================================================================
+      match /open_when_letters/{letterId} {
+        allow read: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'trigger',
+            'customTitle',
+            'message',
+            'photoBase64',
+            'senderUid',
+            'senderName',
+            'recipientUid',
+            'isOpened',
+            'openedAt',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == letterId
+          && request.resource.data.coupleId == coupleId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.recipientUid is string
+          && request.resource.data.trigger in [
+            'dia_dificil',
+            'com_saudade',
+            'quiser_sorrir',
+            'precisarmos_conversar',
+            'personalizado'
+          ]
+          && request.resource.data.customTitle is string
+          && request.resource.data.customTitle.size() <= 120
+          && request.resource.data.message is string
+          && request.resource.data.message.size() >= 1
+          && request.resource.data.message.size() <= 2500
+          && (!('photoBase64' in request.resource.data)
+            || request.resource.data.photoBase64 == null
+            || (request.resource.data.photoBase64 is string
+              && request.resource.data.photoBase64.size() <= 450000))
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() >= 1
+          && request.resource.data.senderName.size() <= 80
+          && request.resource.data.isOpened == false
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+
+        allow update: if isCoupleMember(coupleId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.coupleId == coupleId
+          && request.resource.data.senderUid == resource.data.senderUid
+          && request.resource.data.recipientUid == resource.data.recipientUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt is timestamp
+          && (
+            (
+              request.auth.uid == resource.data.senderUid
+              && request.resource.data.message is string
+              && request.resource.data.message.size() >= 1
+              && request.resource.data.message.size() <= 2500
+              && request.resource.data.customTitle is string
+              && request.resource.data.customTitle.size() <= 120
+              && (!('photoBase64' in request.resource.data)
+                || request.resource.data.photoBase64 == null
+                || (request.resource.data.photoBase64 is string
+                  && request.resource.data.photoBase64.size() <= 450000))
+            )
+            ||
+            (
+              request.auth.uid == resource.data.recipientUid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'isOpened',
+                'openedAt',
+                'updatedAt'
+              ])
+              && request.resource.data.isOpened == true
+              && request.resource.data.openedAt is timestamp
+            )
+          );
+
+        allow delete: if isCoupleMember(coupleId)
+          && request.auth.uid == resource.data.senderUid;
+      }
+
+      // =======================================================================
+      // CÁPSULA DO TEMPO DO CASAL (/couples/{coupleId}/time_capsules/{capsuleId})
+      // =======================================================================
+      match /time_capsules/{capsuleId} {
+        allow read: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'coupleId',
+            'title',
+            'message',
+            'photoBase64',
+            'isJoint',
+            'authorUid',
+            'authorName',
+            'unlockDateIso',
+            'isUnlocked',
+            'unlockedAt',
+            'unlockedByUid',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == capsuleId
+          && request.resource.data.coupleId == coupleId
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.message is string
+          && request.resource.data.message.size() >= 1
+          && request.resource.data.message.size() <= 2500
+          && (!('photoBase64' in request.resource.data)
+            || request.resource.data.photoBase64 == null
+            || (request.resource.data.photoBase64 is string
+              && request.resource.data.photoBase64.size() <= 450000))
+          && request.resource.data.isJoint is bool
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() >= 1
+          && request.resource.data.authorName.size() <= 80
+          && request.resource.data.unlockDateIso is string
+          && request.resource.data.unlockDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.isUnlocked == false
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+
+        allow update: if isCoupleMember(coupleId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.coupleId == coupleId
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt is timestamp
+          && (
+            (
+              request.auth.uid == resource.data.authorUid
+              && resource.data.isUnlocked == false
+              && request.resource.data.title is string
+              && request.resource.data.title.size() >= 1
+              && request.resource.data.title.size() <= 120
+              && request.resource.data.message is string
+              && request.resource.data.message.size() >= 1
+              && request.resource.data.message.size() <= 2500
+              && (!('photoBase64' in request.resource.data)
+                || request.resource.data.photoBase64 == null
+                || (request.resource.data.photoBase64 is string
+                  && request.resource.data.photoBase64.size() <= 450000))
+              && request.resource.data.unlockDateIso is string
+              && request.resource.data.unlockDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            )
+            ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'isUnlocked',
+                'unlockedAt',
+                'unlockedByUid',
+                'updatedAt'
+              ])
+              && request.resource.data.isUnlocked == true
+              && request.resource.data.unlockedAt is timestamp
+              && request.resource.data.unlockedByUid == request.auth.uid
+            )
+          );
+
+        allow delete: if isCoupleMember(coupleId)
+          && request.auth.uid == resource.data.authorUid;
+      }
     }
 
     // =========================================================================

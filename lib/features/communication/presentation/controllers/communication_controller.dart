@@ -58,6 +58,12 @@ class CommunicationController extends ChangeNotifier {
   final Map<String, DateTime> _lastPresenceWriteAtByUid = {};
 
   // Notificações internas + dedupKey para evitar notificações duplicadas
+  /// Deduplicação em memória para não disparar duas vezes o alerta nativo Android.
+  final Set<String> _dispatchedNativeNotifKeys = <String>{};
+
+  /// Hook opcional para inspeção em testes automatizados quando um alerta nativo é disparado.
+  void Function(InAppNotificationModel notification)? onNativeNotificationDispatched;
+
   List<InAppNotificationModel> _notifications = <InAppNotificationModel>[];
   final Set<String> _emittedDedupKeys = <String>{};
 
@@ -141,6 +147,9 @@ class CommunicationController extends ChangeNotifier {
           _notifications = items;
           for (final n in items) {
             _emittedDedupKeys.add(n.dedupKey);
+            if (!n.isRead && n.actorUid != userUid) {
+              unawaited(dispatchNativeAlertIfNeeded(n));
+            }
           }
           notifyListeners();
         },
@@ -720,8 +729,68 @@ class CommunicationController extends ChangeNotifier {
           notification: notification,
         );
       } catch (_) {}
+    } else if (_activeUserUid == recipientUid) {
+      // Modo local/preview sem Firestore: ainda exercita disparo + deduplicação nativa.
+      await dispatchNativeAlertIfNeeded(notification);
     }
     return notification;
+  }
+
+  /// Dispara notificação nativa estilo WhatsApp no Android para eventos recebidos
+  /// do parceiro (Chat, Metas, Pergunta Diária, etc.), com deduplicação estrita.
+  Future<bool> dispatchNativeAlertIfNeeded(
+    InAppNotificationModel notification,
+  ) async {
+    if (notification.isRead) return false;
+    final key = notification.dedupKey.isNotEmpty
+        ? notification.dedupKey
+        : notification.id;
+    if (_dispatchedNativeNotifKeys.contains(key)) return false;
+
+    final prefs = preferencesFor(notification.recipientUid);
+    if (!prefs.deviceLocalRemindersEnabled ||
+        !prefs.isCategoryEnabled(notification.type)) {
+      return false;
+    }
+
+    _dispatchedNativeNotifKeys.add(key);
+
+    final String channelId;
+    switch (notification.type) {
+      case InAppNotificationType.newMessage:
+      case InAppNotificationType.messageReply:
+      case InAppNotificationType.messageReaction:
+        channelId = PlanningNotificationService.chatChannelId;
+        break;
+      case InAppNotificationType.newGoal:
+        channelId = PlanningNotificationService.goalsChannelId;
+        break;
+      case InAppNotificationType.dailyQuestionAnswered:
+        channelId = PlanningNotificationService.dailyQuestionChannelId;
+        break;
+      case InAppNotificationType.sharedActivity:
+      case InAppNotificationType.newMemory:
+      case InAppNotificationType.newSpecialDate:
+      case InAppNotificationType.coupleUpdate:
+        channelId = PlanningNotificationService.planningChannelId;
+        break;
+    }
+
+    final dispatched = await _localNotificationService.showLocalNotification(
+      preferences: PlanningNotificationPreferences(
+        notificationsEnabled: prefs.deviceLocalRemindersEnabled,
+      ),
+      uniqueKey: key,
+      title: notification.title,
+      body: notification.body,
+      channelId: channelId,
+      targetRoute: notification.targetRoute.firestoreValue,
+      targetRecordId: notification.targetRecordId,
+    );
+    if (dispatched) {
+      onNativeNotificationDispatched?.call(notification);
+    }
+    return dispatched;
   }
 
   Future<void> markNotificationRead(String notificationId) async {

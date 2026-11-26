@@ -9,6 +9,7 @@ import '../../data/models/couple_activity_model.dart';
 import '../../data/models/daily_question_model.dart';
 import '../../data/models/special_date_model.dart';
 import '../widgets/daily_question_card.dart';
+import '../widgets/letters_and_capsules_tab.dart';
 
 /// Cartão modular da Home para Experiências, Atividades, Roleta e Sugestões (Etapa 5).
 class ExperiencesHomeCard extends StatelessWidget {
@@ -181,6 +182,14 @@ class ExperiencesHomeCard extends StatelessWidget {
                       !dailyView.viewerHasAnswered,
                   onTap: () => openTab(3),
                 ),
+                _QuickExperienceIconBtn(
+                  key: const ValueKey('exp_card_letters_capsule_shortcut'),
+                  icon: Icons.mail_outline_rounded,
+                  tooltip: 'Cartinhas & Cápsula do Tempo',
+                  color: AppColors.primaryPink,
+                  showDot: exp.receivedUnopenedLettersFor(uid).isNotEmpty,
+                  onTap: () => openTab(4),
+                ),
               ],
             ),
           ],
@@ -284,8 +293,8 @@ class _ExperiencesAndActivitiesScreenState
       animation: Listenable.merge([widget.controller, exp]),
       builder: (context, _) {
         return DefaultTabController(
-          length: 4,
-          initialIndex: widget.initialTabIndex.clamp(0, 3),
+          length: 5,
+          initialIndex: widget.initialTabIndex.clamp(0, 4),
           child: Builder(
             builder: (tabContext) {
               return Scaffold(
@@ -296,7 +305,9 @@ class _ExperiencesAndActivitiesScreenState
                     overflow: TextOverflow.ellipsis,
                   ),
                   bottom: const TabBar(
-                    labelPadding: EdgeInsets.symmetric(horizontal: 4),
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    labelPadding: EdgeInsets.symmetric(horizontal: 12),
                     labelStyle: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -322,6 +333,10 @@ class _ExperiencesAndActivitiesScreenState
                         icon: Icon(Icons.forum_outlined, size: 19),
                         text: 'Pergunta',
                       ),
+                      Tab(
+                        icon: Icon(Icons.mail_outline_rounded, size: 19),
+                        text: 'Cartas',
+                      ),
                     ],
                   ),
                 ),
@@ -331,6 +346,7 @@ class _ExperiencesAndActivitiesScreenState
                     _buildRouletteTab(tabContext),
                     _buildSuggestionsTab(tabContext),
                     _buildDailyQuestionTab(tabContext),
+                    LettersAndCapsulesTab(controller: widget.controller),
                   ],
                 ),
                 floatingActionButton: FloatingActionButton.extended(

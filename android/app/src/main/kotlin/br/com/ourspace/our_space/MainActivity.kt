@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,6 +14,7 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.media.ExifInterface
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -54,7 +56,14 @@ class MainActivity : FlutterActivity() {
         private const val REQ_CAPTURE_ATTACHMENT_CAMERA = 4104
         private const val REQ_PICK_ATTACHMENT_DOCUMENT = 4105
         private const val REQ_CAMERA_PERMISSION = 4190
+        private const val REQ_NOTIFICATION_PERMISSION = 4191
         private const val NOTIF_CHANNEL_ID = "our_space_planning_channel"
+        private const val CHAT_CHANNEL_ID = "our_space_chat_channel"
+        private const val GOALS_CHANNEL_ID = "our_space_goals_channel"
+        private const val DAILY_QUESTION_CHANNEL_ID = "our_space_daily_question_channel"
+        private const val EXTRA_TARGET_ROUTE = "our_space_target_route"
+        private const val EXTRA_TARGET_RECORD_ID = "our_space_target_record_id"
+        private const val PREFS_NOTIFIED_IDS = "our_space_notified_ids"
 
         private const val ATTACHMENTS_ROOT_DIR = "our_ai_attachments"
         private const val CAMERA_CACHE_DIR = "camera_capture"
@@ -74,18 +83,43 @@ class MainActivity : FlutterActivity() {
     private var pendingStorageSubdir: String = "default"
     private var pendingCameraAction: (() -> Unit)? = null
     private var pendingPermissionErrorCallback: MethodChannel.Result? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var nativeChannel: MethodChannel? = null
+    private var initialLaunchNotificationPayload: Map<String, String?>? = null
 
     override fun onDestroy() {
         workerExecutor.shutdown()
         super.onDestroy()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val route = intent.getStringExtra(EXTRA_TARGET_ROUTE)
+        if (!route.isNullOrBlank()) {
+            val payload = mapOf(
+                "targetRoute" to route,
+                "targetRecordId" to intent.getStringExtra(EXTRA_TARGET_RECORD_ID)
+            )
+            nativeChannel?.invokeMethod("onNotificationTapped", payload)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         ensureNotificationChannel()
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
-            .setMethodCallHandler { call, result ->
+        val initialRoute = intent?.getStringExtra(EXTRA_TARGET_ROUTE)
+        if (!initialRoute.isNullOrBlank()) {
+            initialLaunchNotificationPayload = mapOf(
+                "targetRoute" to initialRoute,
+                "targetRecordId" to intent?.getStringExtra(EXTRA_TARGET_RECORD_ID)
+            )
+        }
+
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
+        nativeChannel = channel
+        channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "pickAndRecognizeScheduleImage" -> {
                         if (pendingActivityResult != null) {
@@ -208,10 +242,65 @@ class MainActivity : FlutterActivity() {
 
                     "showLocalNotification" -> {
                         val id = call.argument<Int>("id") ?: (System.currentTimeMillis() % 100000).toInt()
+                        val uniqueKey = call.argument<String>("uniqueKey") ?: id.toString()
                         val title = call.argument<String>("title") ?: "OUR SPACE"
                         val body = call.argument<String>("body") ?: ""
-                        val shown = dispatchAndroidNotification(id, title, body)
+                        val channelId = call.argument<String>("channelId") ?: NOTIF_CHANNEL_ID
+                        val targetRoute = call.argument<String>("targetRoute")
+                        val targetRecordId = call.argument<String>("targetRecordId")
+                        val shown = dispatchAndroidNotification(
+                            id = id,
+                            uniqueKey = uniqueKey,
+                            title = title,
+                            body = body,
+                            channelId = channelId,
+                            targetRoute = targetRoute,
+                            targetRecordId = targetRecordId
+                        )
                         result.success(shown)
+                    }
+
+                    "requestNotificationPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                result.success(true)
+                            } else {
+                                pendingNotificationPermissionResult = result
+                                ActivityCompat.requestPermissions(
+                                    this,
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    REQ_NOTIFICATION_PERMISSION
+                                )
+                            }
+                        } else {
+                            result.success(true)
+                        }
+                    }
+
+                    "consumeInitialNotificationLaunch" -> {
+                        val payload = initialLaunchNotificationPayload
+                        initialLaunchNotificationPayload = null
+                        result.success(payload)
+                    }
+
+                    "setBackgroundSyncServiceEnabled" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        val prefs = getSharedPreferences("our_space_device_prefs", Context.MODE_PRIVATE)
+                        prefs.edit().putBoolean("bg_sync_enabled", enabled).apply()
+                        try {
+                            if (enabled) {
+                                OurSpaceSyncForegroundService.start(this)
+                            } else {
+                                OurSpaceSyncForegroundService.stop(this)
+                            }
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
                     }
 
                     "readThemePreference" -> {
@@ -258,6 +347,13 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFICATION_PERMISSION) {
+            val notifResult = pendingNotificationPermissionResult
+            pendingNotificationPermissionResult = null
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            notifResult?.success(granted)
+            return
+        }
         if (requestCode != REQ_CAMERA_PERMISSION) return
 
         val action = pendingCameraAction
@@ -1385,28 +1481,101 @@ class MainActivity : FlutterActivity() {
 
     private fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                NOTIF_CHANNEL_ID,
-                "Planejamento & Rotina do Casal",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Lembretes de compromissos, tarefas, aniversários e escalas do OUR SPACE"
-            }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
+            val defaultSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
+            fun highChannel(id: String, name: String, desc: String): NotificationChannel {
+                return NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    enableLights(true)
+                    lightColor = Color.parseColor("#F078B5")
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 180, 90, 180)
+                    setSound(defaultSound, audioAttributes)
+                }
+            }
+
+            manager.createNotificationChannel(
+                highChannel(
+                    CHAT_CHANNEL_ID,
+                    "Mensagens do Casal",
+                    "Notificações instantâneas estilo WhatsApp para mensagens do seu par"
+                )
+            )
+            manager.createNotificationChannel(
+                highChannel(
+                    GOALS_CHANNEL_ID,
+                    "Metas do Casal",
+                    "Alertas quando seu par cria ou atualiza metas compartilhadas"
+                )
+            )
+            manager.createNotificationChannel(
+                highChannel(
+                    DAILY_QUESTION_CHANNEL_ID,
+                    "Pergunta Diária do Casal",
+                    "Aviso sigiloso quando seu par responder à Pergunta Diária"
+                )
+            )
+            manager.createNotificationChannel(
+                highChannel(
+                    NOTIF_CHANNEL_ID,
+                    "Planejamento & Rotina do Casal",
+                    "Lembretes de compromissos, tarefas, aniversários e escalas do OUR SPACE"
+                )
+            )
+            OurSpaceSyncForegroundService.ensureSyncChannel(this)
         }
     }
 
-    private fun dispatchAndroidNotification(id: Int, title: String, body: String): Boolean {
+    private fun dispatchAndroidNotification(
+        id: Int,
+        uniqueKey: String,
+        title: String,
+        body: String,
+        channelId: String,
+        targetRoute: String?,
+        targetRecordId: String?
+    ): Boolean {
         return try {
-            val builder = NotificationCompat.Builder(this, NOTIF_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+            val dedupPrefs = getSharedPreferences(PREFS_NOTIFIED_IDS, Context.MODE_PRIVATE)
+            if (dedupPrefs.getBoolean(uniqueKey, false)) {
+                return false
+            }
+
+            val tapIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                if (!targetRoute.isNullOrBlank()) {
+                    putExtra(EXTRA_TARGET_ROUTE, targetRoute)
+                }
+                if (!targetRecordId.isNullOrBlank()) {
+                    putExtra(EXTRA_TARGET_RECORD_ID, targetRecordId)
+                }
+            }
+            val pendingTap = PendingIntent.getActivity(
+                this,
+                id,
+                tapIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val resolvedChannel = when (channelId) {
+                CHAT_CHANNEL_ID, GOALS_CHANNEL_ID, DAILY_QUESTION_CHANNEL_ID, NOTIF_CHANNEL_ID -> channelId
+                else -> NOTIF_CHANNEL_ID
+            }
+
+            val builder = NotificationCompat.Builder(this, resolvedChannel)
+                .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true)
+                .setContentIntent(pendingTap)
+
             NotificationManagerCompat.from(this).notify(id, builder.build())
+            dedupPrefs.edit().putBoolean(uniqueKey, true).apply()
             true
         } catch (_: SecurityException) {
             false

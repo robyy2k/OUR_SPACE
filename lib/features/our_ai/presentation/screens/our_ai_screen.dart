@@ -337,8 +337,8 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                       ),
                                       child: Text(
                                         ai.isLiveAiActive
-                                            ? ai.activeModelName
-                                            : 'Simulado',
+                                            ? 'Online'
+                                            : 'Modo Local',
                                         style: TextStyle(
                                           color: ai.isLiveAiActive
                                               ? AppColors.primaryBlue

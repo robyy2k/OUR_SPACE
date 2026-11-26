@@ -455,5 +455,91 @@ void main() {
         controller.dispose();
       },
     );
+
+    test(
+      '7. Notificações estilo WhatsApp (Chat, Nova Meta e Pergunta Diária sem vazar resposta) + deduplicação nativa',
+      () async {
+        final workspace = CoupleWorkspaceController();
+        addTearDown(workspace.dispose);
+        await workspace.signUp(
+          displayName: 'Roberth',
+          email: 'roberth.notif@ourspace.app',
+          password: 'Password#123',
+          partnerTheme: 'blue',
+        );
+        await workspace.createCoupleSpace(spaceName: 'Nosso Espaço');
+
+        final comm = workspace.communicationController;
+        final partnerUid = workspace.companionViewer.uid;
+        final actorUid = workspace.activeViewer.uid;
+
+        // Simula o receptor conectado para verificar o disparo nativo + deduplicação
+        final dispatched = <InAppNotificationModel>[];
+        comm.onNativeNotificationDispatched = dispatched.add;
+
+        // 1) Nova mensagem no Chat do Casal -> emite notificação com target coupleChat
+        await comm.sendMessage(
+          text: 'Comprei chocolate para nós!',
+          senderUid: actorUid,
+          senderName: workspace.activeViewer.displayName,
+          recipientUid: partnerUid,
+        );
+
+        // 2) Nova Meta criada -> emite notificação com target goals
+        await workspace.createDetailedGoal(
+          title: 'Viagem para Gramado',
+          description: 'Sonho do casal',
+          coverImageKey: 'travel',
+          categoryName: 'Viagens',
+          targetAmount: 3500,
+          isSharedType: true,
+          visibility: VisibilityScope.shared,
+        );
+
+        // 3) Pergunta Diária respondida -> emite notificação com target dailyQuestion
+        //    e NUNCA inclui o texto secreto da resposta!
+        const secretAnswer = 'Quero fazer um pedido especial no jantar!';
+        await workspace.coupleExperienceController.submitDailyQuestionAnswer(
+          actorUid: actorUid,
+          actorName: workspace.activeViewer.displayName,
+          partnerUid: partnerUid,
+          answerText: secretAnswer,
+          dateKey: '2026-11-26',
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        final partnerNotifs = comm.notificationsFor(partnerUid);
+        expect(
+          partnerNotifs.any((n) => n.type == InAppNotificationType.newMessage),
+          isTrue,
+        );
+        expect(
+          partnerNotifs.any(
+            (n) =>
+                n.type == InAppNotificationType.newGoal &&
+                n.body == 'Viagem para Gramado' &&
+                n.targetRoute == NotificationTargetRoute.goals,
+          ),
+          isTrue,
+        );
+        final dqNotif = partnerNotifs.firstWhere(
+          (n) => n.type == InAppNotificationType.dailyQuestionAnswered,
+        );
+        expect(dqNotif.targetRoute, NotificationTargetRoute.dailyQuestion);
+        expect(dqNotif.body, isNot(contains(secretAnswer)));
+
+        // Verifica deduplicação nativa ao tentar re-disparar a mesma notificação
+        final firstDispatch = await comm.dispatchNativeAlertIfNeeded(dqNotif);
+        final duplicateDispatch =
+            await comm.dispatchNativeAlertIfNeeded(dqNotif);
+        expect(firstDispatch, isTrue);
+        expect(duplicateDispatch, isFalse);
+        expect(dispatched.where((n) => n.id == dqNotif.id).length, 1);
+
+        // Navegação ao tocar na notificação
+        workspace.handleNotificationRoute('goals');
+        expect(workspace.currentTabIndex, 2);
+      },
+    );
   });
 }

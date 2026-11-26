@@ -144,8 +144,8 @@ class OurAiMessageBubble extends StatelessWidget {
                   ),
                   child: Text(
                     message.isSimulatedResponse
-                        ? 'Simulado • ${message.tokenUsage?.model ?? 'gpt-6-luna'}'
-                        : (message.tokenUsage?.model ?? 'gpt-6-luna'),
+                        ? 'Simulado • OUR AI'
+                        : 'OUR AI',
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     style: TextStyle(

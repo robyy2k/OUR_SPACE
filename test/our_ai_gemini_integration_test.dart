@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:our_space/core/models/couple_preview_state.dart';
 import 'package:our_space/core/models/visibility_scope.dart';
+import 'package:our_space/core/theme/app_theme.dart';
 import 'package:our_space/core/services/firebase_bootstrap_service.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_memory_model.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
@@ -275,7 +276,8 @@ void main() {
         ),
       );
 
-      expect(find.text('gemini-2.5-flash'), findsOneWidget);
+      expect(find.text('OUR AI'), findsWidgets);
+      expect(find.textContaining('gemini-'), findsNothing);
       expect(find.textContaining('Simulado'), findsNothing);
     });
 
@@ -606,5 +608,55 @@ void main() {
       // Histórico deve conter exatamente 1 mensagem do usuário + 1 resposta da IA
       expect(chat.privateMessages.length, 2);
     });
+
+    testWidgets(
+      '6. UI da OUR AI nunca exibe nomes técnicos de modelo como gemini-3.5-flash-lite',
+      (tester) async {
+        final workspace = CoupleWorkspaceController();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: OurAiMessageBubble(
+                message: OurAiMessageModel(
+                  id: 'msg_clean_ui_1',
+                  coupleId: 'couple_clean',
+                  ownerUid: workspace.activeViewer.uid,
+                  threadKind: OurAiThreadKind.individual,
+                  senderUid: 'our_ai',
+                  senderRole: OurAiSenderRole.assistant,
+                  senderName: 'OUR AI',
+                  text: 'Tudo pronto para ajudar vocês!',
+                  createdBy: 'our_ai',
+                  createdAt: DateTime(2026, 11, 26),
+                  updatedBy: 'our_ai',
+                  updatedAt: DateTime(2026, 11, 26),
+                  visibility: VisibilityScope.privateScope,
+                  tokenUsage: const OurAiTokenUsage(
+                    provider: 'gemini_generate_content',
+                    model: 'gemini-3.5-flash-lite',
+                    inputTokens: 10,
+                    cachedInputTokens: 0,
+                    outputTokens: 12,
+                    reasoningTokens: 0,
+                    estimatedCostUsd: 0.0,
+                    estimatedCostBrl: 0.0,
+                  ),
+                ),
+                currentViewerUid: workspace.activeViewer.uid,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('gemini-3.5-flash-lite'), findsNothing);
+        expect(find.textContaining('gemini-'), findsNothing);
+        expect(find.text('OUR AI'), findsWidgets);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        workspace.dispose();
+      },
+    );
   });
 }
