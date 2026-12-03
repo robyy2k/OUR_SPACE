@@ -6,7 +6,21 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Controlador central de tema do OUR SPACE (Claro, Escuro AMOLED #000000 e Sistema)
+import '../utils/platform_runtime.dart';
+
+/// Modos visuais suportados pelo OUR SPACE.
+enum AppVisualTheme {
+  dark('dark', 'Preta (AMOLED)'),
+  light('light', 'Branca (Clara)'),
+  christmas('christmas', 'Tematizada (Natal)');
+
+  const AppVisualTheme(this.code, this.label);
+
+  final String code;
+  final String label;
+}
+
+/// Controlador central de tema do OUR SPACE (Claro, Escuro AMOLED #000000 e Natal)
 /// com persistência local independente por dispositivo (carregada antes do primeiro frame).
 class AppThemeController extends ChangeNotifier {
   AppThemeController._();
@@ -17,13 +31,20 @@ class AppThemeController extends ChangeNotifier {
     'br.com.ourspace.our_space/planning_native',
   );
 
+  static const String themePromptSeenKey = 'theme_prompt_seen_v1_1_0';
+
   /// Diretório opcional sobrescritível em testes para validar persistência em disco.
   @visibleForTesting
   static Directory? storageDirectoryOverride;
 
   ThemeMode _themeMode = ThemeMode.light;
+  AppVisualTheme _visualTheme = AppVisualTheme.light;
+  bool _hasSeenThemePrompt = false;
 
   ThemeMode get themeMode => _themeMode;
+  AppVisualTheme get visualTheme => _visualTheme;
+  bool get isChristmas => _visualTheme == AppVisualTheme.christmas;
+  bool get hasSeenThemePrompt => _hasSeenThemePrompt;
 
   bool isDarkActive(BuildContext context) {
     if (_themeMode == ThemeMode.dark) return true;
@@ -31,9 +52,10 @@ class AppThemeController extends ChangeNotifier {
     return MediaQuery.platformBrightnessOf(context) == Brightness.dark;
   }
 
-  /// Carrega o [ThemeMode] salvo localmente no dispositivo antes de `runApp(...)`.
+  /// Carrega o tema salvo localmente no dispositivo antes de `runApp(...)`.
   Future<ThemeMode> loadSavedThemeMode() async {
     String? rawMode;
+    bool? promptSeen;
 
     // 1. Tenta ler das SharedPreferences nativas do Android
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -49,38 +71,90 @@ class AppThemeController extends ChangeNotifier {
       }
     }
 
-    // 2. Fallback / armazenamento local em arquivo JSON
-    if (rawMode == null) {
-      try {
-        final file = _resolveLocalPrefsFile();
-        if (file != null && file.existsSync()) {
-          final decoded = jsonDecode(file.readAsStringSync());
-          if (decoded is Map && decoded['themeMode'] is String) {
+    // 2. Fallback / armazenamento local em arquivo JSON (Linux Desktop, testes e promptSeen)
+    try {
+      final file = _resolveLocalPrefsFile();
+      if (file != null && file.existsSync()) {
+        final decoded = jsonDecode(file.readAsStringSync());
+        if (decoded is Map) {
+          if (rawMode == null && decoded['themeMode'] is String) {
             rawMode = (decoded['themeMode'] as String).trim();
           }
+          if (decoded[themePromptSeenKey] is bool) {
+            promptSeen = decoded[themePromptSeenKey] as bool;
+          }
         }
-      } catch (_) {}
+      }
+    } catch (_) {}
+
+    if (promptSeen != null) {
+      _hasSeenThemePrompt = promptSeen;
+    }
+
+    final parsedVisual = _parseVisualTheme(rawMode);
+    if (parsedVisual != null) {
+      _visualTheme = parsedVisual;
+      _themeMode = _themeModeForVisual(parsedVisual);
+      notifyListeners();
+      return _themeMode;
     }
 
     final parsed = _parseThemeMode(rawMode);
     if (parsed != null && _themeMode != parsed) {
       _themeMode = parsed;
+      _visualTheme = parsed == ThemeMode.dark
+          ? AppVisualTheme.dark
+          : AppVisualTheme.light;
       notifyListeners();
     }
     return _themeMode;
   }
 
+  void setVisualTheme(
+    AppVisualTheme visual, {
+    bool persist = true,
+    bool markPromptSeen = false,
+  }) {
+    final nextMode = _themeModeForVisual(visual);
+    final changed = _visualTheme != visual ||
+        _themeMode != nextMode ||
+        (markPromptSeen && !_hasSeenThemePrompt);
+    _visualTheme = visual;
+    _themeMode = nextMode;
+    if (markPromptSeen) {
+      _hasSeenThemePrompt = true;
+    }
+    if (changed) {
+      notifyListeners();
+    }
+    if (persist) {
+      unawaited(_persistPreferences());
+    }
+  }
+
+  void markThemePromptSeen({bool persist = true}) {
+    if (_hasSeenThemePrompt) return;
+    _hasSeenThemePrompt = true;
+    notifyListeners();
+    if (persist) {
+      unawaited(_persistPreferences());
+    }
+  }
+
   void setThemeMode(ThemeMode mode, {bool persist = true}) {
-    if (_themeMode == mode) {
+    final nextVisual =
+        mode == ThemeMode.dark ? AppVisualTheme.dark : AppVisualTheme.light;
+    if (_themeMode == mode && _visualTheme == nextVisual) {
       if (persist) {
-        unawaited(_persistThemeMode(mode));
+        unawaited(_persistPreferences());
       }
       return;
     }
     _themeMode = mode;
+    _visualTheme = nextVisual;
     notifyListeners();
     if (persist) {
-      unawaited(_persistThemeMode(mode));
+      unawaited(_persistPreferences());
     }
   }
 
@@ -90,9 +164,28 @@ class AppThemeController extends ChangeNotifier {
     setThemeMode(nextMode);
   }
 
+  /// Alterna rapidamente entre os 3 modos (Claro -> Escuro AMOLED -> Natal).
+  void cycleVisualTheme() {
+    switch (_visualTheme) {
+      case AppVisualTheme.light:
+        setVisualTheme(AppVisualTheme.dark);
+        break;
+      case AppVisualTheme.dark:
+        setVisualTheme(AppVisualTheme.christmas);
+        break;
+      case AppVisualTheme.christmas:
+        setVisualTheme(AppVisualTheme.light);
+        break;
+    }
+  }
+
   void resetToDefault({bool clearStorage = true}) {
-    final changed = _themeMode != ThemeMode.light;
+    final changed = _themeMode != ThemeMode.light ||
+        _visualTheme != AppVisualTheme.light ||
+        _hasSeenThemePrompt;
     _themeMode = ThemeMode.light;
+    _visualTheme = AppVisualTheme.light;
+    _hasSeenThemePrompt = false;
     if (clearStorage) {
       try {
         final file = _resolveLocalPrefsFile();
@@ -106,8 +199,22 @@ class AppThemeController extends ChangeNotifier {
     }
   }
 
-  Future<void> _persistThemeMode(ThemeMode mode) async {
-    final code = _themeModeToCode(mode);
+  Future<void> _persistPreferences() async {
+    final code = _visualTheme.code;
+
+    try {
+      final file = _resolveLocalPrefsFile();
+      if (file != null) {
+        file.parent.createSync(recursive: true);
+        file.writeAsStringSync(
+          jsonEncode(<String, dynamic>{
+            'themeMode': code,
+            themePromptSeenKey: _hasSeenThemePrompt,
+          }),
+          flush: true,
+        );
+      }
+    } catch (_) {}
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
@@ -116,18 +223,13 @@ class AppThemeController extends ChangeNotifier {
           <String, dynamic>{'mode': code},
         );
       } catch (_) {}
-    }
-
-    try {
-      final file = _resolveLocalPrefsFile();
-      if (file != null) {
-        file.parent.createSync(recursive: true);
-        file.writeAsStringSync(
-          jsonEncode(<String, dynamic>{'themeMode': code}),
-          flush: true,
+      try {
+        await _nativeChannel.invokeMethod<dynamic>(
+          'setAppIconVariant',
+          <String, dynamic>{'variant': isChristmas ? 'christmas' : 'default'},
         );
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
   }
 
   static File? _resolveLocalPrefsFile() {
@@ -141,6 +243,21 @@ class AppThemeController extends ChangeNotifier {
       final home = Platform.environment['HOME'] ??
           Platform.environment['USERPROFILE'];
       if (home != null && home.trim().isNotEmpty) {
+        if (!kIsWeb && Platform.isLinux && !isRunningInFlutterTest) {
+          final xdgDataHome = Platform.environment['XDG_DATA_HOME'];
+          final baseDir = (xdgDataHome != null && xdgDataHome.trim().isNotEmpty)
+              ? xdgDataHome.trim()
+              : '$home${Platform.pathSeparator}.local${Platform.pathSeparator}share';
+          final appDir = Directory(
+            '$baseDir${Platform.pathSeparator}our_space',
+          );
+          if (!appDir.existsSync()) {
+            appDir.createSync(recursive: true);
+          }
+          return File(
+            '${appDir.path}${Platform.pathSeparator}theme_pref.json',
+          );
+        }
         return File(
           '$home${Platform.pathSeparator}.our_space_theme_pref.json',
         );
@@ -153,20 +270,33 @@ class AppThemeController extends ChangeNotifier {
     }
   }
 
-  static String _themeModeToCode(ThemeMode mode) {
-    switch (mode) {
-      case ThemeMode.dark:
-        return 'dark';
-      case ThemeMode.light:
-        return 'light';
-      case ThemeMode.system:
-        return 'system';
+  static ThemeMode _themeModeForVisual(AppVisualTheme visual) {
+    switch (visual) {
+      case AppVisualTheme.light:
+        return ThemeMode.light;
+      case AppVisualTheme.dark:
+      case AppVisualTheme.christmas:
+        return ThemeMode.dark;
+    }
+  }
+
+  static AppVisualTheme? _parseVisualTheme(String? raw) {
+    switch (raw) {
+      case 'dark':
+        return AppVisualTheme.dark;
+      case 'light':
+        return AppVisualTheme.light;
+      case 'christmas':
+        return AppVisualTheme.christmas;
+      default:
+        return null;
     }
   }
 
   static ThemeMode? _parseThemeMode(String? raw) {
     switch (raw) {
       case 'dark':
+      case 'christmas':
         return ThemeMode.dark;
       case 'light':
         return ThemeMode.light;

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme_controller.dart';
 import '../../../../core/widgets/floral_decorations.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../../core/widgets/scope_badge.dart';
@@ -269,6 +270,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                 ListView(
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
                   children: [
+                    _AppearanceSelectorCard(),
+                    const SizedBox(height: 12),
                     if (controller.isOffline)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -1192,6 +1195,66 @@ class _ModePillButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AppearanceSelectorCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppThemeController.instance,
+      builder: (context, _) {
+        final current = AppThemeController.instance.visualTheme;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceOf(context),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderOf(context)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    AppColors.isChristmas(context)
+                        ? Icons.park_rounded
+                        : Icons.palette_outlined,
+                    size: 18,
+                    color: AppColors.accentPinkOf(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Aparência do OUR SPACE',
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: AppVisualTheme.values.map((v) {
+                  final selected = current == v;
+                  return ChoiceChip(
+                    key: ValueKey('account_theme_${v.code}'),
+                    label: Text(v.label),
+                    selected: selected,
+                    onSelected: (_) => AppThemeController.instance
+                        .setVisualTheme(v, markPromptSeen: true),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../../core/services/firebase_bootstrap_service.dart';
+import '../../../../core/services/linux_firebase_auth_client.dart';
+import '../../../../core/utils/platform_runtime.dart';
 import '../models/our_ai_attachment_model.dart';
 import '../models/our_ai_message_model.dart';
 import '../models/our_ai_usage_model.dart';
@@ -372,6 +374,9 @@ class EdgeOpenAiGatewayRepository implements OurAiGatewayRepository {
   final Duration respondTimeout;
 
   static Future<String?> _defaultIdTokenProvider() async {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirebaseAuthClient.instance.getValidIdToken();
+    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return null;
     return user.getIdToken();

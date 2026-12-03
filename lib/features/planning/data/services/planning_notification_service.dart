@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
+
+import '../../../../core/utils/platform_runtime.dart';
 
 import '../models/planning_event_model.dart';
 import '../models/planning_task_model.dart';
@@ -124,6 +128,15 @@ class PlanningNotificationService {
       return false;
     }
     _dispatchedNotificationKeys.add(uniqueKey);
+
+    if (isLinuxDesktopRuntime) {
+      try {
+        await Process.run('notify-send', ['-a', 'OUR SPACE', title, body]);
+      } catch (_) {
+        // Fallback silencioso caso notify-send não esteja instalado
+      }
+      return true;
+    }
 
     try {
       await _channel

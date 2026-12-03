@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_theme_controller.dart';
 
 /// Paleta oficial clara e delicada do projeto OUR SPACE
 /// (inspirada na linguagem visual editorial suave, floral e limpa).
@@ -81,53 +82,100 @@ abstract final class AppColors {
   ];
 
   // =========================================================================
-  // HELPERS SENSÍVEIS AO TEMA ATIVO (LIGHT / DARK)
+  // PALETA OFICIAL NATALINA OUR SPACE (#07110E + Esmeralda + Vermelho + Ouro)
+  // =========================================================================
+
+  static const Color christmasBackground = Color(0xFF07110E);
+  static const Color christmasCardSurface = Color(0xFF0E1F1A);
+  static const Color christmasElevatedSurface = Color(0xFF152B24);
+  static const Color christmasBorder = Color(0xFF234238);
+  static const Color christmasTextPrimary = Color(0xFFF8FAFC);
+  static const Color christmasTextSecondary = Color(0xFFCBD5E1);
+  static const Color christmasRed = Color(0xFFE11D48);
+  static const Color christmasEmerald = Color(0xFF10B981);
+  static const Color christmasGold = Color(0xFFF59E0B);
+
+  // =========================================================================
+  // HELPERS SENSÍVEIS AO TEMA ATIVO (LIGHT / DARK / CHRISTMAS)
   // =========================================================================
 
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  static Color backgroundOf(BuildContext context) =>
-      isDark(context) ? darkNavyBackground : softBlushBackground;
+  static bool isChristmas(BuildContext context) =>
+      isDark(context) && AppThemeController.instance.isChristmas;
 
-  static Color surfaceOf(BuildContext context) =>
-      isDark(context) ? darkCardSurface : pureWhite;
+  static Color backgroundOf(BuildContext context) {
+    if (isChristmas(context)) return christmasBackground;
+    return isDark(context) ? darkNavyBackground : softBlushBackground;
+  }
 
-  static Color elevatedSurfaceOf(BuildContext context) =>
-      isDark(context) ? darkElevatedSurface : pureWhite;
+  static Color surfaceOf(BuildContext context) {
+    if (isChristmas(context)) return christmasCardSurface;
+    return isDark(context) ? darkCardSurface : pureWhite;
+  }
 
-  static Color borderOf(BuildContext context) =>
-      isDark(context) ? darkSubtleBorder : subtleBorder;
+  static Color elevatedSurfaceOf(BuildContext context) {
+    if (isChristmas(context)) return christmasElevatedSurface;
+    return isDark(context) ? darkElevatedSurface : pureWhite;
+  }
 
-  static Color textPrimaryOf(BuildContext context) =>
-      isDark(context) ? darkTextPrimary : textPrimary;
+  static Color borderOf(BuildContext context) {
+    if (isChristmas(context)) return christmasBorder;
+    return isDark(context) ? darkSubtleBorder : subtleBorder;
+  }
 
-  static Color textSecondaryOf(BuildContext context) =>
-      isDark(context) ? darkTextSecondary : textSecondary;
+  static Color textPrimaryOf(BuildContext context) {
+    if (isChristmas(context)) return christmasTextPrimary;
+    return isDark(context) ? darkTextPrimary : textPrimary;
+  }
 
-  static Color softBlueOf(BuildContext context) =>
-      isDark(context) ? darkSoftBlue : softBlue;
+  static Color textSecondaryOf(BuildContext context) {
+    if (isChristmas(context)) return christmasTextSecondary;
+    return isDark(context) ? darkTextSecondary : textSecondary;
+  }
 
-  static Color softPinkOf(BuildContext context) =>
-      isDark(context) ? darkSoftPink : pastelPink;
+  static Color accentBlueOf(BuildContext context) =>
+      isChristmas(context) ? christmasEmerald : primaryBlue;
 
-  static Color elevatedBorderOf(BuildContext context) =>
-      isDark(context) ? darkElevatedBorder : subtleBorder;
+  static Color accentPinkOf(BuildContext context) =>
+      isChristmas(context) ? christmasRed : primaryPink;
+
+  static Color softBlueOf(BuildContext context) {
+    if (isChristmas(context)) return christmasEmerald.withValues(alpha: 0.14);
+    return isDark(context) ? darkSoftBlue : softBlue;
+  }
+
+  static Color softPinkOf(BuildContext context) {
+    if (isChristmas(context)) return christmasRed.withValues(alpha: 0.14);
+    return isDark(context) ? darkSoftPink : pastelPink;
+  }
+
+  static Color elevatedBorderOf(BuildContext context) {
+    if (isChristmas(context)) return christmasBorder;
+    return isDark(context) ? darkElevatedBorder : subtleBorder;
+  }
 
   static Color textMutedOf(BuildContext context) =>
       isDark(context) ? darkTextMuted : textSecondary;
 
-  /// Card rosado suave (claro) ou card nível 2 (escuro).
-  static Color softPinkCardOf(BuildContext context) =>
-      isDark(context) ? darkElevatedSurface : softBlushBackground;
+  /// Card rosado suave (claro) ou card nível 2 (escuro/natal).
+  static Color softPinkCardOf(BuildContext context) {
+    if (isChristmas(context)) return christmasElevatedSurface;
+    return isDark(context) ? darkElevatedSurface : softBlushBackground;
+  }
 
-  /// Badge azul translúcido harmonizado com o tema ativo.
-  static Color badgeBlueOf(BuildContext context) =>
-      isDark(context) ? primaryBlue.withValues(alpha: 0.14) : softBlue;
+  /// Badge azul/esmeralda translúcido harmonizado com o tema ativo.
+  static Color badgeBlueOf(BuildContext context) {
+    if (isChristmas(context)) return christmasEmerald.withValues(alpha: 0.16);
+    return isDark(context) ? primaryBlue.withValues(alpha: 0.14) : softBlue;
+  }
 
-  /// Badge rosa translúcido harmonizado com o tema ativo.
-  static Color badgePinkOf(BuildContext context) =>
-      isDark(context) ? primaryPink.withValues(alpha: 0.14) : pastelPink;
+  /// Badge rosa/vermelho translúcido harmonizado com o tema ativo.
+  static Color badgePinkOf(BuildContext context) {
+    if (isChristmas(context)) return christmasRed.withValues(alpha: 0.16);
+    return isDark(context) ? primaryPink.withValues(alpha: 0.14) : pastelPink;
+  }
 
   static List<BoxShadow> cardShadowOf(BuildContext context) =>
       isDark(context) ? darkCardShadow : softCardShadow;

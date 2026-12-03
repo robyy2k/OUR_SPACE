@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -228,9 +229,12 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
                   ),
                 ),
               Expanded(
-                child: messages.isEmpty
-                    ? _buildEmptyState(muted)
-                    : ListView.builder(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 820),
+                    child: messages.isEmpty
+                        ? _buildEmptyState(muted)
+                        : ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                         itemCount: messages.length + (comm.hasMoreHistory ? 1 : 0),
@@ -286,6 +290,8 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
                           );
                         },
                       ),
+                  ),
+                ),
               ),
               _buildComposer(context, isDark, muted),
             ],
@@ -728,23 +734,39 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: TextField(
-                    controller: _inputController,
-                    minLines: 1,
-                    maxLines: 4,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _handleSend(),
-                    decoration: InputDecoration(
-                      hintText: _editingMessage != null
-                          ? 'Editar mensagem...'
-                          : 'Escreva uma mensagem...',
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 820),
+                      child: Focus(
+                        onKeyEvent: (node, event) {
+                          if (event is KeyDownEvent &&
+                              event.logicalKey == LogicalKeyboardKey.enter &&
+                              !HardwareKeyboard.instance.isShiftPressed) {
+                            _handleSend();
+                            return KeyEventResult.handled;
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: TextField(
+                          controller: _inputController,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.newline,
+                          onSubmitted: (_) => _handleSend(),
+                          decoration: InputDecoration(
+                            hintText: _editingMessage != null
+                                ? 'Editar mensagem...'
+                                : 'Escreva uma mensagem...',
+                            isDense: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

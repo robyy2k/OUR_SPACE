@@ -6,8 +6,9 @@ import 'package:our_space/app.dart';
 import 'package:our_space/core/theme/app_colors.dart';
 import 'package:our_space/core/theme/app_theme.dart';
 import 'package:our_space/core/theme/app_theme_controller.dart';
-import 'package:our_space/core/widgets/floral_decorations.dart';
 import 'package:our_space/core/widgets/our_space_logo.dart';
+import 'package:our_space/core/widgets/theme_welcome_dialog.dart';
+import 'package:our_space/core/widgets/floral_decorations.dart';
 import 'package:our_space/features/planning/data/services/encounter_theme_service.dart';
 
 void main() {
@@ -127,6 +128,75 @@ void main() {
       final loaded = await AppThemeController.instance.loadSavedThemeMode();
       expect(loaded, ThemeMode.dark);
       expect(AppThemeController.instance.themeMode, ThemeMode.dark);
+    },
+  );
+
+  test(
+    '5. Persistência dos 3 modos visuais (dark, light, christmas) e tokens natalinos',
+    () async {
+      AppThemeController.instance.setVisualTheme(AppVisualTheme.christmas);
+      expect(AppThemeController.instance.visualTheme, AppVisualTheme.christmas);
+      expect(AppThemeController.instance.isChristmas, isTrue);
+
+      AppThemeController.instance.resetToDefault(clearStorage: false);
+      expect(AppThemeController.instance.isChristmas, isFalse);
+
+      await AppThemeController.instance.loadSavedThemeMode();
+      expect(AppThemeController.instance.visualTheme, AppVisualTheme.christmas);
+      expect(AppThemeController.instance.isChristmas, isTrue);
+      expect(AppTheme.christmasTheme.scaffoldBackgroundColor, AppColors.christmasBackground);
+    },
+  );
+
+  testWidgets(
+    '6. Modal pós-atualização permite escolher tema Natal, marca flag e renderiza logo natalina',
+    (tester) async {
+      AppThemeController.instance.resetToDefault(clearStorage: true);
+      expect(AppThemeController.instance.hasSeenThemePrompt, isFalse);
+
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: AppThemeController.instance,
+          builder: (context, _) {
+            final ctrl = AppThemeController.instance;
+            return MaterialApp(
+              theme: AppTheme.lightTheme,
+              darkTheme: ctrl.isChristmas
+                  ? AppTheme.christmasTheme
+                  : AppTheme.darkTheme,
+              themeMode: ctrl.themeMode,
+              home: Builder(
+                builder: (ctx) => Scaffold(
+                  backgroundColor: AppColors.backgroundOf(ctx),
+                  body: Column(
+                    children: [
+                      const OurSpaceLogo(size: 40),
+                      ElevatedButton(
+                        key: const ValueKey('open_welcome_btn'),
+                        onPressed: () => showThemeWelcomeDialog(ctx),
+                        child: const Text('Abrir'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('open_welcome_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Escolha seu visual'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('theme_option_christmas')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aplicar visual'));
+      await tester.pumpAndSettle();
+
+      expect(AppThemeController.instance.visualTheme, AppVisualTheme.christmas);
+      expect(AppThemeController.instance.hasSeenThemePrompt, isTrue);
+      expect(find.byType(OurSpaceLogo), findsOneWidget);
     },
   );
 }

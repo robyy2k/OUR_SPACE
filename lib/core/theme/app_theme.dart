@@ -260,4 +260,87 @@ abstract final class AppTheme {
       ),
     );
   }
+
+  /// Tema Natalino oficial do OUR SPACE (#07110E + Esmeralda + Vermelho + Ouro).
+  static ThemeData get christmasTheme {
+    final base = darkTheme;
+    const colorScheme = ColorScheme.dark(
+      primary: AppColors.christmasRed,
+      secondary: AppColors.christmasEmerald,
+      tertiary: AppColors.christmasGold,
+      surface: AppColors.christmasBackground,
+      surfaceContainer: AppColors.christmasCardSurface,
+      surfaceContainerHigh: AppColors.christmasElevatedSurface,
+      onPrimary: AppColors.pureWhite,
+      onSecondary: AppColors.pureWhite,
+      onSurface: AppColors.christmasTextPrimary,
+      onSurfaceVariant: AppColors.christmasTextSecondary,
+      outline: AppColors.christmasBorder,
+      outlineVariant: AppColors.christmasBorder,
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: AppColors.christmasBackground,
+      colorScheme: colorScheme,
+      appBarTheme: base.appBarTheme.copyWith(
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          systemNavigationBarColor: AppColors.christmasCardSurface,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.christmasCardSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(
+            color: AppColors.christmasBorder,
+            width: 1,
+          ),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.christmasCardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.christmasCardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+      ),
+      dividerColor: AppColors.christmasBorder,
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.christmasElevatedSurface,
+        selectedColor: AppColors.christmasRed.withValues(alpha: 0.22),
+        labelStyle: const TextStyle(color: AppColors.christmasTextSecondary),
+        side: const BorderSide(color: AppColors.christmasBorder),
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.christmasElevatedSurface,
+        surfaceTintColor: Colors.transparent,
+        textStyle: TextStyle(color: AppColors.christmasTextPrimary),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.christmasElevatedSurface,
+        contentTextStyle: TextStyle(color: AppColors.christmasTextPrimary),
+        actionTextColor: AppColors.christmasGold,
+        behavior: SnackBarBehavior.floating,
+      ),
+      datePickerTheme: const DatePickerThemeData(
+        backgroundColor: AppColors.christmasCardSurface,
+        surfaceTintColor: Colors.transparent,
+        headerForegroundColor: AppColors.christmasTextPrimary,
+      ),
+      timePickerTheme: const TimePickerThemeData(
+        backgroundColor: AppColors.christmasCardSurface,
+      ),
+    );
+  }
 }

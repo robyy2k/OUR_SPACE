@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -674,25 +675,32 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                       isShared: isShared,
                                       viewerName: viewer.displayName,
                                     )
-                                  : ListView.builder(
-                                      controller: _scrollController,
-                                      padding: const EdgeInsets.fromLTRB(
-                                        18,
-                                        6,
-                                        18,
-                                        16,
-                                      ),
-                                      itemCount: messages.length,
-                                      itemBuilder: (context, index) {
-                                        final msg = messages[index];
-                                        final isRetryable =
-                                            ai.failedRetryMessage?.id == msg.id;
-                                          return Padding(
-                                            padding: const EdgeInsets.only(
-                                                bottom: 12),
-                                            child: OurAiMessageBubble(
-                                              message: msg,
-                                              currentViewerUid: viewer.uid,
+                                  : Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 820,
+                                        ),
+                                        child: ListView.builder(
+                                          controller: _scrollController,
+                                          padding: const EdgeInsets.fromLTRB(
+                                            18,
+                                            6,
+                                            18,
+                                            16,
+                                          ),
+                                          itemCount: messages.length,
+                                          itemBuilder: (context, index) {
+                                            final msg = messages[index];
+                                            final isRetryable =
+                                                ai.failedRetryMessage?.id ==
+                                                    msg.id;
+                                            return Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: OurAiMessageBubble(
+                                                message: msg,
+                                                currentViewerUid: viewer.uid,
                                               isSharedThread: isShared,
                                               now: workspace.currentLocalTime,
                                               isRetryableError: isRetryable,
@@ -721,8 +729,10 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                               ),
                                             ),
                                           );
-                                      },
+                                        },
+                                      ),
                                     ),
+                                  ),
                     ),
 
                     // Indicador de resposta da OUR AI
@@ -939,14 +949,28 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                       color: AppColors.borderOf(context),
                                     ),
                                   ),
-                                  child: TextField(
-                                    key: const ValueKey('our_ai_message_input'),
-                                    controller: _inputController,
-                                    enabled: ai.canChat && !ai.isSending,
-                                    minLines: 1,
-                                    maxLines: 3,
-                                    textInputAction: TextInputAction.send,
-                                    onSubmitted: (_) => _handleSubmitted(),
+                                  child: Focus(
+                                    onKeyEvent: (node, event) {
+                                      if (event is KeyDownEvent &&
+                                          event.logicalKey ==
+                                              LogicalKeyboardKey.enter &&
+                                          !HardwareKeyboard
+                                              .instance.isShiftPressed) {
+                                        _handleSubmitted();
+                                        return KeyEventResult.handled;
+                                      }
+                                      return KeyEventResult.ignored;
+                                    },
+                                    child: TextField(
+                                      key: const ValueKey(
+                                        'our_ai_message_input',
+                                      ),
+                                      controller: _inputController,
+                                      enabled: ai.canChat && !ai.isSending,
+                                      minLines: 1,
+                                      maxLines: 3,
+                                      textInputAction: TextInputAction.newline,
+                                      onSubmitted: (_) => _handleSubmitted(),
                                     style: TextStyle(
                                       color: AppColors.textPrimaryOf(context),
                                       fontSize: 13.5,
@@ -970,6 +994,7 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                     ),
                                   ),
                                 ),
+                              ),
                               ),
                               const SizedBox(width: 8),
                               ValueListenableBuilder<TextEditingValue>(

@@ -315,6 +315,33 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
 
+                    "setAppIconVariant" -> {
+                        val variant = call.argument<String>("variant") ?: "default"
+                        val useChristmas = variant == "christmas"
+                        val pm = applicationContext.packageManager
+                        val defaultComp = android.content.ComponentName(
+                            applicationContext,
+                            "$packageName.MainActivity"
+                        )
+                        val christmasComp = android.content.ComponentName(
+                            applicationContext,
+                            "$packageName.MainActivityChristmas"
+                        )
+                        pm.setComponentEnabledSetting(
+                            christmasComp,
+                            if (useChristmas) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                            PackageManager.DONT_KILL_APP
+                        )
+                        pm.setComponentEnabledSetting(
+                            defaultComp,
+                            if (useChristmas) PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                            else PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                            PackageManager.DONT_KILL_APP
+                        )
+                        result.success(true)
+                    }
+
                     else -> result.notImplemented()
                 }
             }

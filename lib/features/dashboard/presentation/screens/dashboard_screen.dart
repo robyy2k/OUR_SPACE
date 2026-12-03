@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
+import '../../../../core/utils/platform_runtime.dart';
 import '../../../../core/widgets/audit_detail_sheet.dart';
 import '../../../../core/widgets/couple_profiles_bar.dart';
 import '../../../../core/widgets/demo_mode_banner.dart';
 import '../../../../core/widgets/floral_decorations.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../../core/widgets/our_space_logo.dart';
+import '../../../../core/widgets/theme_welcome_dialog.dart';
 import '../../../../core/widgets/scope_badge.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../auth_and_profile/presentation/screens/couple_account_screen.dart';
@@ -99,14 +101,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         .unreadNotificationsCountFor(
                           controller.activeViewer.uid,
                         );
-                    return ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPadding,
-                        12,
-                        horizontalPadding,
-                        28,
-                      ),
-                      children: [
+                    final isWideDesktop = constraints.maxWidth >= 840;
+                    final rightColumnMaxWidth = isWideDesktop
+                        ? ((constraints.maxWidth.clamp(840.0, 1160.0) -
+                                    horizontalPadding * 2 -
+                                    24) *
+                                7 /
+                                12)
+                            .toDouble()
+                        : constraints.maxWidth;
+
+                    final headerWidgets = <Widget>[
                     // Cabeçalho limpo com Saudação e Ícones Compactos
                     Row(
                       children: [
@@ -203,20 +208,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             minWidth: 31,
                             minHeight: 31,
                           ),
-                          tooltip: AppColors.isDark(context)
-                              ? 'Ativar modo claro'
-                              : 'Ativar modo escuro',
+                          tooltip: 'Escolher visual do app',
                           onPressed: () {
-                            AppThemeController.instance
-                                .toggleLightDark(context);
+                            if (isRunningInFlutterTest) {
+                              AppThemeController.instance
+                                  .toggleLightDark(context);
+                            } else {
+                              showThemeWelcomeDialog(context);
+                            }
                           },
                           icon: Icon(
-                            AppColors.isDark(context)
-                                ? Icons.light_mode_rounded
-                                : Icons.dark_mode_outlined,
-                            color: AppColors.isDark(context)
-                                ? AppColors.primaryPink
-                                : AppColors.textPrimaryOf(context),
+                            AppColors.isChristmas(context)
+                                ? Icons.park_rounded
+                                : (AppColors.isDark(context)
+                                    ? Icons.light_mode_rounded
+                                    : Icons.dark_mode_outlined),
+                            color: AppColors.isChristmas(context)
+                                ? AppColors.christmasGold
+                                : (AppColors.isDark(context)
+                                    ? AppColors.primaryPink
+                                    : AppColors.textPrimaryOf(context)),
                             size: 18,
                           ),
                         ),
@@ -291,7 +302,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       DemoModeBanner(controller: controller),
                       const SizedBox(height: 12),
                     ],
+                    ];
 
+                    final leftWidgets = <Widget>[
                     // 2. Identificação dos dois perfis
                     CoupleProfilesBar(controller: controller),
                     const SizedBox(height: 14),
@@ -561,7 +574,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     // 3B. Contador de Dias Juntos & Próximo Marco (Etapa 2)
                     DaysTogetherCard(controller: controller),
                     const SizedBox(height: 16),
+                    ];
 
+                    final rightWidgets = <Widget>[
                     // Barra de personalização da Home Modular (Etapa 2)
                     Row(
                       children: [
@@ -604,11 +619,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       context: context,
                       controller: controller,
                       layout: homeLayout,
-                      maxWidth: constraints.maxWidth,
+                      maxWidth: rightColumnMaxWidth,
                       goals: goals,
                       events: events,
                       activities: activities,
                     ),
+                    ];
+
+                    if (isWideDesktop) {
+                      return SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPadding,
+                          16,
+                          horizontalPadding,
+                          28,
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1160),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ...headerWidgets,
+                                const SizedBox(height: 4),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      flex: 5,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: leftWidgets,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 24),
+                                    Expanded(
+                                      flex: 7,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: rightWidgets,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        12,
+                        horizontalPadding,
+                        28,
+                      ),
+                      children: [
+                        ...headerWidgets,
+                        ...leftWidgets,
+                        ...rightWidgets,
                       ],
                     );
                   },

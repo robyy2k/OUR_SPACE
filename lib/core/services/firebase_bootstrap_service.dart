@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -45,6 +47,12 @@ class FirebaseBootstrapService {
 
   /// Inicializa o Firebase utilizando as opções oficiais geradas do `google-services.json`.
   static Future<void> initialize() async {
+    if (!kIsWeb && Platform.isLinux) {
+      _isInitialized = false;
+      _appCheckActivated = false;
+      _initializationError = null;
+      return;
+    }
     try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp(

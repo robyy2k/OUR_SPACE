@@ -20,12 +20,15 @@ class OurSpaceApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: AppThemeController.instance,
       builder: (context, _) {
+        final themeCtrl = AppThemeController.instance;
         return MaterialApp(
           title: 'OUR SPACE',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeModeOverride ?? AppThemeController.instance.themeMode,
+          darkTheme: themeCtrl.isChristmas
+              ? AppTheme.christmasTheme
+              : AppTheme.darkTheme,
+          themeMode: themeModeOverride ?? themeCtrl.themeMode,
           home: MainNavigationShell(controller: controller),
         );
       },

@@ -44,6 +44,8 @@ import '../../features/planning/data/services/schedule_comparison_service.dart';
 import '../../features/planning/data/services/schedule_interpretation_service.dart';
 import '../../features/planning/data/services/schedule_ocr_service.dart';
 import '../services/firebase_bootstrap_service.dart';
+import '../utils/platform_runtime.dart';
+import '../../features/auth_and_profile/data/repositories/linux_rest_couple_auth_repository.dart';
 import 'audited_record.dart';
 import 'visibility_scope.dart';
 
@@ -184,9 +186,11 @@ class CoupleWorkspaceController extends ChangeNotifier {
     ScheduleOcrService? ocrService,
     bool initialShowDemoData = true,
   })  : _repository = repository ??
-            (FirebaseBootstrapService.isInitialized
-                ? FirebaseCoupleAuthRepository()
-                : InMemoryCoupleAuthRepository()),
+            (isLinuxDesktopRuntime
+                ? LinuxRestCoupleAuthRepository()
+                : (FirebaseBootstrapService.isInitialized
+                    ? FirebaseCoupleAuthRepository()
+                    : InMemoryCoupleAuthRepository())),
         _financeRepository = financeRepository ??
             (FirebaseBootstrapService.isInitialized && repository == null
                 ? FirebaseFinanceRepository()
