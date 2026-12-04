@@ -17,6 +17,7 @@ import '../../data/models/partner_guide_model.dart';
 import '../../data/models/pulse_touch_model.dart';
 import '../../data/models/routine_status_model.dart';
 import '../../data/models/shared_list_model.dart';
+import '../../data/models/soundtrack_track_model.dart';
 import '../../data/models/special_date_model.dart';
 import '../../data/models/time_capsule_model.dart';
 import '../../data/models/wishlist_model.dart';
@@ -151,6 +152,7 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<List<PulseTouchEvent>>? _pulseTouchesSub;
   StreamSubscription<Map<String, PartnerRoutineStatus>>? _routineStatusesSub;
   StreamSubscription<List<FlashChallengeModel>>? _flashChallengesSub;
+  StreamSubscription<List<SoundtrackTrackModel>>? _soundtrackSub;
 
   void Function(PulseTouchEvent touch)? onPulseTouchReceived;
   DateTime? _pulseSessionStartedAt;
@@ -158,6 +160,7 @@ class CoupleExperienceController extends ChangeNotifier {
   PulseTouchEvent? _latestPulseTouch;
   final Map<String, PartnerRoutineStatus> _routineStatusByUid = {};
   List<FlashChallengeModel> _flashChallenges = <FlashChallengeModel>[];
+  List<SoundtrackTrackModel> _soundtrackTracks = <SoundtrackTrackModel>[];
 
   PulseTouchEvent? get latestPulseTouch => _latestPulseTouch;
   PartnerRoutineStatus? routineStatusFor(String uid) => _routineStatusByUid[uid];
@@ -165,6 +168,10 @@ class CoupleExperienceController extends ChangeNotifier {
       List.unmodifiable(_flashChallenges);
   int get completedFlashChallengesCount =>
       _flashChallenges.where((c) => c.isCompleted).length;
+  List<SoundtrackTrackModel> get soundtrackTracks =>
+      List.unmodifiable(_soundtrackTracks);
+  SoundtrackTrackModel? get featuredSoundtrackTrack =>
+      _soundtrackTracks.isNotEmpty ? _soundtrackTracks.first : null;
 
   String? get relationshipStartDateIso => _relationshipStartDateIso;
 
@@ -504,6 +511,17 @@ class CoupleExperienceController extends ChangeNotifier {
           onError: (_) {},
         );
       } catch (_) {}
+
+      // Trilha Sonora do Casal (/couples/{coupleId}/soundtrack)
+      try {
+        _soundtrackSub = _repository.watchSoundtrack(coupleId).listen(
+          (tracks) {
+            _soundtrackTracks = tracks;
+            notifyListeners();
+          },
+          onError: (_) {},
+        );
+      } catch (_) {}
     }
 
     notifyListeners();
@@ -529,6 +547,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _pulseTouchesSub?.cancel();
     _routineStatusesSub?.cancel();
     _flashChallengesSub?.cancel();
+    _soundtrackSub?.cancel();
     _specialDatesSub = null;
     _myGuideSub = null;
     _partnerGuideSub = null;
@@ -548,6 +567,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _pulseTouchesSub = null;
     _routineStatusesSub = null;
     _flashChallengesSub = null;
+    _soundtrackSub = null;
   }
 
   // =========================================================================
@@ -657,6 +677,58 @@ class CoupleExperienceController extends ChangeNotifier {
       await _repository.deleteFlashChallenge(
         coupleId: _activeCoupleId!,
         challengeId: challengeId,
+      );
+    }
+  }
+
+  // =========================================================================
+  // TRILHA SONORA DO CASAL (SPOTIFY)
+  // =========================================================================
+
+  Future<SoundtrackTrackModel> addSoundtrackTrack({
+    required String title,
+    required String artist,
+    String? rawSpotifyUrl,
+    String dedicationNote = '',
+    required String addedByUid,
+    required String addedByName,
+    DateTime? now,
+  }) async {
+    final timestamp = now ?? DateTime.now();
+    final track = SoundtrackTrackModel(
+      id: 'track_${timestamp.millisecondsSinceEpoch}',
+      coupleId: _activeCoupleId ?? 'demo_couple',
+      title: title.trim(),
+      artist: artist.trim(),
+      spotifyUrl: SoundtrackTrackModel.buildSpotifyUrl(
+        rawUrl: rawSpotifyUrl,
+        title: title,
+        artist: artist,
+      ),
+      dedicationNote: dedicationNote.trim(),
+      addedByUid: addedByUid,
+      addedByName: addedByName.trim().isNotEmpty ? addedByName.trim() : 'Você',
+      createdAt: timestamp,
+    );
+    _soundtrackTracks = [track, ..._soundtrackTracks];
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveSoundtrackTrack(
+        coupleId: _activeCoupleId!,
+        track: track,
+      );
+    }
+    return track;
+  }
+
+  Future<void> deleteSoundtrackTrack(String trackId) async {
+    _soundtrackTracks =
+        _soundtrackTracks.where((t) => t.id != trackId).toList();
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.deleteSoundtrackTrack(
+        coupleId: _activeCoupleId!,
+        trackId: trackId,
       );
     }
   }

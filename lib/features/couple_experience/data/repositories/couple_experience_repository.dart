@@ -11,6 +11,7 @@ import '../models/open_when_letter_model.dart';
 import '../models/partner_guide_model.dart';
 import '../models/pulse_touch_model.dart';
 import '../models/routine_status_model.dart';
+import '../models/soundtrack_track_model.dart';
 import '../models/special_date_model.dart';
 import '../models/time_capsule_model.dart';
 
@@ -881,6 +882,76 @@ class CoupleExperienceRepository {
         .doc(coupleId)
         .collection('flash_challenges')
         .doc(challengeId)
+        .delete();
+  }
+
+  // =========================================================================
+  // TRILHA SONORA DO CASAL - SPOTIFY (/couples/{coupleId}/soundtrack/{id})
+  // =========================================================================
+
+  Stream<List<SoundtrackTrackModel>> watchSoundtrack(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/soundtrack')
+          .map((docs) {
+        final list = docs
+            .map((d) => SoundtrackTrackModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      });
+    }
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('soundtrack')
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => SoundtrackTrackModel.fromFirestore(d.id, d.data()))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
+  Future<void> saveSoundtrackTrack({
+    required String coupleId,
+    required SoundtrackTrackModel track,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/soundtrack/${track.id}',
+        track.toRestMap(coupleIdOverride: coupleId),
+      );
+      return;
+    }
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('soundtrack')
+        .doc(track.id)
+        .set(
+          track.toFirestoreMap(coupleIdOverride: coupleId),
+          SetOptions(merge: false),
+        );
+  }
+
+  Future<void> deleteSoundtrackTrack({
+    required String coupleId,
+    required String trackId,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/soundtrack/$trackId',
+      );
+      return;
+    }
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('soundtrack')
+        .doc(trackId)
         .delete();
   }
 }

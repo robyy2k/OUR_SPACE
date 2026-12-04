@@ -273,6 +273,44 @@ service cloud.firestore {
         && request.resource.data.routineUpdatedAt is timestamp;
     }
 
+    function isValidSoundtrackTrack(coupleId, trackId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'coupleId',
+          'title',
+          'artist',
+          'spotifyUrl',
+          'dedicationNote',
+          'addedByUid',
+          'addedByName',
+          'createdAt'
+        ])
+        && request.resource.data.id is string
+        && request.resource.data.id == trackId
+        && request.resource.data.id.size() >= 1
+        && request.resource.data.id.size() <= 128
+        && request.resource.data.coupleId is string
+        && request.resource.data.coupleId == coupleId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.artist is string
+        && request.resource.data.artist.size() >= 1
+        && request.resource.data.artist.size() <= 120
+        && request.resource.data.spotifyUrl is string
+        && request.resource.data.spotifyUrl.size() >= 1
+        && request.resource.data.spotifyUrl.size() <= 500
+        && request.resource.data.dedicationNote is string
+        && request.resource.data.dedicationNote.size() <= 240
+        && request.resource.data.addedByUid is string
+        && request.resource.data.addedByUid.size() >= 1
+        && request.resource.data.addedByUid.size() <= 128
+        && request.resource.data.addedByName is string
+        && request.resource.data.addedByName.size() >= 1
+        && request.resource.data.addedByName.size() <= 80
+        && request.resource.data.createdAt is timestamp;
+    }
+
     // =========================================================================
     // 1. USERS (/users/{userId})
     // =========================================================================
@@ -2755,6 +2793,26 @@ service cloud.firestore {
 
         allow update: if isCoupleMember(coupleId)
           && isValidCoupleMemberRoutineUpdate(memberId);
+      }
+
+      // =======================================================================
+      // TRILHA SONORA DO CASAL (/couples/{coupleId}/soundtrack/{trackId})
+      // =======================================================================
+      match /soundtrack/{trackId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && isValidSoundtrackTrack(coupleId, trackId)
+          && request.resource.data.addedByUid == request.auth.uid;
+
+        allow update: if isCoupleMember(coupleId)
+          && isValidSoundtrackTrack(coupleId, trackId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.coupleId == resource.data.coupleId
+          && request.resource.data.addedByUid == resource.data.addedByUid
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if isCoupleMember(coupleId);
       }
     }
 

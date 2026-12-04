@@ -18,6 +18,7 @@ import 'package:our_space/features/couple_experience/data/models/daily_vibe_mode
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
 import 'package:our_space/features/couple_experience/data/models/partner_guide_model.dart';
 import 'package:our_space/features/couple_experience/data/models/shared_list_model.dart';
+import 'package:our_space/features/couple_experience/data/models/soundtrack_track_model.dart';
 import 'package:our_space/features/couple_experience/data/models/special_date_model.dart';
 import 'package:our_space/features/couple_experience/data/models/wishlist_model.dart';
 import 'package:our_space/features/couple_experience/data/repositories/activities_repository.dart';
@@ -1148,6 +1149,117 @@ void main() {
       },
     );
   });
+
+  group('Etapa 2 — 7. Trilha Sonora de Vocês (Spotify)', () {
+    test('normaliza URL do Spotify e converte para URI nativa spotify:', () {
+      expect(
+        SoundtrackTrackModel.buildSpotifyUrl(
+          rawUrl: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc',
+          title: 'Never Gonna Give You Up',
+          artist: 'Rick Astley',
+        ),
+        'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc',
+      );
+
+      expect(
+        SoundtrackTrackModel.buildSpotifyUrl(
+          rawUrl: 'spotify:track:4uLU6hMCjMI75M1A2tKUQC',
+          title: 'Never Gonna Give You Up',
+          artist: 'Rick Astley',
+        ),
+        'spotify:track:4uLU6hMCjMI75M1A2tKUQC',
+      );
+
+      expect(
+        SoundtrackTrackModel.buildSpotifyUrl(
+          rawUrl: '',
+          title: 'Ainda Bem',
+          artist: 'Marisa Monte',
+        ),
+        'https://open.spotify.com/search/Ainda%20Bem%20Marisa%20Monte',
+      );
+
+      expect(
+        SoundtrackTrackModel.toNativeSpotifyUri(
+          'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=xyz',
+        )?.toString(),
+        'spotify:track:4uLU6hMCjMI75M1A2tKUQC',
+      );
+
+      expect(
+        SoundtrackTrackModel.toNativeSpotifyUri(
+          'https://open.spotify.com/search/Ainda%20Bem',
+        )?.toString(),
+        'spotify:search:Ainda%20Bem',
+      );
+
+      expect(
+        SoundtrackTrackModel.toNativeSpotifyUri('https://example.com/music'),
+        isNull,
+      );
+    });
+
+    test('adiciona, destaca e remove faixas na Trilha Sonora em modo preview e autenticado', () async {
+      final bus = _FakeCoupleFirestoreBus();
+      addTearDown(bus.dispose);
+
+      final exp = CoupleExperienceController(
+        repository: _FakeCoupleExperienceRepo(bus),
+        memoriesRepository: _FakeMemoriesRepo(bus),
+        listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+        activitiesRepository: _FakeActivitiesRepo(),
+      );
+      addTearDown(exp.dispose);
+
+      exp.bindAuthenticatedSession(
+        userUid: 'uid_roberth',
+        coupleId: 'couple_soundtrack_1',
+        partnerUid: 'uid_juciele',
+        coupleRelationshipStartDate: '2023-05-10',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(exp.soundtrackTracks, isEmpty);
+      expect(exp.featuredSoundtrackTrack, isNull);
+
+      final first = await exp.addSoundtrackTrack(
+        title: 'Ainda Bem',
+        artist: 'Marisa Monte',
+        dedicationNote: 'Nossa música de domingo',
+        addedByUid: 'uid_roberth',
+        addedByName: 'Roberth',
+        now: DateTime(2026, 12, 4, 20, 0),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(exp.soundtrackTracks, hasLength(1));
+      expect(exp.featuredSoundtrackTrack?.id, first.id);
+      expect(
+        first.spotifyUrl,
+        'https://open.spotify.com/search/Ainda%20Bem%20Marisa%20Monte',
+      );
+
+      final second = await exp.addSoundtrackTrack(
+        title: 'Partilhar',
+        artist: 'Rubel',
+        rawSpotifyUrl: 'https://open.spotify.com/track/1234567890abcdef',
+        dedicationNote: 'Para nossa próxima viagem',
+        addedByUid: 'uid_juciele',
+        addedByName: 'Juciele',
+        now: DateTime(2026, 12, 4, 21, 0),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(exp.soundtrackTracks, hasLength(2));
+      expect(exp.featuredSoundtrackTrack?.id, second.id);
+
+      await exp.deleteSoundtrackTrack(second.id);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(exp.soundtrackTracks, hasLength(1));
+      expect(exp.featuredSoundtrackTrack?.id, first.id);
+    });
+  });
 }
 
 Future<Uint8List> _buildTestPhotoPng(int width, int height) async {
@@ -1182,6 +1294,7 @@ class _FakeCoupleFirestoreBus {
   final Map<String, Map<String, dynamic>> memoriesById = {};
   final Map<String, Map<String, dynamic>> dailyQuestionsByDate = {};
   final Map<String, Map<String, dynamic>> dailyVibesByUid = {};
+  final Map<String, Map<String, dynamic>> soundtrackById = {};
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool failWrites = false;
 
@@ -1349,6 +1462,47 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
       'updatedBy': actorUid,
       'updatedAt': session.updatedAt.toIso8601String(),
     };
+    bus.notify();
+  }
+
+  @override
+  Stream<List<SoundtrackTrackModel>> watchSoundtrack(String coupleId) {
+    List<SoundtrackTrackModel> current() {
+      final list = bus.soundtrackById.entries
+          .map((e) => SoundtrackTrackModel.fromFirestore(e.key, e.value))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    }
+
+    return Stream<List<SoundtrackTrackModel>>.multi((ctrl) {
+      ctrl.add(current());
+      final sub = bus.onChanged.listen((_) => ctrl.add(current()));
+      ctrl.onCancel = sub.cancel;
+    });
+  }
+
+  @override
+  Future<void> saveSoundtrackTrack({
+    required String coupleId,
+    required SoundtrackTrackModel track,
+  }) async {
+    if (bus.failWrites) {
+      throw StateError('Permissão negada simulada ao salvar trilha sonora.');
+    }
+    bus.soundtrackById[track.id] = track.toRestMap(coupleIdOverride: coupleId);
+    bus.notify();
+  }
+
+  @override
+  Future<void> deleteSoundtrackTrack({
+    required String coupleId,
+    required String trackId,
+  }) async {
+    if (bus.failWrites) {
+      throw StateError('Permissão negada simulada ao remover trilha sonora.');
+    }
+    bus.soundtrackById.remove(trackId);
     bus.notify();
   }
 }

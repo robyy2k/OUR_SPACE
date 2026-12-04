@@ -19,6 +19,7 @@ import '../../../communication/presentation/screens/notifications_center_screen.
 import '../../../couple_experience/data/models/daily_vibe_model.dart';
 import '../../../couple_experience/data/models/routine_status_model.dart';
 import '../../../couple_experience/presentation/widgets/flash_challenge_card.dart';
+import '../../../couple_experience/presentation/widgets/soundtrack_card.dart';
 import '../../../couple_experience/data/models/home_layout_config_model.dart';
 import '../../../couple_experience/presentation/screens/experiences_and_activities_screen.dart';
 import '../../../couple_experience/presentation/screens/memories_and_timeline_screen.dart';
@@ -614,6 +615,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     DaysTogetherCard(controller: controller),
                     const SizedBox(height: 12),
                     FlashChallengeCard(controller: controller),
+                    const SizedBox(height: 12),
+                    SoundtrackCard(controller: controller),
                     const SizedBox(height: 16),
                     ];
 

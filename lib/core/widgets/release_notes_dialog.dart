@@ -62,6 +62,13 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                   child: SingleChildScrollView(
                     child: Column(
                       children: [
+                        const _ReleaseItemRow(
+                          emoji: '🎵',
+                          title: 'Trilha Sonora de Vocês (Spotify)',
+                          description:
+                              'Fixe a música do momento com dedicatória e abra direto no Spotify com 1 toque.',
+                          accent: AppColors.christmasEmerald,
+                        ),
                         _ReleaseItemRow(
                           emoji: '💓',
                           title: 'Toque Fantasma ("Pensando em Você")',

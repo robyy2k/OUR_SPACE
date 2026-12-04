@@ -1,0 +1,126 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Faixa musical da "Trilha Sonora de Vocês" (`/couples/{coupleId}/soundtrack/{trackId}`).
+class SoundtrackTrackModel {
+  const SoundtrackTrackModel({
+    required this.id,
+    required this.coupleId,
+    required this.title,
+    required this.artist,
+    required this.spotifyUrl,
+    this.dedicationNote = '',
+    required this.addedByUid,
+    required this.addedByName,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String coupleId;
+  final String title;
+  final String artist;
+  final String spotifyUrl;
+  final String dedicationNote;
+  final String addedByUid;
+  final String addedByName;
+  final DateTime createdAt;
+
+  /// Normaliza um link/URI do Spotify ou gera busca automática pelo título + artista.
+  static String buildSpotifyUrl({
+    String? rawUrl,
+    required String title,
+    required String artist,
+  }) {
+    final trimmed = rawUrl?.trim() ?? '';
+    if (trimmed.startsWith('https://open.spotify.com/') ||
+        trimmed.startsWith('http://open.spotify.com/') ||
+        trimmed.startsWith('spotify:')) {
+      return trimmed;
+    }
+    final query = Uri.encodeComponent('${title.trim()} ${artist.trim()}'.trim());
+    return 'https://open.spotify.com/search/$query';
+  }
+
+  /// Converte link `https://open.spotify.com/...` para URI nativa `spotify:...`.
+  static Uri? toNativeSpotifyUri(String url) {
+    final trimmed = url.trim();
+    if (trimmed.startsWith('spotify:')) {
+      return Uri.tryParse(trimmed);
+    }
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null || !parsed.host.contains('spotify.com')) return null;
+    final segments = parsed.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (segments.length >= 2) {
+      final kind = segments[0];
+      final value = segments[1];
+      if (kind == 'track' ||
+          kind == 'album' ||
+          kind == 'playlist' ||
+          kind == 'artist' ||
+          kind == 'episode' ||
+          kind == 'show') {
+        return Uri.parse('spotify:$kind:$value');
+      }
+      if (kind == 'search') {
+        return Uri.parse('spotify:search:$value');
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic> toFirestoreMap({String? coupleIdOverride}) {
+    return {
+      'id': id,
+      'coupleId': coupleIdOverride ?? coupleId,
+      'title': title.trim(),
+      'artist': artist.trim(),
+      'spotifyUrl': spotifyUrl.trim(),
+      'dedicationNote': dedicationNote.trim(),
+      'addedByUid': addedByUid,
+      'addedByName': addedByName.trim(),
+      'createdAt': Timestamp.fromDate(createdAt),
+    };
+  }
+
+  Map<String, dynamic> toRestMap({String? coupleIdOverride}) {
+    return {
+      'id': id,
+      'coupleId': coupleIdOverride ?? coupleId,
+      'title': title.trim(),
+      'artist': artist.trim(),
+      'spotifyUrl': spotifyUrl.trim(),
+      'dedicationNote': dedicationNote.trim(),
+      'addedByUid': addedByUid,
+      'addedByName': addedByName.trim(),
+      'createdAt': createdAt,
+    };
+  }
+
+  factory SoundtrackTrackModel.fromFirestore(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    final rawCreated = data['createdAt'];
+    DateTime createdAt;
+    if (rawCreated is DateTime) {
+      createdAt = rawCreated;
+    } else if (rawCreated is Timestamp) {
+      createdAt = rawCreated.toDate();
+    } else if (rawCreated is String) {
+      createdAt = DateTime.tryParse(rawCreated) ?? DateTime.now();
+    } else {
+      createdAt = DateTime.now();
+    }
+
+    return SoundtrackTrackModel(
+      id: (data['id'] as String?) ?? id,
+      coupleId: (data['coupleId'] as String?) ?? '',
+      title: (data['title'] as String?) ?? '',
+      artist: (data['artist'] as String?) ?? '',
+      spotifyUrl: (data['spotifyUrl'] as String?) ?? '',
+      dedicationNote: (data['dedicationNote'] as String?) ?? '',
+      addedByUid: (data['addedByUid'] as String?) ?? '',
+      addedByName: (data['addedByName'] as String?) ?? 'Seu par',
+      createdAt: createdAt,
+    );
+  }
+}

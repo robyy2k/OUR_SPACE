@@ -61,8 +61,10 @@ class AppThemeController extends ChangeNotifier {
     bool? promptSeen;
     bool? releaseNotesSeen;
 
-    // 1. Tenta ler das SharedPreferences nativas do Android
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    // 1. Tenta ler das SharedPreferences nativas do Android (pula em testes com override)
+    if (!kIsWeb &&
+        storageDirectoryOverride == null &&
+        defaultTargetPlatform == TargetPlatform.android) {
       try {
         final res = await _nativeChannel.invokeMethod<dynamic>(
           'readThemePreference',
