@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/christmas_accents.dart';
+import '../controllers/couple_experience_controller.dart';
 import 'sync_level_sheet.dart';
 
 /// Card interativo de Desafios Relâmpago (24h) do casal.
@@ -26,6 +27,9 @@ class FlashChallengeCard extends StatelessWidget {
             .toList();
         final current = active.isNotEmpty ? active.first : null;
         final level = exp.syncLevel;
+        final completedToday = exp.flashChallengesCompletedTodayCount(now: now);
+        final reachedDailyLimit =
+            completedToday >= CoupleExperienceController.maxFlashChallengesPerDay;
 
         return Container(
           key: const ValueKey('flash_challenge_card'),
@@ -99,18 +103,53 @@ class FlashChallengeCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text(
-                      '${level.title} • Toque para ver o Mapa de Níveis',
-                      style: TextStyle(
-                        color: AppColors.textSecondaryOf(context),
-                        fontSize: 10.5,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${level.title} • Toque para ver o Mapa de Níveis',
+                            style: TextStyle(
+                              color: AppColors.textSecondaryOf(context),
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          key: const ValueKey('flash_daily_count_badge'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.badgePinkOf(context),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Hoje: $completedToday/3 concluídos',
+                            style: TextStyle(
+                              color: AppColors.accentPinkOf(context),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
-              if (current == null)
+              if (reachedDailyLimit)
+                Text(
+                  'Limite diário de 3 desafios atingido! Voltem amanhã para ganhar mais pontos.',
+                  key: const ValueKey('flash_daily_limit_msg'),
+                  style: TextStyle(
+                    color: AppColors.accentPinkOf(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
+              else if (current == null)
                 Text(
                   'Nenhum desafio ativo no momento. Sorteie ou crie uma missão rápida de 24h!',
                   style: TextStyle(
@@ -147,17 +186,30 @@ class FlashChallengeCard extends StatelessWidget {
                       child: FilledButton.tonalIcon(
                         key: const ValueKey('complete_flash_challenge_btn'),
                         onPressed: () async {
-                          await exp.completeFlashChallenge(
-                            challengeId: current.id,
-                            actorUid: controller.activeViewer.uid,
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content:
-                                    Text('Desafio concluído! +10 pts de sintonia ✨'),
-                              ),
+                          try {
+                            await exp.completeFlashChallenge(
+                              challengeId: current.id,
+                              actorUid: controller.activeViewer.uid,
                             );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Desafio concluído! +10 pts de sintonia ✨',
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    e.toString().replaceFirst('Bad state: ', ''),
+                                  ),
+                                ),
+                              );
+                            }
                           }
                         },
                         icon: const Icon(Icons.check_circle_outline_rounded,
@@ -167,20 +219,24 @@ class FlashChallengeCard extends StatelessWidget {
                     ),
                   OutlinedButton.icon(
                     key: const ValueKey('draw_flash_challenge_btn'),
-                    onPressed: () => exp.createFlashChallenge(
-                      actorUid: controller.activeViewer.uid,
-                    ),
+                    onPressed: reachedDailyLimit
+                        ? null
+                        : () => exp.createFlashChallenge(
+                              actorUid: controller.activeViewer.uid,
+                            ),
                     icon: const Icon(Icons.casino_outlined, size: 16),
                     label: Text(
                       current == null ? 'Sortear Missão' : 'Nova Missão',
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () => _showCustomChallengeDialog(
-                      context,
-                      exp,
-                      controller.activeViewer.uid,
-                    ),
+                    onPressed: reachedDailyLimit
+                        ? null
+                        : () => _showCustomChallengeDialog(
+                              context,
+                              exp,
+                              controller.activeViewer.uid,
+                            ),
                     icon: const Icon(Icons.edit_outlined, size: 15),
                     label: const Text('Personalizar'),
                   ),

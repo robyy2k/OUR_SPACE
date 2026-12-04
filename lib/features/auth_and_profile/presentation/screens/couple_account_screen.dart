@@ -1109,15 +1109,35 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
           const SizedBox(height: 8),
           for (final member in controller.coupleMembers)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.verified_user_rounded,
-                    size: 16,
-                    color: member.partnerTheme == 'blue'
-                        ? AppColors.primaryBlue
-                        : AppColors.primaryPink,
+                  CoupleAvatarWidget(
+                    cacheKey: 'space_member_${member.userId}',
+                    initials: member.displayName.trim().isNotEmpty
+                        ? member.displayName
+                            .trim()
+                            .substring(
+                              0,
+                              member.displayName.trim().length.clamp(1, 2),
+                            )
+                            .toUpperCase()
+                        : 'OS',
+                    avatarBase64: (member.avatarBase64 != null &&
+                            member.avatarBase64!.trim().isNotEmpty)
+                        ? member.avatarBase64
+                        : (member.userId == controller.currentUser?.uid
+                            ? controller.currentUser?.avatarBase64
+                            : (controller.partnerUserProfile?.uid == member.userId
+                                ? controller.partnerUserProfile?.avatarBase64
+                                : null)),
+                    radius: 14,
+                    isBlueTheme: member.partnerTheme == 'blue',
+                    showLuminousFrame: controller
+                        .coupleExperienceController
+                        .syncLevel
+                        .hasAvatarFrames,
+                    fontSize: 10,
                   ),
                   const SizedBox(width: 8),
                   Expanded(

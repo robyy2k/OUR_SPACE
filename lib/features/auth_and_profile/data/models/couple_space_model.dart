@@ -13,6 +13,9 @@ class CoupleSpaceModel {
     required this.status,
     this.nextJointDayOff,
     this.relationshipStartDate,
+    this.syncPoints,
+    this.availableSyncPoints,
+    this.pointsRebasedTo40v132 = false,
     required this.createdBy,
     required this.createdAt,
     required this.updatedBy,
@@ -28,6 +31,9 @@ class CoupleSpaceModel {
   final String status; // 'waiting_partner' ou 'complete'
   final String? nextJointDayOff;
   final String? relationshipStartDate; // YYYY-MM-DD (data civil, sem fuso)
+  final int? syncPoints;
+  final int? availableSyncPoints;
+  final bool pointsRebasedTo40v132;
   final String createdBy;
   final DateTime createdAt;
   final String updatedBy;
@@ -99,6 +105,9 @@ class CoupleSpaceModel {
       status: data['status'] as String? ?? 'waiting_partner',
       nextJointDayOff: data['nextJointDayOff'] as String?,
       relationshipStartDate: data['relationshipStartDate'] as String?,
+      syncPoints: (data['syncPoints'] as num?)?.toInt(),
+      availableSyncPoints: (data['availableSyncPoints'] as num?)?.toInt(),
+      pointsRebasedTo40v132: data['pointsRebasedTo40_v132'] as bool? ?? false,
       createdBy: data['createdBy'] as String? ?? '',
       createdAt: _parseDate(data['createdAt']),
       updatedBy: data['updatedBy'] as String? ?? '',

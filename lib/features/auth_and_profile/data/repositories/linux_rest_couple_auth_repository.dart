@@ -393,6 +393,27 @@ class LinuxRestCoupleAuthRepository implements CoupleAuthRepository {
   }
 
   @override
+  Stream<UserProfileModel?> watchUserProfileById(String uid) async* {
+    if (uid.trim().isEmpty) {
+      yield null;
+      return;
+    }
+    Future<UserProfileModel?> fetch() async {
+      try {
+        final data = await _db.getDocument('users/$uid');
+        return data == null ? null : UserProfileModel.fromFirestore(data);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    yield await fetch();
+    await for (final _ in Stream<void>.periodic(const Duration(seconds: 8))) {
+      yield await fetch();
+    }
+  }
+
+  @override
   Stream<List<CoupleMemberModel>> watchCoupleMembers(String coupleId) =>
       _db.watchCollection('couples/$coupleId/members').map(
             (docs) => docs.map(CoupleMemberModel.fromFirestore).toList(),

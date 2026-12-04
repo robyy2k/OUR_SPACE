@@ -39,6 +39,10 @@ class _PinnedDeviceAuthRepository implements CoupleAuthRepository {
     yield* _localAuthController.stream;
   }
 
+  @override
+  Stream<UserProfileModel?> watchUserProfileById(String uid) =>
+      _shared.watchUserProfileById(uid);
+
   void setSessionUser(UserProfileModel? user) {
     _localUser = user;
     if (!_localAuthController.isClosed) {

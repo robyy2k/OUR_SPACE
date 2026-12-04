@@ -14,6 +14,7 @@ import 'package:our_space/core/theme/app_theme_controller.dart';
 import 'package:our_space/core/utils/image_sync_codec.dart';
 import 'package:our_space/core/widgets/christmas_accents.dart';
 import 'package:our_space/core/widgets/couple_avatar_widget.dart';
+import 'package:our_space/features/auth_and_profile/data/repositories/couple_auth_repository.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_activity_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_memory_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_task_model.dart';
@@ -37,6 +38,7 @@ import 'package:our_space/features/couple_experience/presentation/controllers/co
 import 'package:our_space/features/couple_experience/presentation/screens/memories_and_timeline_screen.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/partner_guide_screen.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/sync_levels_screen.dart';
+import 'package:our_space/features/couple_experience/presentation/widgets/flash_challenge_card.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
 import 'package:our_space/features/our_ai/data/repositories/our_ai_gateway_repository.dart';
 import 'package:our_space/features/our_ai/data/services/our_ai_tool_dispatcher_service.dart';
@@ -1579,10 +1581,10 @@ void main() {
 
   group('Etapa 2 — 11. Economia Dual, +25 pts Pergunta do Dia e Árvore Evolutiva', () {
     test('Pergunta do Dia rende +25 pts ao ser respondida pelos dois e loja desconta apenas availableSyncPoints', () async {
-      expect(kCoupleTreeCatalog.length, greaterThanOrEqualTo(35));
+      expect(kCoupleTreeCatalog.length, 54);
       expect(
         kCoupleTreeCatalog.where((i) => i.isChristmasItem).length,
-        15,
+        greaterThanOrEqualTo(15),
       );
 
       final bus = _FakeCoupleFirestoreBus();
@@ -1604,7 +1606,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      // 1o parceiro responde -> 0 pts ainda
+      // 1o parceiro responde -> mantém 40 pts iniciais
       final firstAns = await exp.submitDailyQuestionAnswer(
         actorUid: 'uid_a',
         actorName: 'Roberth',
@@ -1614,9 +1616,15 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       expect(firstAns.pointsAwarded, isFalse);
-      expect(exp.syncPoints, 0);
+      expect(exp.syncPoints, 40);
 
-      // 2o parceiro responde -> +25 pts
+      // Bloqueia compra de item Nível 2 enquanto está no Nível 1 (40 pts)
+      final lvl2Item =
+          kCoupleTreeCatalog.firstWhere((i) => i.id == 'species_cherry');
+      final blocked = await exp.buyTreeItem(lvl2Item, actorUid: 'uid_a');
+      expect(blocked, isFalse);
+
+      // 2o parceiro responde -> +25 pts (40 + 25 = 65 pts, Nível 2!)
       final secondAns = await exp.submitDailyQuestionAnswer(
         actorUid: 'uid_b',
         actorName: 'Juciele',
@@ -1626,26 +1634,20 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       expect(secondAns.pointsAwarded, isTrue);
-      expect(exp.syncPoints, 25);
-      expect(exp.availableSyncPoints, 25);
+      expect(exp.syncPoints, 65);
+      expect(exp.availableSyncPoints, 65);
 
-      // Bloqueia compra de item Nível 2 enquanto está no Nível 1
-      final lvl2Item =
-          kCoupleTreeCatalog.firstWhere((i) => i.id == 'xmas_snow_branches');
-      final blocked = await exp.buyTreeItem(lvl2Item, actorUid: 'uid_a');
-      expect(blocked, isFalse);
-
-      // Compra item Nível 1 (20 pts) -> syncPoints permanece 25, availableSyncPoints cai para 5
+      // Compra item Nível 1 (20 pts) -> syncPoints permanece 65, availableSyncPoints cai para 45
       final pineItem =
-          kCoupleTreeCatalog.firstWhere((i) => i.id == 'xmas_pine_tree');
+          kCoupleTreeCatalog.firstWhere((i) => i.id == 'species_xmas_pine');
       final bought = await exp.buyTreeItem(pineItem, actorUid: 'uid_a');
       expect(bought, isTrue);
-      expect(exp.syncPoints, 25);
-      expect(exp.availableSyncPoints, 5);
-      expect(exp.treeCustomization.isEquipped('xmas_pine_tree'), isTrue);
+      expect(exp.syncPoints, 65);
+      expect(exp.availableSyncPoints, 45);
+      expect(exp.treeCustomization.isEquipped('species_xmas_pine'), isTrue);
     });
 
-    testWidgets('SyncLevelsScreen exibe Árvore Evolutiva, saldo e abas da loja', (tester) async {
+    testWidgets('SyncLevelsScreen exibe Árvore Ilustrada, 6 camadas, prévia ao vivo e miniaturas vetoriais', (tester) async {
       final ws = CoupleWorkspaceController();
 
       await tester.pumpWidget(
@@ -1659,10 +1661,150 @@ void main() {
       expect(find.text('Níveis & Árvore do Casal'), findsOneWidget);
       expect(find.byKey(const ValueKey('couple_tree_stage')), findsOneWidget);
       expect(find.byKey(const ValueKey('wallet_available_points')), findsOneWidget);
-      expect(find.text('Natal 🎄'), findsOneWidget);
+      expect(find.text('Céu & Atmosfera'), findsOneWidget);
+      expect(find.text('Tronco & Copa'), findsOneWidget);
+
+      final pineFinder = find.byKey(const ValueKey('tree_item_species_xmas_pine'));
+      await tester.scrollUntilVisible(
+        pineFinder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
       expect(find.text('Pinheiro Clássico Natalino'), findsOneWidget);
 
+      await tester.tap(pineFinder);
+      await tester.pump();
+      final previewBannerFinder = find.byKey(
+        const ValueKey('tree_live_preview_banner'),
+      );
+      await tester.scrollUntilVisible(
+        previewBannerFinder,
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      expect(previewBannerFinder, findsOneWidget);
+
       await tester.pumpWidget(const SizedBox.shrink());
+      ws.dispose();
+    });
+  });
+
+  group('Etapa 2 — 12. Limite Diário de 3 Desafios e Avatar do Parceiro', () {
+    test('bloqueia 4o desafio no mesmo dia e libera na virada do dia', () async {
+      final exp = CoupleExperienceController();
+      addTearDown(exp.dispose);
+
+      final day1 = DateTime(2026, 12, 4, 14, 0);
+      for (var i = 0; i < 3; i++) {
+        final c = await exp.createFlashChallenge(
+          actorUid: 'uid_a',
+          customTitle: 'Missão $i',
+          now: day1.add(Duration(minutes: i)),
+        );
+        await exp.completeFlashChallenge(
+          challengeId: c.id,
+          actorUid: 'uid_a',
+          now: day1.add(Duration(minutes: i, seconds: 30)),
+        );
+      }
+
+      expect(exp.flashChallengesCompletedTodayCount(now: day1), 3);
+      expect(exp.canCreateFlashChallengeToday(now: day1), isFalse);
+      expect(exp.syncPoints, 70);
+
+      await expectLater(
+        () => exp.createFlashChallenge(actorUid: 'uid_a', now: day1),
+        throwsA(isA<StateError>()),
+      );
+
+      // Na virada do dia (00:00 do dia seguinte), volta a permitir!
+      final day2 = DateTime(2026, 12, 5, 0, 5);
+      expect(exp.flashChallengesCompletedTodayCount(now: day2), 0);
+      expect(exp.canCreateFlashChallengeToday(now: day2), isTrue);
+      final nextChallenge =
+          await exp.createFlashChallenge(actorUid: 'uid_a', now: day2);
+      expect(nextChallenge.title, isNotEmpty);
+    });
+
+    testWidgets('FlashChallengeCard exibe Hoje: X/3 concluídos e bloqueia ao atingir 3/3', (tester) async {
+      final ws = CoupleWorkspaceController();
+      final now = DateTime.now();
+      for (var i = 0; i < 3; i++) {
+        final c = await ws.coupleExperienceController.createFlashChallenge(
+          actorUid: ws.activeViewer.uid,
+          customTitle: 'Desafio $i',
+          now: now.add(Duration(milliseconds: i)),
+        );
+        await ws.coupleExperienceController.completeFlashChallenge(
+          challengeId: c.id,
+          actorUid: ws.activeViewer.uid,
+          now: now.add(Duration(milliseconds: i + 10)),
+        );
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: FlashChallengeCard(controller: ws),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Hoje: 3/3 concluídos'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('flash_daily_limit_msg')),
+        findsOneWidget,
+      );
+      final btn = tester.widget<OutlinedButton>(
+        find.byKey(const ValueKey('draw_flash_challenge_btn')),
+      );
+      expect(btn.onPressed, isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      ws.dispose();
+    });
+
+    test('CoupleWorkspaceController sincroniza avatarBase64 do parceiro via /users/{uid}', () async {
+      final repo = InMemoryCoupleAuthRepository();
+
+      await repo.signUp(
+        displayName: 'Roberth',
+        email: 'roberth@ourspace.app',
+        password: 'Password#123',
+        partnerTheme: 'blue',
+      );
+      final space = await repo.createCoupleSpace(spaceName: 'Nosso Espaço');
+      final invite = await repo.generateInviteCode();
+
+      await repo.signOut();
+      await repo.signUp(
+        displayName: 'Juciele',
+        email: 'juciele@ourspace.app',
+        password: 'Password#123',
+        partnerTheme: 'pink',
+      );
+      await repo.joinCoupleWithInvite(inviteCode: invite.code);
+      await repo.updateAvatarBase64('fake_partner_avatar_b64');
+
+      // Roberth loga e deve enxergar avatarBase64 da Juciele via watchUserProfileById
+      await repo.signOut();
+      await repo.signIn(
+        email: 'roberth@ourspace.app',
+        password: 'Password#123',
+      );
+
+      final ws = CoupleWorkspaceController(repository: repo);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(ws.coupleSpace?.coupleId, space.coupleId);
+      expect(ws.otherPartnerProfile.displayName, 'Juciele');
+      expect(ws.otherPartnerProfile.avatarBase64, 'fake_partner_avatar_b64');
+      expect(ws.pinkPartnerProfile.avatarBase64, 'fake_partner_avatar_b64');
+
       ws.dispose();
     });
   });
@@ -1937,6 +2079,16 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
     bus.treeCustomization = tree;
     bus.notify();
   }
+
+  @override
+  Future<void> rebaseCouplePointsTo40(String coupleId) async {}
+
+  @override
+  Future<void> saveCouplePoints({
+    required String coupleId,
+    required int syncPoints,
+    required int availableSyncPoints,
+  }) async {}
 }
 
 class _FakeListsAndWishlistRepo extends ListsAndWishlistRepository {

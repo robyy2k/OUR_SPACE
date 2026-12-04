@@ -142,6 +142,11 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
                   avatarBase64: partner.avatarBase64,
                   radius: 17,
                   isBlueTheme: partner.isBlueTheme,
+                  showLuminousFrame: widget
+                      .controller
+                      .coupleExperienceController
+                      .syncLevel
+                      .hasAvatarFrames,
                   accentColor: AppColors.primaryPink,
                   backgroundColor:
                       AppColors.primaryPink.withValues(alpha: 0.2),
@@ -280,11 +285,17 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
                             children: [
                               if (showDateHeader)
                                 _buildDateSeparator(msg.createdAt, muted),
-                              _buildMessageBubble(
+                               _buildMessageBubble(
                                 context: context,
                                 message: msg,
                                 isMe: msg.senderUid == viewer.uid,
                                 viewerUid: viewer.uid,
+                                partner: partner,
+                                showLuminousFrame: widget
+                                    .controller
+                                    .coupleExperienceController
+                                    .syncLevel
+                                    .hasAvatarFrames,
                                 muted: muted,
                               ),
                             ],
@@ -380,6 +391,8 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
     required CoupleChatMessageModel message,
     required bool isMe,
     required String viewerUid,
+    required PartnerProfile partner,
+    required bool showLuminousFrame,
     required Color muted,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -389,13 +402,11 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
     final hh = message.createdAt.hour.toString().padLeft(2, '0');
     final mm = message.createdAt.minute.toString().padLeft(2, '0');
 
-    return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.82,
-        ),
-        child: GestureDetector(
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.of(context).size.width * (isMe ? 0.82 : 0.72),
+      ),
+      child: GestureDetector(
           onLongPress: () => _showMessageActions(context, message, isMe),
           onTap: () => _showMessageActions(context, message, isMe),
           child: Container(
@@ -550,6 +561,34 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
             ),
           ),
         ),
+      );
+
+    if (isMe) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: bubble,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4, right: 6),
+            child: CoupleAvatarWidget(
+              cacheKey: 'chat_bubble_${partner.uid}',
+              initials: partner.initials,
+              avatarBase64: partner.avatarBase64,
+              radius: 13,
+              isBlueTheme: partner.isBlueTheme,
+              showLuminousFrame: showLuminousFrame,
+              fontSize: 10,
+            ),
+          ),
+          Flexible(child: bubble),
+        ],
       ),
     );
   }

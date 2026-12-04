@@ -1965,12 +1965,17 @@ class _CoupleLiveStatusRow extends StatelessWidget {
       listenable: exp,
       builder: (context, _) {
         final viewerUid = controller.activeViewer.uid;
+        final showLuminous = exp.syncLevel.hasAvatarFrames;
+        final blueProfile = controller.bluePartnerProfile;
+        final pinkProfile = controller.pinkPartnerProfile;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: _SinglePartnerStatusCard(
                 status: blueStatus,
+                partnerProfile: blueProfile,
+                showLuminousFrame: showLuminous,
                 vibe: exp.dailyVibeFor(blueStatus.memberUid),
                 routineStatus: exp.routineStatusFor(blueStatus.memberUid),
                 isCurrentUser: blueStatus.memberUid == viewerUid,
@@ -1992,6 +1997,8 @@ class _CoupleLiveStatusRow extends StatelessWidget {
             Expanded(
               child: _SinglePartnerStatusCard(
                 status: pinkStatus,
+                partnerProfile: pinkProfile,
+                showLuminousFrame: showLuminous,
                 vibe: exp.dailyVibeFor(pinkStatus.memberUid),
                 routineStatus: exp.routineStatusFor(pinkStatus.memberUid),
                 isCurrentUser: pinkStatus.memberUid == viewerUid,
@@ -2019,6 +2026,8 @@ class _CoupleLiveStatusRow extends StatelessWidget {
 class _SinglePartnerStatusCard extends StatelessWidget {
   const _SinglePartnerStatusCard({
     required this.status,
+    required this.partnerProfile,
+    this.showLuminousFrame = false,
     this.vibe,
     this.routineStatus,
     this.isCurrentUser = false,
@@ -2027,6 +2036,8 @@ class _SinglePartnerStatusCard extends StatelessWidget {
   });
 
   final PartnerStatusSnapshot status;
+  final PartnerProfile partnerProfile;
+  final bool showLuminousFrame;
   final DailyVibeModel? vibe;
   final PartnerRoutineStatus? routineStatus;
   final bool isCurrentUser;
@@ -2099,13 +2110,14 @@ class _SinglePartnerStatusCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: themeColor,
-                    shape: BoxShape.circle,
-                  ),
+                CoupleAvatarWidget(
+                  cacheKey: 'status_${partnerProfile.uid}',
+                  initials: partnerProfile.initials,
+                  avatarBase64: partnerProfile.avatarBase64,
+                  radius: 11,
+                  isBlueTheme: isBlue,
+                  showLuminousFrame: showLuminousFrame,
+                  fontSize: 9,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

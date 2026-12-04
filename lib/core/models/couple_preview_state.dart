@@ -467,6 +467,8 @@ class CoupleWorkspaceController extends ChangeNotifier {
 
   UserProfileModel? _currentUser;
   UserProfileModel? get currentUser => _currentUser;
+  UserProfileModel? _partnerUserProfile;
+  UserProfileModel? get partnerUserProfile => _partnerUserProfile;
   bool get isAuthenticated => _currentUser != null;
 
   CoupleSpaceModel? _coupleSpace;
@@ -569,6 +571,8 @@ class CoupleWorkspaceController extends ChangeNotifier {
   StreamSubscription<UserProfileModel?>? _authSub;
   StreamSubscription<CoupleSpaceModel?>? _coupleSub;
   StreamSubscription<List<CoupleMemberModel>>? _membersSub;
+  StreamSubscription<UserProfileModel?>? _partnerUserSub;
+  String? _boundPartnerUserUid;
   StreamSubscription<CoupleInvitationModel?>? _inviteSub;
   StreamSubscription<List<FinanceTransactionModel>>? _financeTxSub;
   StreamSubscription<List<FinanceCategoryModel>>? _financeCatSub;
@@ -633,6 +637,17 @@ class CoupleWorkspaceController extends ChangeNotifier {
       (space) {
         _coupleSpace = space;
         _bindInviteStreamIfNeeded(space?.activeInviteCode);
+        _bindPartnerUserIfNeeded(_resolvePartnerUidForStreams(currentUid));
+        if (space != null) {
+          unawaited(
+            coupleExperienceController.syncCouplePointsFromSpace(
+              coupleId: space.coupleId,
+              remoteSyncPoints: space.syncPoints,
+              remoteAvailableSyncPoints: space.availableSyncPoints,
+              pointsRebasedTo40: space.pointsRebasedTo40v132,
+            ),
+          );
+        }
         _syncOurAiSession();
         notifyListeners();
       },
@@ -642,6 +657,7 @@ class CoupleWorkspaceController extends ChangeNotifier {
     _membersSub = _repository.watchCoupleMembers(coupleId).listen(
       (members) {
         _coupleMembers = members;
+        _bindPartnerUserIfNeeded(_resolvePartnerUidForStreams(currentUid));
         _syncCoupleExperienceSession();
         _reconcileEndedEncountersIfNeeded();
         notifyListeners();
@@ -846,12 +862,46 @@ class CoupleWorkspaceController extends ChangeNotifier {
     );
   }
 
+  String? _resolvePartnerUidForStreams(String currentUid) {
+    final fromMember = _coupleMembers
+        .where((m) => m.userId.trim().isNotEmpty && m.userId != currentUid)
+        .map((m) => m.userId)
+        .firstOrNull;
+    if (fromMember != null && fromMember.isNotEmpty) return fromMember;
+    return _coupleSpace?.memberUids
+        .where((u) => u.trim().isNotEmpty && u != currentUid)
+        .firstOrNull;
+  }
+
+  void _bindPartnerUserIfNeeded(String? partnerUid) {
+    if (partnerUid == null || partnerUid.trim().isEmpty) {
+      _partnerUserSub?.cancel();
+      _partnerUserSub = null;
+      _boundPartnerUserUid = null;
+      _partnerUserProfile = null;
+      return;
+    }
+    if (_boundPartnerUserUid == partnerUid) return;
+    _partnerUserSub?.cancel();
+    _boundPartnerUserUid = partnerUid;
+    _partnerUserSub = _repository.watchUserProfileById(partnerUid).listen(
+      (profile) {
+        _partnerUserProfile = profile;
+        notifyListeners();
+      },
+      onError: (_) {},
+    );
+  }
+
   void _cancelCoupleStreams() {
     _boundCoupleId = null;
     _boundViewerUid = null;
     _boundInviteCode = null;
+    _boundPartnerUserUid = null;
+    _partnerUserProfile = null;
     _coupleSub?.cancel();
     _membersSub?.cancel();
+    _partnerUserSub?.cancel();
     _inviteSub?.cancel();
     _financeTxSub?.cancel();
     _financeCatSub?.cancel();
@@ -1457,6 +1507,14 @@ class CoupleWorkspaceController extends ChangeNotifier {
         ? trimmed.substring(0, trimmed.length.clamp(1, 2)).toUpperCase()
         : (isBlueTheme ? 'PA' : 'PR');
     final themeLabel = isBlueTheme ? 'Identidade Azul' : 'Identidade Rosa';
+    final String? resolvedAvatar =
+        (member.avatarBase64 != null && member.avatarBase64!.trim().isNotEmpty)
+            ? member.avatarBase64
+            : (member.userId == _currentUser?.uid
+                ? _currentUser?.avatarBase64
+                : (_partnerUserProfile?.uid == member.userId
+                    ? _partnerUserProfile?.avatarBase64
+                    : null));
     return PartnerProfile(
       uid: member.userId,
       displayName: member.displayName,
@@ -1465,7 +1523,7 @@ class CoupleWorkspaceController extends ChangeNotifier {
           : 'Parceiro(a) • $themeLabel',
       initials: initials,
       isBlueTheme: isBlueTheme,
-      avatarBase64: member.avatarBase64,
+      avatarBase64: resolvedAvatar,
     );
   }
 
@@ -1551,14 +1609,18 @@ class CoupleWorkspaceController extends ChangeNotifier {
           .where((u) => u.trim().isNotEmpty && u != active.uid)
           .firstOrNull;
       if (fallbackPartnerUid != null && fallbackPartnerUid.isNotEmpty) {
+        final fallbackUser = _partnerUserProfile?.uid == fallbackPartnerUid
+            ? _partnerUserProfile
+            : null;
         return PartnerProfile(
           uid: fallbackPartnerUid,
-          displayName: 'Seu par',
+          displayName: fallbackUser?.displayName ?? 'Seu par',
           roleLabel: !active.isBlueTheme
               ? 'Parceiro(a) • Identidade Azul'
               : 'Parceiro(a) • Identidade Rosa',
-          initials: 'SP',
+          initials: fallbackUser?.initials ?? 'SP',
           isBlueTheme: !active.isBlueTheme,
+          avatarBase64: fallbackUser?.avatarBase64,
         );
       }
     }

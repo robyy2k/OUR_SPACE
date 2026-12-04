@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme_controller.dart';
 import 'our_space_logo.dart';
 
-/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.3.1").
+/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.3.2").
 Future<void> showReleaseNotesDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
@@ -45,7 +45,7 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                             ),
                           ),
                           Text(
-                            'Versão 1.3.1',
+                            'Versão 1.3.2',
                             style: TextStyle(
                               color: accentPink,
                               fontSize: 12,
@@ -64,30 +64,30 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                       children: [
                         const _ReleaseItemRow(
                           emoji: '🌳',
-                          title: 'Árvore do Casal & Loja Progressiva (+15 Itens de Natal)',
+                          title: 'Árvore Ilustrada 2.0 com 54 Personalizações',
                           description:
-                              'Evolua a árvore subindo de nível para desbloquear novas categorias e gaste seus Pontos de Sintonia comprando enfeites, luzes, cenários e itens natalinos.',
+                              'Cenário multicamada detalhado (sem emojis soltos), miniaturas ilustradas na loja, prévia ao vivo e 15+ itens natalinos exclusivos.',
                           accent: AppColors.christmasEmerald,
                         ),
                         _ReleaseItemRow(
-                          emoji: '💬',
-                          title: '+25 Pontos na Pergunta do Dia',
+                          emoji: '📸',
+                          title: 'Foto de Perfil do Casal em Tudo',
                           description:
-                              'Responder juntos a Pergunta do Dia agora rende +25 pontos de sintonia (além dos +10 pts dos Desafios Relâmpago).',
+                              'Foto dele e dela sincronizadas na Home, nos cards de turno, na aba Conta e no Chat.',
                           accent: accentBlue,
                         ),
                         _ReleaseItemRow(
-                          emoji: '🎧',
-                          title: 'Prévia de Áudio (30s) & Trilha Sonora Persistente',
+                          emoji: '⚡',
+                          title: 'Desafios Relâmpago Equilibrados',
                           description:
-                              'Ouça um trecho da música direto no app antes de abrir no Spotify e mantenha sua faixa fixada.',
+                              'Limite de até 3 desafios concluídos por dia (+10 pts cada), +25 pts na Pergunta do Dia e saldo inicial equilibrado em 40 pontos.',
                           accent: accentPink,
                         ),
-                        _ReleaseItemRow(
-                          emoji: '📸',
-                          title: 'Foto de Perfil & Detalhes Natalinos',
+                        const _ReleaseItemRow(
+                          emoji: '🎧',
+                          title: 'Trilha Sonora no Spotify com Prévia de 30s & Significado por IA',
                           description:
-                              'Correção da foto de perfil no ícone de conta e toques natalinos sutis nos cards e botões.',
+                              'Ouça um trecho da música direto no app antes de abrir no Spotify e veja a interpretação da OUR AI.',
                           accent: AppColors.christmasGold,
                         ),
                         _ReleaseItemRow(

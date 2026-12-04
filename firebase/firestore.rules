@@ -653,6 +653,9 @@ service cloud.firestore {
               'availableSyncPoints',
               'spentSyncPoints',
               'unlockedTreeItems',
+              'flashChallengesCompletedDate',
+              'flashChallengesCompletedToday',
+              'pointsRebasedTo40_v132',
               'updatedBy',
               'updatedAt'
             ])
@@ -678,6 +681,14 @@ service cloud.firestore {
             && (!('unlockedTreeItems' in request.resource.data)
               || (request.resource.data.unlockedTreeItems is list
                 && request.resource.data.unlockedTreeItems.size() <= 100))
+            && (!('flashChallengesCompletedDate' in request.resource.data)
+              || (request.resource.data.flashChallengesCompletedDate is string
+                && request.resource.data.flashChallengesCompletedDate.size() <= 10))
+            && (!('flashChallengesCompletedToday' in request.resource.data)
+              || (request.resource.data.flashChallengesCompletedToday is int
+                && request.resource.data.flashChallengesCompletedToday >= 0))
+            && (!('pointsRebasedTo40_v132' in request.resource.data)
+              || request.resource.data.pointsRebasedTo40_v132 is bool)
             && (
               request.resource.data.get('activeInviteCode', null) == resource.data.get('activeInviteCode', null)
               || request.resource.data.get('activeInviteCode', null) == null

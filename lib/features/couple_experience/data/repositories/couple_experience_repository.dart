@@ -888,6 +888,35 @@ class CoupleExperienceRepository {
         .delete();
   }
 
+  Future<void> saveFlashChallengeDailyCount({
+    required String coupleId,
+    required String dateKey,
+    required int count,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      try {
+        await LinuxFirestoreRestClient.instance.setDocument(
+          'couples/$coupleId',
+          {
+            'flashChallengesCompletedDate': dateKey,
+            'flashChallengesCompletedToday': count,
+          },
+          updateMaskFields: const [
+            'flashChallengesCompletedDate',
+            'flashChallengesCompletedToday',
+          ],
+        );
+      } catch (_) {}
+      return;
+    }
+    try {
+      await _db.collection('couples').doc(coupleId).update({
+        'flashChallengesCompletedDate': dateKey,
+        'flashChallengesCompletedToday': count,
+      });
+    } catch (_) {}
+  }
+
   // =========================================================================
   // TRILHA SONORA DO CASAL - SPOTIFY (/couples/{coupleId}/soundtrack/{id})
   // =========================================================================
@@ -1040,5 +1069,63 @@ class CoupleExperienceRepository {
         });
       } catch (_) {}
     }
+  }
+
+  /// Normaliza uma única vez (idempotente) o saldo do casal para 40 pontos (`v1.3.2`).
+  Future<void> rebaseCouplePointsTo40(String coupleId) async {
+    if (isLinuxDesktopRuntime) {
+      try {
+        await LinuxFirestoreRestClient.instance.setDocument(
+          'couples/$coupleId',
+          const {
+            'syncPoints': 40,
+            'availableSyncPoints': 40,
+            'spentSyncPoints': 0,
+            'pointsRebasedTo40_v132': true,
+          },
+          updateMaskFields: const [
+            'syncPoints',
+            'availableSyncPoints',
+            'spentSyncPoints',
+            'pointsRebasedTo40_v132',
+          ],
+        );
+      } catch (_) {}
+      return;
+    }
+    try {
+      await _db.collection('couples').doc(coupleId).update({
+        'syncPoints': 40,
+        'availableSyncPoints': 40,
+        'spentSyncPoints': 0,
+        'pointsRebasedTo40_v132': true,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> saveCouplePoints({
+    required String coupleId,
+    required int syncPoints,
+    required int availableSyncPoints,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      try {
+        await LinuxFirestoreRestClient.instance.setDocument(
+          'couples/$coupleId',
+          {
+            'syncPoints': syncPoints,
+            'availableSyncPoints': availableSyncPoints,
+          },
+          updateMaskFields: const ['syncPoints', 'availableSyncPoints'],
+        );
+      } catch (_) {}
+      return;
+    }
+    try {
+      await _db.collection('couples').doc(coupleId).update({
+        'syncPoints': syncPoints,
+        'availableSyncPoints': availableSyncPoints,
+      });
+    } catch (_) {}
   }
 }

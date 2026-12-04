@@ -202,7 +202,7 @@ void main() {
   );
 
   testWidgets(
-    '7. Modal de Nota de Atualização (v1.3.1) exibe novidades e persiste release_notes_seen_v1_3_1',
+    '7. Modal de Nota de Atualização (v1.3.2) exibe novidades e persiste release_notes_seen_v1_3_2',
     (tester) async {
       AppThemeController.instance.resetToDefault(clearStorage: true);
       expect(AppThemeController.instance.hasSeenReleaseNotes, isFalse);
@@ -226,7 +226,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Novidades do OUR SPACE'), findsOneWidget);
-      expect(find.text('Versão 1.3.1'), findsOneWidget);
+      expect(find.text('Versão 1.3.2'), findsOneWidget);
       expect(find.text('Níveis de Sintonia & Desbloqueios'), findsOneWidget);
       await tester.tap(find.text('Entendi, vamos lá!'));
       await tester.pumpAndSettle();

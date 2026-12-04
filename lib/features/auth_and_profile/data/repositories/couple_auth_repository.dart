@@ -71,6 +71,8 @@ abstract class CoupleAuthRepository {
 
   Stream<CoupleSpaceModel?> watchCoupleSpace(String coupleId);
   Stream<List<CoupleMemberModel>> watchCoupleMembers(String coupleId);
+  Stream<UserProfileModel?> watchUserProfileById(String uid) =>
+      Stream.value(null);
   Stream<CoupleInvitationModel?> watchInvitation(String inviteCode);
 
   Stream<List<FinanceEntryItem>> watchTransactions(
@@ -789,6 +791,16 @@ class FirebaseCoupleAuthRepository implements CoupleAuthRepository {
         .map((snap) {
       if (!snap.exists || snap.data() == null) return null;
       return CoupleSpaceModel.fromFirestore(snap.data()!);
+    });
+  }
+
+  @override
+  Stream<UserProfileModel?> watchUserProfileById(String uid) {
+    if (uid.trim().isEmpty) return Stream.value(null);
+    return _firestore.collection('users').doc(uid).snapshots().map((snap) {
+      final data = snap.data();
+      if (!snap.exists || data == null) return null;
+      return UserProfileModel.fromFirestore(data);
     });
   }
 
@@ -1772,6 +1784,14 @@ class InMemoryCoupleAuthRepository implements CoupleAuthRepository {
     yield _couplesById[coupleId];
     await for (final _ in _changeSignal.stream) {
       yield _couplesById[coupleId];
+    }
+  }
+
+  @override
+  Stream<UserProfileModel?> watchUserProfileById(String uid) async* {
+    yield _usersByUid[uid];
+    await for (final _ in _changeSignal.stream) {
+      yield _usersByUid[uid];
     }
   }
 

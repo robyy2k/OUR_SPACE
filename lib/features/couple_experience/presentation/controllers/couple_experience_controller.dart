@@ -176,6 +176,9 @@ class CoupleExperienceController extends ChangeNotifier {
   List<SoundtrackTrackModel> _soundtrackTracks = <SoundtrackTrackModel>[];
   CoupleTreeCustomizationModel _treeCustomization =
       CoupleTreeCustomizationModel.defaults();
+  int _syncPoints = 40;
+  int _availableSyncPoints = 40;
+  final Set<String> _rebasedCoupleIds = <String>{};
 
   PulseTouchEvent? get latestPulseTouch => _latestPulseTouch;
   PartnerRoutineStatus? routineStatusFor(String uid) => _routineStatusByUid[uid];
@@ -187,8 +190,7 @@ class CoupleExperienceController extends ChangeNotifier {
       _dailyQuestionsByDateKey.values.where((s) => s.pointsAwarded).length;
   CoupleTreeCustomizationModel get treeCustomization => _treeCustomization;
   int get spentSyncPoints => _treeCustomization.spentSyncPoints;
-  int get availableSyncPoints =>
-      (syncPoints - _treeCustomization.spentSyncPoints).clamp(0, 999999);
+  int get availableSyncPoints => _availableSyncPoints;
   List<SoundtrackTrackModel> get soundtrackTracks =>
       List.unmodifiable(_soundtrackTracks);
   SoundtrackTrackModel? get featuredSoundtrackTrack =>
@@ -607,10 +609,40 @@ class CoupleExperienceController extends ChangeNotifier {
   // TOQUE FANTASMA, STATUS DE ROTINA E DESAFIOS RELÂMPAGO (v1.2.0)
   // =========================================================================
 
-  int get syncPoints =>
-      (completedFlashChallengesCount * 10) + (dailyQuestionAwardedCount * 25);
+  int get syncPoints => _syncPoints;
 
-  SyncLevelInfo get syncLevel => SyncLevelInfo.fromPoints(syncPoints);
+  SyncLevelInfo get syncLevel => SyncLevelInfo.fromPoints(_syncPoints);
+
+  /// Sincroniza os pontos do documento `/couples/{coupleId}` e aplica o
+  /// reajuste idempotente para `40` pontos na v1.3.2 caso ainda não aplicado.
+  Future<void> syncCouplePointsFromSpace({
+    required String coupleId,
+    int? remoteSyncPoints,
+    int? remoteAvailableSyncPoints,
+    required bool pointsRebasedTo40,
+  }) async {
+    if (!pointsRebasedTo40 && !_rebasedCoupleIds.contains(coupleId)) {
+      _rebasedCoupleIds.add(coupleId);
+      _syncPoints = 40;
+      _availableSyncPoints = 40;
+      _treeCustomization = _treeCustomization.copyWith(spentSyncPoints: 0);
+      notifyListeners();
+      await _repository.rebaseCouplePointsTo40(coupleId);
+      return;
+    }
+
+    var changed = false;
+    if (remoteSyncPoints != null && remoteSyncPoints != _syncPoints) {
+      _syncPoints = remoteSyncPoints;
+      changed = true;
+    }
+    if (remoteAvailableSyncPoints != null &&
+        remoteAvailableSyncPoints != _availableSyncPoints) {
+      _availableSyncPoints = remoteAvailableSyncPoints;
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
 
   /// Compra um item da Loja Progressiva da Árvore usando `availableSyncPoints`
   /// (sem reduzir `syncPoints` acumulado nem regredir de nível) e já o equipa.
@@ -623,12 +655,14 @@ class CoupleExperienceController extends ChangeNotifier {
       await toggleEquipTreeItem(item, actorUid: actorUid);
       return true;
     }
-    if (availableSyncPoints < item.cost) return false;
+    if (_availableSyncPoints < item.cost) return false;
 
     final nextUnlocked = List<String>.from(_treeCustomization.unlockedItemIds);
     if (!nextUnlocked.contains(item.id)) nextUnlocked.add(item.id);
 
-    final nextEquipped = _equipItemInList(_treeCustomization.equippedItemIds, item, equip: true);
+    final nextEquipped =
+        _equipItemInList(_treeCustomization.equippedItemIds, item, equip: true);
+    _availableSyncPoints = (_availableSyncPoints - item.cost).clamp(0, 999999);
     final nextTree = _treeCustomization.copyWith(
       unlockedItemIds: nextUnlocked,
       equippedItemIds: nextEquipped,
@@ -643,8 +677,8 @@ class CoupleExperienceController extends ChangeNotifier {
       await _repository.saveTreeCustomization(
         coupleId: _activeCoupleId!,
         tree: nextTree,
-        syncPoints: syncPoints,
-        availableSyncPoints: availableSyncPoints,
+        syncPoints: _syncPoints,
+        availableSyncPoints: _availableSyncPoints,
       );
     }
     return true;
@@ -741,12 +775,33 @@ class CoupleExperienceController extends ChangeNotifier {
     }
   }
 
+  static const int maxFlashChallengesPerDay = 3;
+
+  static String _localDateKey(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  int flashChallengesCompletedTodayCount({DateTime? now}) {
+    final todayKey = _localDateKey(now ?? DateTime.now());
+    return _flashChallenges.where((c) {
+      if (!c.isCompleted || c.completedAt == null) return false;
+      return _localDateKey(c.completedAt!) == todayKey;
+    }).length;
+  }
+
+  bool canCreateFlashChallengeToday({DateTime? now}) =>
+      flashChallengesCompletedTodayCount(now: now) < maxFlashChallengesPerDay;
+
   Future<FlashChallengeModel> createFlashChallenge({
     required String actorUid,
     String? customTitle,
     DateTime? now,
   }) async {
     final timestamp = now ?? DateTime.now();
+    if (!canCreateFlashChallengeToday(now: timestamp)) {
+      throw StateError(
+        'Limite diário de 3 desafios atingido! Voltem amanhã para ganhar mais pontos.',
+      );
+    }
     final isCustom = customTitle != null && customTitle.trim().isNotEmpty;
     final title = isCustom
         ? customTitle.trim()
@@ -779,18 +834,37 @@ class CoupleExperienceController extends ChangeNotifier {
   }) async {
     final idx = _flashChallenges.indexWhere((c) => c.id == challengeId);
     if (idx < 0) throw StateError('Desafio não encontrado.');
+    if (_flashChallenges[idx].isCompleted) return _flashChallenges[idx];
+    final timestamp = now ?? DateTime.now();
+    if (!canCreateFlashChallengeToday(now: timestamp)) {
+      throw StateError(
+        'Limite diário de 3 desafios atingido! Voltem amanhã para ganhar mais pontos.',
+      );
+    }
     final updated = _flashChallenges[idx].copyWith(
       isCompleted: true,
       completedByUid: actorUid,
-      completedAt: now ?? DateTime.now(),
+      completedAt: timestamp,
     );
     _flashChallenges = List<FlashChallengeModel>.from(_flashChallenges)
       ..[idx] = updated;
+    _syncPoints += 10;
+    _availableSyncPoints += 10;
     notifyListeners();
     if (_activeCoupleId != null && _activeUserUid != null) {
       await _repository.saveFlashChallenge(
         coupleId: _activeCoupleId!,
         challenge: updated,
+      );
+      await _repository.saveFlashChallengeDailyCount(
+        coupleId: _activeCoupleId!,
+        dateKey: _localDateKey(timestamp),
+        count: flashChallengesCompletedTodayCount(now: timestamp),
+      );
+      await _repository.saveCouplePoints(
+        coupleId: _activeCoupleId!,
+        syncPoints: _syncPoints,
+        availableSyncPoints: _availableSyncPoints,
       );
     }
     return updated;
@@ -2992,12 +3066,16 @@ class CoupleExperienceController extends ChangeNotifier {
       updatedBy: actorUid,
       updatedAt: timestamp,
     );
+    var awardedNow = false;
     if (!updated.pointsAwarded &&
         updated.isRevealedForCouple(
           viewerUid: actorUid,
           partnerUid: partnerUid,
         )) {
       updated = updated.copyWith(pointsAwarded: true);
+      awardedNow = true;
+      _syncPoints += 25;
+      _availableSyncPoints += 25;
     }
 
     _dailyQuestionsByDateKey[key] = updated;
@@ -3012,6 +3090,13 @@ class CoupleExperienceController extends ChangeNotifier {
           answer: answer,
           actorConsent: _intimateQuestionsConsentByUid[actorUid],
         );
+        if (awardedNow) {
+          await _repository.saveCouplePoints(
+            coupleId: _activeCoupleId!,
+            syncPoints: _syncPoints,
+            availableSyncPoints: _availableSyncPoints,
+          );
+        }
       } catch (e) {
         if (previousSession == null) {
           _dailyQuestionsByDateKey.remove(key);
