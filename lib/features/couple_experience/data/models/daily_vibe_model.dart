@@ -15,6 +15,10 @@ enum DailyMoodOption {
   final String emoji;
   final String label;
 
+  bool get isHeavyMood =>
+      this == DailyMoodOption.tiredFromWork ||
+      this == DailyMoodOption.stressed;
+
   static DailyMoodOption fromKey(String? rawKey) {
     return DailyMoodOption.values.firstWhere(
       (m) => m.moodKey == rawKey,

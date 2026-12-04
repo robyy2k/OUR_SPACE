@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
+import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/floral_decorations.dart';
 import '../../../communication/presentation/screens/couple_chat_screen.dart';
@@ -69,6 +70,115 @@ class _OurAiScreenState extends State<OurAiScreen> {
 
   Future<void> _sendQuickPrompt(String promptText) async {
     await _aiController.sendMessage(promptText, forceAskAi: true);
+  }
+
+  Future<void> _showBudgetItineraryDialog(
+    BuildContext context, {
+    required bool isShared,
+  }) async {
+    final budgetCtrl = TextEditingController(text: '150');
+    final dayCtrl = TextEditingController(text: 'Sábado à noite');
+    var preference = 'Passeio ao ar livre';
+    const options = [
+      'Passeio ao ar livre',
+      'Jantar especial',
+      'Programa em casa',
+      'Surpresa econômica',
+    ];
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('✨ Roteiro com Orçamento'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: budgetCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Orçamento máximo (R\$)',
+                    prefixText: 'R\$ ',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: dayCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Dia / Turno',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: options.map((opt) {
+                    return ChoiceChip(
+                      label: Text(opt, style: const TextStyle(fontSize: 12)),
+                      selected: preference == opt,
+                      onSelected: (_) => setModalState(() => preference = opt),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Gerar roteiro'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    final budget = budgetCtrl.text.trim().isEmpty ? '150' : budgetCtrl.text.trim();
+    final day = dayCtrl.text.trim().isEmpty ? 'fim de semana' : dayCtrl.text.trim();
+    await _sendQuickPrompt(
+      'Monte um roteiro estruturado de $preference para nós dois ($day) '
+      'com orçamento máximo de R\$ $budget, incluindo estimativa de custos '
+      'em cada etapa.',
+    );
+  }
+
+  Future<void> _saveItineraryToPlanning(
+    BuildContext context,
+    String text, {
+    required bool isShared,
+  }) async {
+    final firstLine = text
+        .split('\n')
+        .map((e) => e.replaceAll('#', '').replaceAll('*', '').trim())
+        .firstWhere((e) => e.isNotEmpty, orElse: () => 'Roteiro OUR AI');
+    final title = firstLine.length > 56
+        ? '${firstLine.substring(0, 53)}...'
+        : firstLine;
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await widget.controller.createDetailedPlanningEvent(
+      title: title,
+      description: text.trim(),
+      eventDate: DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
+      startTimeMinutes: 19 * 60,
+      endTimeMinutes: 22 * 60,
+      category: 'Encontro',
+      visibility:
+          isShared ? VisibilityScope.shared : VisibilityScope.privateScope,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Roteiro salvo na aba Planejamento!'),
+        ),
+      );
+    }
   }
 
   Future<void> _handlePendingActionConfirm(
@@ -415,6 +525,15 @@ class _OurAiScreenState extends State<OurAiScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           children: [
                             _QuickPromptPill(
+                              label: '✨ Montar Roteiro com Orçamento',
+                              isBlue: false,
+                              onTap: () => _showBudgetItineraryDialog(
+                                context,
+                                isShared: isShared,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _QuickPromptPill(
                               label: 'Resumo financeiro do casal',
                               isBlue: true,
                               onTap: () => _sendQuickPrompt(
@@ -698,37 +817,83 @@ class _OurAiScreenState extends State<OurAiScreen> {
                                               padding: const EdgeInsets.only(
                                                 bottom: 12,
                                               ),
-                                              child: OurAiMessageBubble(
-                                                message: msg,
-                                                currentViewerUid: viewer.uid,
-                                              isSharedThread: isShared,
-                                              now: workspace.currentLocalTime,
-                                              isRetryableError: isRetryable,
-                                              onRetry: isRetryable
-                                                  ? () => ai
-                                                      .retryFailedMessage(msg)
-                                                  : null,
-                                              isActionBusy: ai.isActionBusy,
-                                              onConfirmAction: (target) =>
-                                                  _handlePendingActionConfirm(
-                                                context,
-                                                ai,
-                                                target,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  OurAiMessageBubble(
+                                                    message: msg,
+                                                    currentViewerUid:
+                                                        viewer.uid,
+                                                    isSharedThread: isShared,
+                                                    now: workspace
+                                                        .currentLocalTime,
+                                                    isRetryableError:
+                                                        isRetryable,
+                                                    onRetry: isRetryable
+                                                        ? () => ai
+                                                            .retryFailedMessage(
+                                                                msg)
+                                                        : null,
+                                                    isActionBusy:
+                                                        ai.isActionBusy,
+                                                    onConfirmAction: (target) =>
+                                                        _handlePendingActionConfirm(
+                                                      context,
+                                                      ai,
+                                                      target,
+                                                    ),
+                                                    onCancelAction: (target) =>
+                                                        _handlePendingActionCancel(
+                                                      context,
+                                                      ai,
+                                                      target,
+                                                    ),
+                                                    onEditAction: (target) =>
+                                                        _handlePendingActionEdit(
+                                                      context,
+                                                      ai,
+                                                      target,
+                                                    ),
+                                                  ),
+                                                  if (msg.senderRole ==
+                                                          OurAiSenderRole
+                                                              .assistant &&
+                                                      (msg.text
+                                                              .contains('R\$') ||
+                                                          msg.text
+                                                              .toLowerCase()
+                                                              .contains(
+                                                                'roteiro',
+                                                              )))
+                                                    Align(
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child: TextButton.icon(
+                                                        onPressed: () =>
+                                                            _saveItineraryToPlanning(
+                                                          context,
+                                                          msg.text,
+                                                          isShared: isShared,
+                                                        ),
+                                                        icon: const Icon(
+                                                          Icons
+                                                              .event_available_rounded,
+                                                          size: 16,
+                                                        ),
+                                                        label: const Text(
+                                                          'Salvar na aba Planejamento',
+                                                          style: TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
-                                              onCancelAction: (target) =>
-                                                  _handlePendingActionCancel(
-                                                context,
-                                                ai,
-                                                target,
-                                              ),
-                                              onEditAction: (target) =>
-                                                  _handlePendingActionEdit(
-                                                context,
-                                                ai,
-                                                target,
-                                              ),
-                                            ),
-                                          );
+                                            );
                                         },
                                       ),
                                     ),

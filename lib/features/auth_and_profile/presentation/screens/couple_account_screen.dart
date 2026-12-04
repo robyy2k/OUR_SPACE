@@ -7,6 +7,8 @@ import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
 import '../../../planning/data/services/planning_notification_service.dart';
+import '../../data/models/private_gift_vault_model.dart';
+import '../../data/repositories/private_gift_vault_repository.dart';
 import '../../../../core/widgets/floral_decorations.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../../core/widgets/scope_badge.dart';
@@ -274,6 +276,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                     _AppearanceSelectorCard(),
                     const SizedBox(height: 12),
                     _NotificationDiagnosticsCard(controller: controller),
+                    const SizedBox(height: 12),
+                    _PrivateGiftVaultCard(controller: controller),
                     const SizedBox(height: 12),
                     if (controller.isOffline)
                       Padding(
@@ -1408,6 +1412,255 @@ class _NotificationDiagnosticsCardState
                 label: const Text('Enviar notificação de teste'),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrivateGiftVaultCard extends StatefulWidget {
+  const _PrivateGiftVaultCard({required this.controller});
+
+  final CoupleWorkspaceController controller;
+
+  @override
+  State<_PrivateGiftVaultCard> createState() => _PrivateGiftVaultCardState();
+}
+
+class _PrivateGiftVaultCardState extends State<_PrivateGiftVaultCard> {
+  final PrivateGiftVaultRepository _repo = PrivateGiftVaultRepository();
+  int _refreshNonce = 0;
+
+  Future<void> _showAddItemDialog(BuildContext context, String uid) async {
+    final titleCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    final priceCtrl = TextEditingController();
+    var category = 'Roupa/Calçado';
+    const categories = ['Roupa/Calçado', 'Cor/Estilo', 'Desejo/Link', 'Outro'];
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Nova dica no Cofre Secreto'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'O que anotar (ex.: Tênis branco 37)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: categories.map((c) {
+                    return ChoiceChip(
+                      label: Text(c, style: const TextStyle(fontSize: 11.5)),
+                      selected: category == c,
+                      onSelected: (_) => setModalState(() => category = c),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: notesCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Detalhes, cores, links ou tamanhos',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Faixa de preço opcional (R\$)',
+                    prefixText: 'R\$ ',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Salvar em segredo'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved != true || titleCtrl.text.trim().isEmpty) return;
+    final price = double.tryParse(priceCtrl.text.replaceAll(',', '.').trim());
+    final item = PrivateGiftVaultItem(
+      id: 'gift_${DateTime.now().millisecondsSinceEpoch}',
+      title: titleCtrl.text.trim(),
+      category: category,
+      notes: notesCtrl.text.trim(),
+      estimatedPrice: price,
+      updatedAt: DateTime.now(),
+    );
+    await _repo.saveItem(uid: uid, item: item);
+    if (mounted) {
+      setState(() => _refreshNonce++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = widget.controller.activeViewer.uid;
+
+    return Container(
+      key: const ValueKey('private_gift_vault_card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 18,
+                color: AppColors.accentPinkOf(context),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Cofre Privado de Presentes',
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Adicionar dica secreta',
+                onPressed: () => _showAddItemDialog(context, uid),
+                icon: Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: AppColors.accentBlueOf(context),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            '100% invisível para o seu par: anote tamanhos, cores e ideias.',
+            style: TextStyle(
+              color: AppColors.textSecondaryOf(context),
+              fontSize: 11.5,
+            ),
+          ),
+          const SizedBox(height: 10),
+          StreamBuilder<List<PrivateGiftVaultItem>>(
+            key: ValueKey('vault_stream_${uid}_$_refreshNonce'),
+            stream: _repo.watchItems(uid),
+            builder: (context, snapshot) {
+              final items = snapshot.data ?? const <PrivateGiftVaultItem>[];
+              if (items.isEmpty) {
+                return Text(
+                  'Nenhuma dica secreta salva ainda.',
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
+                    fontSize: 12,
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  ...items.map((item) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.elevatedSurfaceOf(context),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.borderOf(context)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${item.title} • ${item.category}',
+                                    style: TextStyle(
+                                      color: AppColors.textPrimaryOf(context),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (item.notes.isNotEmpty ||
+                                      item.estimatedPrice != null)
+                                    Text(
+                                      [
+                                        if (item.notes.isNotEmpty) item.notes,
+                                        if (item.estimatedPrice != null)
+                                          '~R\$ ${item.estimatedPrice!.toStringAsFixed(0)}',
+                                      ].join(' • '),
+                                      style: TextStyle(
+                                        color:
+                                            AppColors.textSecondaryOf(context),
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline_rounded,
+                                  size: 18),
+                              onPressed: () async {
+                                await _repo.deleteItem(
+                                  uid: uid,
+                                  itemId: item.id,
+                                );
+                                if (mounted) {
+                                  setState(() => _refreshNonce++);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.controller.setTabIndex(4);
+                      },
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                      label: const Text('Pedir sugestões à OUR AI'),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

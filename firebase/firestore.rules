@@ -162,6 +162,39 @@ service cloud.firestore {
         && isValidVisibility(request.resource.data.visibility);
     }
 
+    function isValidPrivateGiftVaultItem(itemId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'title',
+          'category',
+          'notes',
+          'estimatedPrice',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'id',
+          'title',
+          'category',
+          'notes',
+          'updatedAt'
+        ])
+        && request.resource.data.id is string
+        && request.resource.data.id == itemId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.category is string
+        && request.resource.data.category.size() >= 1
+        && request.resource.data.category.size() <= 40
+        && request.resource.data.notes is string
+        && request.resource.data.notes.size() <= 500
+        && (!('estimatedPrice' in request.resource.data)
+          || request.resource.data.estimatedPrice == null
+          || (request.resource.data.estimatedPrice is number
+            && request.resource.data.estimatedPrice >= 0))
+        && request.resource.data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // 1. USERS (/users/{userId})
     // =========================================================================
@@ -216,6 +249,8 @@ service cloud.firestore {
           'coupleId',
           'partnerTheme',
           'birthDateIso',
+          'fcmToken',
+          'fcmUpdatedAt',
           'updatedBy',
           'updatedAt'
         ])
@@ -229,6 +264,13 @@ service cloud.firestore {
           || request.resource.data.birthDateIso == null
           || (request.resource.data.birthDateIso is string
             && request.resource.data.birthDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('fcmToken' in request.resource.data)
+          || request.resource.data.fcmToken == null
+          || (request.resource.data.fcmToken is string
+            && request.resource.data.fcmToken.size() <= 512))
+        && (!('fcmUpdatedAt' in request.resource.data)
+          || request.resource.data.fcmUpdatedAt == null
+          || request.resource.data.fcmUpdatedAt is timestamp)
         && (
           request.resource.data.coupleId == resource.data.coupleId ||
           (
@@ -329,6 +371,20 @@ service cloud.firestore {
               && request.resource.data.updatedAt is timestamp
             )
           );
+      }
+
+      // Cofre privado de ideias de presentes — estritamente privado do usuário proprietário.
+      match /private_gift_vault/{itemId} {
+        allow get, list, delete: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn()
+          && request.auth.uid == userId
+          && isValidPrivateGiftVaultItem(itemId);
+
+        allow update: if isSignedIn()
+          && request.auth.uid == userId
+          && isValidPrivateGiftVaultItem(itemId)
+          && request.resource.data.id == resource.data.id;
       }
     }
 

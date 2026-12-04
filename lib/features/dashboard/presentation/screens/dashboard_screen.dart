@@ -316,6 +316,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       pinkStatus: controller.pinkPartnerStatus,
                     ),
 
+                    // 2B-bis. Detector de Clima & Modo "Noite Leve" (v1.2.0)
+                    _LightNightModeDetectorBanner(controller: controller),
+
                     // 2C. Cartão em Destaque "Como foi nosso encontro?" (PARTE 2)
                     // Fica logo abaixo dos cards de status e próximo ao medalhão
                     // do próximo encontro; permanece visível até um novo encontro
@@ -1708,6 +1711,119 @@ class _EmptyWhiteStateCard extends StatelessWidget {
             child: Text(actionLabel),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LightNightModeDetectorBanner extends StatelessWidget {
+  const _LightNightModeDetectorBanner({required this.controller});
+
+  final CoupleWorkspaceController controller;
+
+  bool _isSameCalendarDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Widget build(BuildContext context) {
+    final exp = controller.coupleExperienceController;
+    final blueVibe = exp.dailyVibeFor(controller.bluePartnerProfile.uid);
+    final pinkVibe = exp.dailyVibeFor(controller.pinkPartnerProfile.uid);
+    if (blueVibe == null || pinkVibe == null) {
+      return const SizedBox.shrink();
+    }
+
+    final now = DateTime.now();
+    if (!_isSameCalendarDay(blueVibe.updatedAt, now) ||
+        !_isSameCalendarDay(pinkVibe.updatedAt, now)) {
+      return const SizedBox.shrink();
+    }
+
+    final blueHeavy = DailyMoodOption.fromKey(blueVibe.moodKey).isHeavyMood;
+    final pinkHeavy = DailyMoodOption.fromKey(pinkVibe.moodKey).isHeavyMood;
+    if (!blueHeavy || !pinkHeavy) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        key: const ValueKey('light_night_mode_banner'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.elevatedSurfaceOf(context),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.accentPinkOf(context).withValues(alpha: 0.45),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.nights_stay_rounded,
+                  size: 18,
+                  color: AppColors.accentPinkOf(context),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Plano Noite Leve sugerido ✨',
+                    style: TextStyle(
+                      color: AppColors.textPrimaryOf(context),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Vocês dois marcaram um dia puxado hoje. Que tal desacelerar sem cobrança de tarefas?',
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await controller.communicationController.sendMessage(
+                      text:
+                          'Ei amor, vi que hoje foi puxado pra nós dois. Vamos fazer uma Noite Leve sem cobranças hoje? 🫂💜',
+                      senderUid: controller.activeViewer.uid,
+                      senderName: controller.activeViewer.displayName,
+                      recipientUid: controller.companionViewer.uid,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Mensagem carinhosa enviada no Chat!'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.favorite_rounded, size: 15),
+                  label: const Text('Enviar carinho'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    controller.setTabIndex(4);
+                  },
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                  label: const Text('Sugestão na OUR AI'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
