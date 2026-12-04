@@ -64,6 +64,14 @@ class CommunicationController extends ChangeNotifier {
   /// Hook opcional para inspeção em testes automatizados quando um alerta nativo é disparado.
   void Function(InAppNotificationModel notification)? onNativeNotificationDispatched;
 
+  bool _isChatScreenOpen = false;
+  DateTime? _sessionStartedAt;
+  final Set<String> _seenMessageIdsInSession = <String>{};
+
+  void setChatScreenOpen(bool open) {
+    _isChatScreenOpen = open;
+  }
+
   List<InAppNotificationModel> _notifications = <InAppNotificationModel>[];
   final Set<String> _emittedDedupKeys = <String>{};
 
@@ -104,6 +112,11 @@ class CommunicationController extends ChangeNotifier {
       return;
     }
 
+    _activeUserUid = userUid;
+    _partnerUid = partnerUid;
+    _sessionStartedAt = DateTime.now();
+    _seenMessageIdsInSession.clear();
+
     _prefsSub = _repo.watchPreferences(userUid).listen(
       (prefs) {
         _prefsByUid[userUid] = prefs;
@@ -120,6 +133,7 @@ class CommunicationController extends ChangeNotifier {
           _isReconnecting = false;
           _lastError = null;
           _mergeRemoteMessages(remoteMsgs);
+          _notifyIncomingRemoteMessages(remoteMsgs, userUid);
           _hasMoreRemoteHistory = remoteMsgs.length >= pageSize;
           notifyListeners();
         },
@@ -172,6 +186,42 @@ class CommunicationController extends ChangeNotifier {
     final merged = byId.values.toList()
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     _allMessages = merged;
+  }
+
+  void _notifyIncomingRemoteMessages(
+    List<CoupleChatMessageModel> remoteMsgs,
+    String currentUserUid,
+  ) {
+    final startedAt = _sessionStartedAt;
+    for (final m in remoteMsgs) {
+      final isFirstSeen = _seenMessageIdsInSession.add(m.id);
+      if (!isFirstSeen) continue;
+      if (m.senderUid == currentUserUid || _isChatScreenOpen) continue;
+      if (startedAt == null || !m.createdAt.isAfter(startedAt)) continue;
+
+      final prefs = preferencesFor(currentUserUid);
+      if (!prefs.deviceLocalRemindersEnabled) continue;
+
+      final dedupKey = 'chat_msg_${m.id}';
+      if (_dispatchedNativeNotifKeys.contains(dedupKey)) continue;
+      _dispatchedNativeNotifKeys.add(dedupKey);
+
+      unawaited(
+        _localNotificationService.showLocalNotification(
+          preferences: PlanningNotificationPreferences(
+            notificationsEnabled: prefs.deviceLocalRemindersEnabled,
+          ),
+          uniqueKey: dedupKey,
+          title: m.senderName.trim().isNotEmpty
+              ? m.senderName.trim()
+              : 'Nova mensagem',
+          body: m.text.trim().isNotEmpty ? m.text.trim() : 'Enviou um anexo',
+          channelId: PlanningNotificationService.chatChannelId,
+          targetRoute: NotificationTargetRoute.coupleChat.firestoreValue,
+          targetRecordId: m.id,
+        ),
+      );
+    }
   }
 
   void _cancelStreams() {
@@ -742,6 +792,10 @@ class CommunicationController extends ChangeNotifier {
     InAppNotificationModel notification,
   ) async {
     if (notification.isRead) return false;
+    if (_isChatScreenOpen &&
+        notification.type == InAppNotificationType.newMessage) {
+      return false;
+    }
     final key = notification.dedupKey.isNotEmpty
         ? notification.dedupKey
         : notification.id;

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../features/communication/presentation/screens/couple_chat_screen.dart';
@@ -67,6 +70,24 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     if (!mounted || isRunningInFlutterTest) return;
     if (!AppThemeController.instance.hasSeenThemePrompt) {
       await showThemeWelcomeDialog(context);
+    }
+    if (mounted) {
+      await _ensureAndroidNotificationsReady();
+    }
+  }
+
+  Future<void> _ensureAndroidNotificationsReady() async {
+    if (kIsWeb || !Platform.isAndroid || isRunningInFlutterTest) return;
+    final ctrl = _effectiveController;
+    final notifService = ctrl.planningNotificationService;
+    await notifService.createNotificationChannels();
+    await notifService.requestNotificationPermission();
+    final uid = ctrl.activeViewer.uid;
+    if (ctrl.isAuthenticated && uid.isNotEmpty) {
+      await ctrl.pushCoordinator.initializeForUser(
+        uid: uid,
+        preferencesReader: () => ctrl.notificationPreferences,
+      );
     }
   }
 

@@ -37,6 +37,7 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
   @override
   void initState() {
     super.initState();
+    widget.controller.communicationController.setChatScreenOpen(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final uid = widget.controller.activeViewer.uid;
       widget.controller.communicationController.markAllMessagesAsRead(uid);
@@ -49,6 +50,7 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
 
   @override
   void dispose() {
+    widget.controller.communicationController.setChatScreenOpen(false);
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();

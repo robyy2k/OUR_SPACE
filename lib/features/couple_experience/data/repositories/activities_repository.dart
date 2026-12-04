@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/models/visibility_scope.dart';
+import '../../../../core/services/linux_firestore_rest_client.dart';
+import '../../../../core/utils/platform_runtime.dart';
 import '../models/couple_activity_model.dart';
 
 /// Repositório Firestore da Etapa 5: Atividades do Casal + Sugestões Favoritas.
@@ -17,6 +20,20 @@ class ActivitiesRepository {
     required String coupleId,
     required String currentUid,
   }) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/couple_activities')
+          .map((docs) {
+        final list = docs
+            .map((d) => CoupleActivityModel.fromFirestore('${d['id'] ?? ''}', d))
+            .where((a) =>
+                a.audit.visibility != VisibilityScope.privateScope ||
+                a.audit.ownerUid == currentUid)
+            .toList()
+          ..sort((a, b) => b.audit.updatedAt.compareTo(a.audit.updatedAt));
+        return list;
+      });
+    }
     final ref = _db
         .collection('couples')
         .doc(coupleId)
@@ -81,6 +98,13 @@ class ActivitiesRepository {
     required String coupleId,
     required CoupleActivityModel activity,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/couple_activities/${activity.id}',
+        activity.toFirestoreMap(coupleId: coupleId),
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -96,6 +120,12 @@ class ActivitiesRepository {
     required String coupleId,
     required String activityId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/couple_activities/$activityId',
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)

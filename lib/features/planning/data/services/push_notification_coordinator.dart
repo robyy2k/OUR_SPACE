@@ -48,6 +48,9 @@ class PushNotificationCoordinator {
     _boundUid = uid;
 
     try {
+      await localNotificationService.createNotificationChannels();
+      await localNotificationService.requestNotificationPermission();
+
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission(
         alert: true,
@@ -92,6 +95,13 @@ class PushNotificationCoordinator {
     required String uid,
     required String token,
   }) async {
+    final now = Timestamp.fromDate(DateTime.now());
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'fcmToken': token,
+        'fcmUpdatedAt': now,
+      }, SetOptions(merge: true));
+    } catch (_) {}
     try {
       final tokenDocId = token.hashCode.toRadixString(16);
       await FirebaseFirestore.instance
@@ -103,7 +113,7 @@ class PushNotificationCoordinator {
         'userId': uid,
         'token': token,
         'platform': 'android',
-        'updatedAt': Timestamp.fromDate(DateTime.now()),
+        'updatedAt': now,
       });
     } catch (_) {
       // Caso as regras de produção ainda estejam pendentes de publicação, ignora silenciosamente.

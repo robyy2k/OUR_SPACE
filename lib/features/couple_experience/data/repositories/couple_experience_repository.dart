@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/models/visibility_scope.dart';
+import '../../../../core/services/linux_firestore_rest_client.dart';
+import '../../../../core/utils/platform_runtime.dart';
 import '../models/daily_question_model.dart';
 import '../models/daily_vibe_model.dart';
 import '../models/home_layout_config_model.dart';
@@ -24,6 +27,18 @@ class CoupleExperienceRepository {
     required String? startDateIso,
     required String actorUid,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId',
+        {
+          'relationshipStartDate': startDateIso,
+          'updatedBy': actorUid,
+          'updatedAt': DateTime.now(),
+        },
+        updateMaskFields: const ['relationshipStartDate', 'updatedBy', 'updatedAt'],
+      );
+      return;
+    }
     try {
       await _db.collection('couples').doc(coupleId).update({
         'relationshipStartDate': startDateIso,
@@ -56,6 +71,20 @@ class CoupleExperienceRepository {
     required String coupleId,
     required String currentUid,
   }) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/special_dates')
+          .map((docs) {
+        final list = docs
+            .map((d) => SpecialDateModel.fromFirestore('${d['id'] ?? ''}', d))
+            .where((s) =>
+                s.audit.visibility != VisibilityScope.privateScope ||
+                s.audit.ownerUid == currentUid)
+            .toList()
+          ..sort((a, b) => a.daysUntilNext().compareTo(b.daysUntilNext()));
+        return list;
+      });
+    }
     final sharedStream = _db
         .collection('couples')
         .doc(coupleId)
@@ -124,6 +153,13 @@ class CoupleExperienceRepository {
     required String coupleId,
     required SpecialDateModel specialDate,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/special_dates/${specialDate.id}',
+        specialDate.toFirestoreMap(coupleId: coupleId),
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')
@@ -143,6 +179,12 @@ class CoupleExperienceRepository {
     required String coupleId,
     required String dateId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/special_dates/$dateId',
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -242,6 +284,17 @@ class CoupleExperienceRepository {
   // =========================================================================
 
   Stream<List<DailyQuestionSessionModel>> watchDailyQuestions(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/daily_questions')
+          .map((docs) {
+        final list = docs
+            .map((d) => DailyQuestionSessionModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => b.dateKey.compareTo(a.dateKey));
+        return list;
+      });
+    }
     return _db
         .collection('couples')
         .doc(coupleId)
@@ -265,6 +318,32 @@ class CoupleExperienceRepository {
     required DailyQuestionAnswer answer,
     bool? actorConsent,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      final path = 'couples/$coupleId/daily_questions/${session.dateKey}';
+      final existing = await LinuxFirestoreRestClient.instance.getDocument(path);
+      final mergedAnswers = Map<String, dynamic>.from(
+        (existing?['answers'] as Map?) ?? const {},
+      );
+      mergedAnswers[actorUid] = answer.toFirestoreMap();
+      final mergedConsents = Map<String, dynamic>.from(
+        (existing?['intimateConsentByUid'] as Map?) ?? const {},
+      );
+      if (actorConsent != null) mergedConsents[actorUid] = actorConsent;
+      await LinuxFirestoreRestClient.instance.setDocument(path, {
+        'dateKey': session.dateKey,
+        'coupleId': coupleId,
+        'questionId': session.questionId,
+        'category': session.category.firestoreValue,
+        'questionText': session.questionText.trim(),
+        'skipCount': session.skipCount,
+        'skippedQuestionIds': session.skippedQuestionIds,
+        'answers': mergedAnswers,
+        if (mergedConsents.isNotEmpty) 'intimateConsentByUid': mergedConsents,
+        'updatedBy': actorUid,
+        'updatedAt': session.updatedAt,
+      });
+      return;
+    }
     try {
       await _db
           .collection('couples')
@@ -393,6 +472,15 @@ class CoupleExperienceRepository {
   // =========================================================================
 
   Stream<List<DailyVibeModel>> watchDailyVibes(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/daily_vibes')
+          .map(
+            (docs) => docs
+                .map((d) => DailyVibeModel.fromFirestore('${d['id'] ?? ''}', d))
+                .toList(growable: false),
+          );
+    }
     return _db
         .collection('couples')
         .doc(coupleId)
@@ -409,6 +497,13 @@ class CoupleExperienceRepository {
     required String coupleId,
     required DailyVibeModel vibe,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/daily_vibes/${vibe.memberUid}',
+        vibe.toFirestoreMap(),
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')
@@ -426,6 +521,17 @@ class CoupleExperienceRepository {
   // =========================================================================
 
   Stream<List<OpenWhenLetterModel>> watchOpenWhenLetters(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/open_when_letters')
+          .map((docs) {
+        final list = docs
+            .map((d) => OpenWhenLetterModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+        return list;
+      });
+    }
     return _db
         .collection('couples')
         .doc(coupleId)
@@ -444,6 +550,13 @@ class CoupleExperienceRepository {
     required String coupleId,
     required OpenWhenLetterModel letter,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/open_when_letters/${letter.id}',
+        letter.toFirestoreMap(coupleIdOverride: coupleId),
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')
@@ -463,6 +576,12 @@ class CoupleExperienceRepository {
     required String coupleId,
     required String letterId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/open_when_letters/$letterId',
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')
@@ -480,6 +599,17 @@ class CoupleExperienceRepository {
   // =========================================================================
 
   Stream<List<TimeCapsuleModel>> watchTimeCapsules(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/time_capsules')
+          .map((docs) {
+        final list = docs
+            .map((d) => TimeCapsuleModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => a.unlockDateIso.compareTo(b.unlockDateIso));
+        return list;
+      });
+    }
     return _db
         .collection('couples')
         .doc(coupleId)
@@ -498,6 +628,13 @@ class CoupleExperienceRepository {
     required String coupleId,
     required TimeCapsuleModel capsule,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/time_capsules/${capsule.id}',
+        capsule.toFirestoreMap(coupleIdOverride: coupleId),
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')
@@ -517,6 +654,12 @@ class CoupleExperienceRepository {
     required String coupleId,
     required String capsuleId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/time_capsules/$capsuleId',
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')

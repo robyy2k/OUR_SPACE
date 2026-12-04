@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/services/linux_firestore_rest_client.dart';
+import '../../../../core/utils/platform_runtime.dart';
 import '../models/couple_task_model.dart';
 import '../models/shared_list_model.dart';
 import '../models/wishlist_model.dart';
@@ -26,6 +28,32 @@ class ListsAndWishlistRepository {
   // =========================================================================
 
   Stream<List<SharedListModel>> watchSharedLists(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/shared_lists')
+          .asyncMap((docs) async {
+        final rest = LinuxFirestoreRestClient.instance;
+        final result = <SharedListModel>[];
+        for (final d in docs) {
+          final listId = '${d['id'] ?? ''}';
+          final list = SharedListModel.fromFirestore(listId, d);
+          final itemDocs = await rest.listCollection(
+            'couples/$coupleId/shared_lists/$listId/items',
+          );
+          final items = itemDocs
+              .map((it) => SharedListItemModel.fromFirestore('${it['id'] ?? ''}', it))
+              .toList()
+            ..sort((a, b) {
+              if (a.isCompleted != b.isCompleted) {
+                return a.isCompleted ? 1 : -1;
+              }
+              return a.createdAt.compareTo(b.createdAt);
+            });
+          result.add(list.copyWith(items: items));
+        }
+        return result;
+      });
+    }
     final listsRef = _db
         .collection('couples')
         .doc(coupleId)
@@ -104,6 +132,13 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required SharedListModel list,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/shared_lists/${list.id}',
+        list.toFirestoreMap(),
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -116,6 +151,12 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required String listId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/shared_lists/$listId',
+      );
+      return;
+    }
     final listRef = _db
         .collection('couples')
         .doc(coupleId)
@@ -134,6 +175,13 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required SharedListItemModel item,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/shared_lists/${item.listId}/items/${item.id}',
+        item.toFirestoreMap(),
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -149,6 +197,12 @@ class ListsAndWishlistRepository {
     required String listId,
     required String itemId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/shared_lists/$listId/items/$itemId',
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -164,6 +218,17 @@ class ListsAndWishlistRepository {
   // =========================================================================
 
   Stream<List<WishlistItemModel>> watchWishlistItems(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/wishlist_items')
+          .map((docs) {
+        final items = docs
+            .map((d) => WishlistItemModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+        return items;
+      });
+    }
     return _db
         .collection('couples')
         .doc(coupleId)
@@ -184,6 +249,17 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required String currentUid,
   }) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/wishlist_reservations')
+          .map(
+            (docs) => docs
+                .where((d) => d['reservedByUid'] == currentUid)
+                .map((d) => '${d['id'] ?? ''}')
+                .where((id) => id.isNotEmpty)
+                .toSet(),
+          );
+    }
     return _db
         .collection('couples')
         .doc(coupleId)
@@ -197,6 +273,13 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required WishlistItemModel item,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/wishlist_items/${item.id}',
+        item.toFirestoreMap(),
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -209,6 +292,12 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required String wishId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/wishlist_items/$wishId',
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -301,6 +390,26 @@ class ListsAndWishlistRepository {
   // =========================================================================
 
   Stream<List<CoupleTaskModel>> watchCoupleTasks(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/couple_tasks')
+          .map((docs) {
+        final tasks = docs
+            .map((d) => CoupleTaskModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) {
+            if (a.isCompleted != b.isCompleted) {
+              return a.isCompleted ? 1 : -1;
+            }
+            final aDue = a.dueDateIso ?? '9999-99-99';
+            final bDue = b.dueDateIso ?? '9999-99-99';
+            final cmp = aDue.compareTo(bDue);
+            if (cmp != 0) return cmp;
+            return b.updatedAt.compareTo(a.updatedAt);
+          });
+        return tasks;
+      });
+    }
     return _db
         .collection('couples')
         .doc(coupleId)
@@ -328,6 +437,13 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required CoupleTaskModel task,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/couple_tasks/${task.id}',
+        task.toFirestoreMap(coupleIdOverride: coupleId),
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)
@@ -343,6 +459,12 @@ class ListsAndWishlistRepository {
     required String coupleId,
     required String taskId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/couple_tasks/$taskId',
+      );
+      return;
+    }
     await _db
         .collection('couples')
         .doc(coupleId)

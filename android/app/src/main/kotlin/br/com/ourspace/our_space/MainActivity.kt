@@ -59,6 +59,8 @@ class MainActivity : FlutterActivity() {
         private const val REQ_NOTIFICATION_PERMISSION = 4191
         private const val NOTIF_CHANNEL_ID = "our_space_planning_channel"
         private const val CHAT_CHANNEL_ID = "our_space_chat_channel"
+        private const val MESSAGES_CHANNEL_ID = "our_space_messages"
+        private const val PLANNING_DEFAULT_CHANNEL_ID = "our_space_planning"
         private const val GOALS_CHANNEL_ID = "our_space_goals_channel"
         private const val DAILY_QUESTION_CHANNEL_ID = "our_space_daily_question_channel"
         private const val EXTRA_TARGET_ROUTE = "our_space_target_route"
@@ -278,6 +280,38 @@ class MainActivity : FlutterActivity() {
                             }
                         } else {
                             result.success(true)
+                        }
+                    }
+
+                    "checkNotificationPermission" -> {
+                        val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED &&
+                                NotificationManagerCompat.from(this).areNotificationsEnabled()
+                        } else {
+                            NotificationManagerCompat.from(this).areNotificationsEnabled()
+                        }
+                        result.success(enabled)
+                    }
+
+                    "createNotificationChannels" -> {
+                        ensureNotificationChannel()
+                        result.success(true)
+                    }
+
+                    "openNotificationSettings" -> {
+                        try {
+                            val intent = Intent().apply {
+                                action = android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
                         }
                     }
 
@@ -1524,6 +1558,20 @@ class MainActivity : FlutterActivity() {
 
             manager.createNotificationChannel(
                 highChannel(
+                    MESSAGES_CHANNEL_ID,
+                    "Mensagens e Carinho do Casal",
+                    "Notificações instantâneas de mensagens e carinho do seu par"
+                )
+            )
+            manager.createNotificationChannel(
+                highChannel(
+                    PLANNING_DEFAULT_CHANNEL_ID,
+                    "Lembretes e Planejamento",
+                    "Lembretes de compromissos, tarefas e datas especiais do casal"
+                )
+            )
+            manager.createNotificationChannel(
+                highChannel(
                     CHAT_CHANNEL_ID,
                     "Mensagens do Casal",
                     "Notificações instantâneas estilo WhatsApp para mensagens do seu par"
@@ -1586,8 +1634,8 @@ class MainActivity : FlutterActivity() {
             )
 
             val resolvedChannel = when (channelId) {
-                CHAT_CHANNEL_ID, GOALS_CHANNEL_ID, DAILY_QUESTION_CHANNEL_ID, NOTIF_CHANNEL_ID -> channelId
-                else -> NOTIF_CHANNEL_ID
+                MESSAGES_CHANNEL_ID, PLANNING_DEFAULT_CHANNEL_ID, CHAT_CHANNEL_ID, GOALS_CHANNEL_ID, DAILY_QUESTION_CHANNEL_ID, NOTIF_CHANNEL_ID -> channelId
+                else -> MESSAGES_CHANNEL_ID
             }
 
             val builder = NotificationCompat.Builder(this, resolvedChannel)

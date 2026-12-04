@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/models/visibility_scope.dart';
+import '../../../../core/services/linux_firestore_rest_client.dart';
+import '../../../../core/utils/platform_runtime.dart';
 import '../models/couple_memory_model.dart';
 
 /// Repositório Firestore de Memórias do Casal (`/couples/{coupleId}/couple_memories`).
@@ -18,6 +21,20 @@ class MemoriesRepository {
     required String coupleId,
     required String currentUid,
   }) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/couple_memories')
+          .map((docs) {
+        final list = docs
+            .map((d) => CoupleMemoryModel.fromFirestore('${d['id'] ?? ''}', d))
+            .where((m) =>
+                m.audit.visibility != VisibilityScope.privateScope ||
+                m.audit.ownerUid == currentUid)
+            .toList()
+          ..sort((a, b) => b.eventDateIso.compareTo(a.eventDateIso));
+        return list;
+      });
+    }
     final ref = _db
         .collection('couples')
         .doc(coupleId)
@@ -82,6 +99,13 @@ class MemoriesRepository {
     required String coupleId,
     required CoupleMemoryModel memory,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/couple_memories/${memory.id}',
+        memory.toFirestoreMap(coupleId: coupleId),
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')
@@ -101,6 +125,12 @@ class MemoriesRepository {
     required String coupleId,
     required String memoryId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/couple_memories/$memoryId',
+      );
+      return;
+    }
     try {
       await _db
           .collection('couples')

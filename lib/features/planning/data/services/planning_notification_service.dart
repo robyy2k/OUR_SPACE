@@ -71,11 +71,11 @@ class PlanningReminderAlert {
 
 /// Serviço de Lembretes e Notificações locais + sincronizadas do Casal (Seção 6).
 class PlanningNotificationService {
-  static const String chatChannelId = 'our_space_chat_channel';
+  static const String chatChannelId = 'our_space_messages';
   static const String goalsChannelId = 'our_space_goals_channel';
   static const String dailyQuestionChannelId =
       'our_space_daily_question_channel';
-  static const String planningChannelId = 'our_space_planning_channel';
+  static const String planningChannelId = 'our_space_planning';
 
   static const MethodChannel _channel = MethodChannel(
     'br.com.ourspace.our_space/planning_native',
@@ -83,12 +83,52 @@ class PlanningNotificationService {
 
   final Set<String> _dispatchedNotificationKeys = <String>{};
 
+  /// Garante que os canais nativos de notificação existam no Android.
+  Future<bool> createNotificationChannels() async {
+    if (isRunningInFlutterTest || isLinuxDesktopRuntime) return true;
+    try {
+      final ok = await _channel
+          .invokeMethod<bool>('createNotificationChannels')
+          .timeout(const Duration(seconds: 3));
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Verifica o status atual da permissão de notificações sem abrir popup.
+  Future<bool> checkNotificationPermission() async {
+    if (isRunningInFlutterTest || isLinuxDesktopRuntime) return true;
+    try {
+      final granted = await _channel
+          .invokeMethod<bool>('checkNotificationPermission')
+          .timeout(const Duration(seconds: 3));
+      return granted ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Abre a tela nativa de configurações de notificação do aplicativo no Android.
+  Future<bool> openNotificationSettings() async {
+    if (isRunningInFlutterTest || isLinuxDesktopRuntime) return false;
+    try {
+      final opened = await _channel
+          .invokeMethod<bool>('openNotificationSettings')
+          .timeout(const Duration(seconds: 3));
+      return opened ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Solicita permissão de notificações no Android 13+ (POST_NOTIFICATIONS).
   Future<bool> requestNotificationPermission() async {
+    if (isRunningInFlutterTest || isLinuxDesktopRuntime) return true;
     try {
       final granted = await _channel
           .invokeMethod<bool>('requestNotificationPermission')
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 15));
       return granted ?? false;
     } catch (_) {
       return false;

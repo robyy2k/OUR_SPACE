@@ -6,6 +6,7 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
+import '../../../planning/data/services/planning_notification_service.dart';
 import '../../../../core/widgets/floral_decorations.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../../core/widgets/scope_badge.dart';
@@ -271,6 +272,8 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
                   children: [
                     _AppearanceSelectorCard(),
+                    const SizedBox(height: 12),
+                    _NotificationDiagnosticsCard(controller: controller),
                     const SizedBox(height: 12),
                     if (controller.isOffline)
                       Padding(
@@ -1255,6 +1258,159 @@ class _AppearanceSelectorCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _NotificationDiagnosticsCard extends StatefulWidget {
+  const _NotificationDiagnosticsCard({required this.controller});
+
+  final CoupleWorkspaceController controller;
+
+  @override
+  State<_NotificationDiagnosticsCard> createState() =>
+      _NotificationDiagnosticsCardState();
+}
+
+class _NotificationDiagnosticsCardState
+    extends State<_NotificationDiagnosticsCard> {
+  bool? _permissionGranted;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshStatus();
+  }
+
+  Future<void> _refreshStatus() async {
+    final granted = await widget.controller.planningNotificationService
+        .checkNotificationPermission();
+    if (mounted) {
+      setState(() => _permissionGranted = granted);
+    }
+  }
+
+  Future<void> _requestOrOpenSettings() async {
+    setState(() => _busy = true);
+    final service = widget.controller.planningNotificationService;
+    await service.createNotificationChannels();
+    final granted = await service.requestNotificationPermission();
+    if (!granted) {
+      await service.openNotificationSettings();
+    }
+    if (mounted) {
+      setState(() {
+        _permissionGranted = granted;
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _sendTestNotification() async {
+    setState(() => _busy = true);
+    final service = widget.controller.planningNotificationService;
+    await service.createNotificationChannels();
+    await service.requestNotificationPermission();
+    final ok = await service.showLocalNotification(
+      preferences: widget.controller.notificationPreferences,
+      uniqueKey: 'test_notif_${DateTime.now().millisecondsSinceEpoch}',
+      title: 'OUR SPACE • Teste de Notificação',
+      body: 'As notificações nativas do casal estão funcionando perfeitamente!',
+      channelId: PlanningNotificationService.chatChannelId,
+      targetRoute: 'coupleChat',
+    );
+    await _refreshStatus();
+    if (mounted) {
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Notificação de teste enviada!'
+                : 'Não foi possível enviar: verifique a permissão do sistema.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final granted = _permissionGranted;
+    final statusLabel = granted == null
+        ? 'Verificando...'
+        : (granted ? 'Ativada' : 'Desativada');
+    final statusColor = granted == true
+        ? AppColors.christmasEmerald
+        : AppColors.accentPinkOf(context);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.notifications_active_outlined,
+                size: 18,
+                color: AppColors.accentBlueOf(context),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Notificações do Aparelho',
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (granted != true)
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _requestOrOpenSettings,
+                  icon: const Icon(Icons.security_rounded, size: 16),
+                  label: const Text('Ativar permissão'),
+                ),
+              FilledButton.icon(
+                key: const ValueKey('send_test_notification_btn'),
+                onPressed: _busy ? null : _sendTestNotification,
+                icon: const Icon(Icons.send_rounded, size: 16),
+                label: const Text('Enviar notificação de teste'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

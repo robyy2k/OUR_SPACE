@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/services/linux_firestore_rest_client.dart';
+import '../../../../core/utils/platform_runtime.dart';
 import '../models/couple_chat_message_model.dart';
 import '../models/in_app_notification_model.dart';
 import '../models/partner_presence_model.dart';
@@ -39,6 +41,20 @@ class CommunicationRepository {
     required String coupleId,
     int limit = 40,
   }) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/couple_chat_messages')
+          .map((docs) {
+        final list = docs
+            .map((d) => CoupleChatMessageModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        if (list.length > limit) {
+          return list.sublist(list.length - limit);
+        }
+        return list;
+      });
+    }
     return _messagesRef(coupleId)
         .orderBy('createdAt', descending: true)
         .limit(limit)
@@ -56,6 +72,19 @@ class CommunicationRepository {
     required DateTime beforeCreatedAt,
     int limit = 30,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      final docs = await LinuxFirestoreRestClient.instance
+          .listCollection('couples/$coupleId/couple_chat_messages');
+      final list = docs
+          .map((d) => CoupleChatMessageModel.fromFirestore('${d['id'] ?? ''}', d))
+          .where((m) => m.createdAt.isBefore(beforeCreatedAt))
+          .toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      if (list.length > limit) {
+        return list.sublist(list.length - limit);
+      }
+      return list;
+    }
     final snap = await _messagesRef(coupleId)
         .orderBy('createdAt', descending: true)
         .startAfter([Timestamp.fromDate(beforeCreatedAt)])
@@ -71,6 +100,13 @@ class CommunicationRepository {
     required String coupleId,
     required CoupleChatMessageModel message,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/couple_chat_messages/${message.id}',
+        message.toFirestoreMap(),
+      );
+      return;
+    }
     await _messagesRef(coupleId)
         .doc(message.id)
         .set(message.toFirestoreMap(), SetOptions(merge: false));
@@ -88,6 +124,14 @@ class CommunicationRepository {
     if (favoritedByUids != null) payload['favoritedByUids'] = favoritedByUids;
     if (readByUids != null) payload['readByUids'] = readByUids;
     if (payload.isEmpty) return;
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/couple_chat_messages/$messageId',
+        payload,
+        updateMaskFields: payload.keys.toList(),
+      );
+      return;
+    }
     await _messagesRef(coupleId).doc(messageId).update(payload);
   }
 
@@ -95,6 +139,12 @@ class CommunicationRepository {
     required String coupleId,
     required String messageId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/couple_chat_messages/$messageId',
+      );
+      return;
+    }
     await _messagesRef(coupleId).doc(messageId).delete();
   }
 
@@ -105,6 +155,20 @@ class CommunicationRepository {
   Stream<Map<String, PartnerPresenceModel>> watchCouplePresence({
     required String coupleId,
   }) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/partner_presence')
+          .map((docs) {
+        final map = <String, PartnerPresenceModel>{};
+        for (final doc in docs) {
+          final id = '${doc['id'] ?? doc['uid'] ?? ''}';
+          if (id.isNotEmpty) {
+            map[id] = PartnerPresenceModel.fromFirestore(id, doc);
+          }
+        }
+        return map;
+      });
+    }
     return _presenceRef(coupleId).snapshots().map((snap) {
       final map = <String, PartnerPresenceModel>{};
       for (final doc in snap.docs) {
@@ -118,6 +182,13 @@ class CommunicationRepository {
     required String coupleId,
     required PartnerPresenceModel presence,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/partner_presence/${presence.uid}',
+        presence.toFirestoreMap(),
+      );
+      return;
+    }
     await _presenceRef(coupleId)
         .doc(presence.uid)
         .set(presence.toFirestoreMap(), SetOptions(merge: false));
@@ -132,6 +203,19 @@ class CommunicationRepository {
     required String recipientUid,
     int limit = 50,
   }) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/in_app_notifications')
+          .map((docs) {
+        final list = docs
+            .map((d) => InAppNotificationModel.fromFirestore('${d['id'] ?? ''}', d))
+            .where((n) => n.recipientUid == recipientUid)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        if (list.length > limit) return list.sublist(0, limit);
+        return list;
+      });
+    }
     return _notificationsRef(coupleId)
         .where('recipientUid', isEqualTo: recipientUid)
         .orderBy('createdAt', descending: true)
@@ -148,6 +232,13 @@ class CommunicationRepository {
     required String coupleId,
     required InAppNotificationModel notification,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/in_app_notifications/${notification.id}',
+        notification.toFirestoreMap(),
+      );
+      return;
+    }
     await _notificationsRef(coupleId)
         .doc(notification.id)
         .set(notification.toFirestoreMap(), SetOptions(merge: false));
@@ -157,6 +248,14 @@ class CommunicationRepository {
     required String coupleId,
     required String notificationId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/in_app_notifications/$notificationId',
+        {'isRead': true},
+        updateMaskFields: const ['isRead'],
+      );
+      return;
+    }
     await _notificationsRef(coupleId)
         .doc(notificationId)
         .update({'isRead': true});
@@ -166,10 +265,22 @@ class CommunicationRepository {
     required String coupleId,
     required String notificationId,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/in_app_notifications/$notificationId',
+      );
+      return;
+    }
     await _notificationsRef(coupleId).doc(notificationId).delete();
   }
 
   Stream<CommunicationPreferencesModel> watchPreferences(String uid) {
+    if (isLinuxDesktopRuntime) {
+      return Stream.fromFuture(
+        LinuxFirestoreRestClient.instance
+            .getDocument('users/$uid/preferences/communication_prefs'),
+      ).map((data) => CommunicationPreferencesModel.fromFirestore(data));
+    }
     return _prefsRef(uid).snapshots().map(
           (snap) => CommunicationPreferencesModel.fromFirestore(snap.data()),
         );
@@ -179,6 +290,13 @@ class CommunicationRepository {
     required String uid,
     required CommunicationPreferencesModel preferences,
   }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'users/$uid/preferences/communication_prefs',
+        preferences.toFirestoreMap(),
+      );
+      return;
+    }
     await _prefsRef(uid)
         .set(preferences.toFirestoreMap(), SetOptions(merge: true));
   }

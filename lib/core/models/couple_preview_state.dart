@@ -44,6 +44,7 @@ import '../../features/planning/data/services/schedule_comparison_service.dart';
 import '../../features/planning/data/services/schedule_interpretation_service.dart';
 import '../../features/planning/data/services/schedule_ocr_service.dart';
 import '../services/firebase_bootstrap_service.dart';
+import '../services/linux_rest_domain_repositories.dart';
 import '../utils/platform_runtime.dart';
 import '../../features/auth_and_profile/data/repositories/linux_rest_couple_auth_repository.dart';
 import 'audited_record.dart';
@@ -192,17 +193,23 @@ class CoupleWorkspaceController extends ChangeNotifier {
                     ? FirebaseCoupleAuthRepository()
                     : InMemoryCoupleAuthRepository())),
         _financeRepository = financeRepository ??
-            (FirebaseBootstrapService.isInitialized && repository == null
-                ? FirebaseFinanceRepository()
-                : InMemoryFinanceRepository()),
+            (isLinuxDesktopRuntime && repository == null
+                ? LinuxRestFinanceRepository()
+                : (FirebaseBootstrapService.isInitialized && repository == null
+                    ? FirebaseFinanceRepository()
+                    : InMemoryFinanceRepository())),
         _goalsRepository = goalsRepository ??
-            (FirebaseBootstrapService.isInitialized && repository == null
-                ? FirebaseGoalsRepository()
-                : InMemoryGoalsRepository()),
+            (isLinuxDesktopRuntime && repository == null
+                ? LinuxRestGoalsRepository()
+                : (FirebaseBootstrapService.isInitialized && repository == null
+                    ? FirebaseGoalsRepository()
+                    : InMemoryGoalsRepository())),
         _planningRepository = planningRepository ??
-            (FirebaseBootstrapService.isInitialized && repository == null
-                ? FirebasePlanningRepository()
-                : InMemoryPlanningRepository()),
+            (isLinuxDesktopRuntime && repository == null
+                ? LinuxRestPlanningRepository()
+                : (FirebaseBootstrapService.isInitialized && repository == null
+                    ? FirebasePlanningRepository()
+                    : InMemoryPlanningRepository())),
         _ourAiRepository = ourAiRepository ??
             (FirebaseBootstrapService.isInitialized && repository == null
                 ? FirebaseOurAiRepository()
@@ -210,8 +217,9 @@ class CoupleWorkspaceController extends ChangeNotifier {
         _ourAiAuthenticatedGateway = ourAiGatewayRepository,
         _ourAiSimulatedGateway = ourAiSimulatedGatewayRepository,
         _ocrService = ocrService ?? ScheduleOcrService(),
-        _showDemoData =
-            FirebaseBootstrapService.isInitialized ? false : initialShowDemoData,
+        _showDemoData = (FirebaseBootstrapService.isInitialized || isLinuxDesktopRuntime)
+            ? false
+            : initialShowDemoData,
         _selectedFinanceMonthKey =
             FinanceCalculatorService.formatMonthKey(DateTime.now()),
         _selectedPlanningMonth = DateTime(
@@ -365,6 +373,8 @@ class CoupleWorkspaceController extends ChangeNotifier {
     localNotificationService: _notificationService,
   );
   PushNotificationCoordinator get pushCoordinator => _pushCoordinator;
+  PlanningNotificationService get planningNotificationService =>
+      _notificationService;
 
   DateTime? _clockOverride;
   Timer? _routineClockTimer;
