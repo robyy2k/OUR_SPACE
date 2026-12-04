@@ -1660,6 +1660,11 @@ void main() {
 
       expect(find.text('Níveis & Árvore do Casal'), findsOneWidget);
       expect(find.byKey(const ValueKey('couple_tree_stage')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('reset_tree_camera_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('tree_3d_hud_hint')), findsOneWidget);
       expect(find.byKey(const ValueKey('wallet_available_points')), findsOneWidget);
       expect(find.text('Céu & Atmosfera'), findsOneWidget);
       expect(find.text('Tronco & Copa'), findsOneWidget);

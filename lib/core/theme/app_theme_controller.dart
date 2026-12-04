@@ -33,7 +33,7 @@ class AppThemeController extends ChangeNotifier {
   );
 
   static const String themePromptSeenKey = 'theme_prompt_seen_v1_1_0';
-  static const String releaseNotesSeenKey = 'release_notes_seen_v1_3_2';
+  static const String releaseNotesSeenKey = 'release_notes_seen_v1_3_3';
 
   /// Diretório opcional sobrescritível em testes para validar persistência em disco.
   @visibleForTesting

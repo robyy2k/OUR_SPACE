@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme_controller.dart';
 import '../../../../core/widgets/couple_avatar_widget.dart';
 import '../../data/models/couple_tree_model.dart';
 import '../../data/models/sync_level_model.dart';
+import '../widgets/couple_tree_3d_stage.dart';
 import '../widgets/couple_tree_canvas.dart';
 
 /// Menu completo de Níveis de Sintonia, Árvore Ilustrada 2.0 (6 camadas vetoriais)
@@ -270,8 +271,8 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // 2. Palco Interativo da Árvore Ilustrada em 6 Camadas
-              CoupleTreeCanvas(
+              // 2. Palco Interativo 3D da Árvore do Casal (6 Camadas & 54 Itens)
+              CoupleTree3DStage(
                 level: level.level,
                 equippedItemIds: stageEquipped,
                 coupleInitials: _coupleInitials,

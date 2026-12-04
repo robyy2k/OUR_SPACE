@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme_controller.dart';
 import 'our_space_logo.dart';
 
-/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.3.2").
+/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.3.3").
 Future<void> showReleaseNotesDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
@@ -45,7 +45,7 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                             ),
                           ),
                           Text(
-                            'Versão 1.3.2',
+                            'Versão 1.3.3',
                             style: TextStyle(
                               color: accentPink,
                               fontSize: 12,
@@ -64,9 +64,9 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                       children: [
                         const _ReleaseItemRow(
                           emoji: '🌳',
-                          title: 'Árvore Ilustrada 2.0 com 54 Personalizações',
+                          title: 'Árvore 3D Interativa 360° com 54 Personalizações',
                           description:
-                              'Cenário multicamada detalhado (sem emojis soltos), miniaturas ilustradas na loja, prévia ao vivo e 15+ itens natalinos exclusivos.',
+                              'Gire em 360°, aproxime o zoom, toque para disparar partículas douradas e personalize iluminação, céu, solo, copa, topo, enfeites e companheiros em tempo real.',
                           accent: AppColors.christmasEmerald,
                         ),
                         _ReleaseItemRow(

@@ -13,11 +13,13 @@ class CoupleTreeCanvas extends StatefulWidget {
     required this.level,
     required this.equippedItemIds,
     required this.coupleInitials,
+    this.includeStageKey = true,
   });
 
   final int level;
   final List<String> equippedItemIds;
   final String coupleInitials;
+  final bool includeStageKey;
 
   @override
   State<CoupleTreeCanvas> createState() => _CoupleTreeCanvasState();
@@ -45,7 +47,7 @@ class _CoupleTreeCanvasState extends State<CoupleTreeCanvas>
   @override
   Widget build(BuildContext context) {
     return Container(
-      key: const ValueKey('couple_tree_stage'),
+      key: widget.includeStageKey ? const ValueKey('couple_tree_stage') : null,
       height: 270,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
