@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
 import '../../../../core/utils/platform_runtime.dart';
 import '../../../../core/widgets/audit_detail_sheet.dart';
+import '../../../../core/widgets/christmas_accents.dart';
 import '../../../../core/widgets/couple_avatar_widget.dart';
 import '../../../../core/widgets/couple_profiles_bar.dart';
 import '../../../../core/widgets/demo_mode_banner.dart';
@@ -386,10 +387,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             final bool showThemedCountdown =
                                 _medallionMode == 0 && nextEnc != null;
 
-                            return FloralHeroMedallion(
-                              key: ValueKey(
-                                'medallion_theme_${showThemedCountdown ? encTheme.type.name : "balance_or_default"}',
-                              ),
+                            return ChristmasBallonAccent(
+                              showBorder: false,
+                              topLeftEmoji: '🎄',
+                              topRightEmoji: '❄️',
+                              child: FloralHeroMedallion(
+                                key: ValueKey(
+                                  'medallion_theme_${showThemedCountdown ? encTheme.type.name : "balance_or_default"}',
+                                ),
                               size: 222,
                               themeSpec: showThemedCountdown
                                   ? encTheme
@@ -590,6 +595,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   ],
                                 ),
                               ),
+                            ),
                             );
                           },
                         ),
@@ -829,16 +835,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }) {
     switch (id) {
       case HomeCardId.financeSummary:
-        return _FinancialSummaryWhiteCard(
-          controller: controller,
-          formatCurrency: _formatCurrency,
-          onNavigateToFinance: () => controller.setTabIndex(1),
+        return ChristmasBallonAccent(
+          topLeftEmoji: '🎄',
+          topRightEmoji: '✨',
+          child: _FinancialSummaryWhiteCard(
+            controller: controller,
+            formatCurrency: _formatCurrency,
+            onNavigateToFinance: () => controller.setTabIndex(1),
+          ),
         );
       case HomeCardId.planningDayOff:
-        return _FloatingCalendarHighlightCard(
-          controller: controller,
-          isDemoMode: controller.showDemoData,
-          onNavigateToPlanning: () => controller.setTabIndex(3),
+        return ChristmasBallonAccent(
+          topLeftEmoji: '❄️',
+          topRightEmoji: '✨',
+          child: _FloatingCalendarHighlightCard(
+            controller: controller,
+            isDemoMode: controller.showDemoData,
+            onNavigateToPlanning: () => controller.setTabIndex(3),
+          ),
         );
       case HomeCardId.specialDates:
         return SpecialDatesHomeCard(controller: controller);

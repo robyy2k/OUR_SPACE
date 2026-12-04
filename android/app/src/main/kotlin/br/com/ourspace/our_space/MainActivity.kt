@@ -13,7 +13,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
+import android.media.AudioAttributes
 import android.media.ExifInterface
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -79,6 +81,8 @@ class MainActivity : FlutterActivity() {
         private const val MAX_GATEWAY_BASE64_DEFAULT = 1_000_000
         private const val MAX_THUMBNAIL_BASE64_CHARS = 15_000
     }
+
+    private var previewMediaPlayer: MediaPlayer? = null
 
     private val workerExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -360,6 +364,57 @@ class MainActivity : FlutterActivity() {
                         val payload = initialLaunchNotificationPayload
                         initialLaunchNotificationPayload = null
                         result.success(payload)
+                    }
+
+                    "playAudioPreview" -> {
+                        val url = call.argument<String>("url")?.trim()
+                        if (url.isNullOrEmpty()) {
+                            result.success(false)
+                        } else {
+                            try {
+                                previewMediaPlayer?.release()
+                                val mp = MediaPlayer()
+                                mp.setAudioAttributes(
+                                    AudioAttributes.Builder()
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                                        .build()
+                                )
+                                mp.setDataSource(url)
+                                mp.setOnPreparedListener { player ->
+                                    player.start()
+                                }
+                                mp.setOnCompletionListener { player ->
+                                    player.release()
+                                    if (previewMediaPlayer == player) {
+                                        previewMediaPlayer = null
+                                    }
+                                }
+                                mp.setOnErrorListener { player, _, _ ->
+                                    player.release()
+                                    if (previewMediaPlayer == player) {
+                                        previewMediaPlayer = null
+                                    }
+                                    true
+                                }
+                                mp.prepareAsync()
+                                previewMediaPlayer = mp
+                                result.success(true)
+                            } catch (_: Exception) {
+                                result.success(false)
+                            }
+                        }
+                    }
+
+                    "stopAudioPreview" -> {
+                        try {
+                            previewMediaPlayer?.stop()
+                        } catch (_: Exception) {}
+                        try {
+                            previewMediaPlayer?.release()
+                        } catch (_: Exception) {}
+                        previewMediaPlayer = null
+                        result.success(true)
                     }
 
                     "setBackgroundSyncServiceEnabled" -> {

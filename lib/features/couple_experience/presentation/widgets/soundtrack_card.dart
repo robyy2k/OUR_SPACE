@@ -3,7 +3,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/christmas_accents.dart';
 import '../../data/models/soundtrack_track_model.dart';
+import '../../data/services/soundtrack_preview_service.dart';
 
 /// Card "🎵 Trilha Sonora de Vocês" integrado ao Spotify.
 class SoundtrackCard extends StatelessWidget {
@@ -120,14 +122,78 @@ class SoundtrackCard extends StatelessWidget {
       return;
     }
 
-    await controller.coupleExperienceController.addSoundtrackTrack(
-      title: titleCtrl.text.trim(),
-      artist: artistCtrl.text.trim(),
-      rawSpotifyUrl: urlCtrl.text.trim(),
-      dedicationNote: noteCtrl.text.trim(),
-      addedByUid: controller.activeViewer.uid,
-      addedByName: controller.activeViewer.displayName,
+    try {
+      await controller.coupleExperienceController.addSoundtrackTrack(
+        title: titleCtrl.text.trim(),
+        artist: artistCtrl.text.trim(),
+        rawSpotifyUrl: urlCtrl.text.trim(),
+        dedicationNote: noteCtrl.text.trim(),
+        addedByUid: controller.activeViewer.uid,
+        addedByName: controller.activeViewer.displayName,
+      );
+    } catch (e) {
+      if (context.mounted) {
+        final raw = e.toString();
+        final is403 = raw.contains('PERMISSION_DENIED') ||
+            raw.contains('permission-denied') ||
+            raw.contains('403');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              is403
+                  ? 'Permissão negada no Firestore (403). Publique as regras atualizadas em firebase/firestore.rules.'
+                  : 'Não foi possível salvar a música: $e',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _togglePreviewAudio(
+    BuildContext context,
+    SoundtrackTrackModel track,
+  ) async {
+    final player = SoundtrackAudioPlayer.instance;
+    if (player.playingTrackId.value == track.id) {
+      await player.stop();
+      return;
+    }
+
+    var resolved = track;
+    if (resolved.previewAudioUrl == null ||
+        resolved.previewAudioUrl!.trim().isEmpty) {
+      resolved = await controller.coupleExperienceController
+          .fetchAndCacheSoundtrackPreview(track);
+    }
+
+    final previewUrl = resolved.previewAudioUrl?.trim();
+    if (previewUrl == null || previewUrl.isEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Prévia de 30s indisponível para esta faixa no Spotify. Toque em "Ouvir no Spotify".',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    final started = await player.togglePlay(
+      trackId: resolved.id,
+      previewUrl: previewUrl,
     );
+    if (!started && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível reproduzir a prévia neste dispositivo.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _showAiMeaningDialog(
@@ -439,28 +505,53 @@ class SoundtrackCard extends StatelessWidget {
                   ),
                 )
               else ...[
-                Text(
-                  '${featured.title} — ${featured.artist}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.textPrimaryOf(context),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (featured.dedicationNote.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    '"${featured.dedicationNote}" • ${featured.addedByName}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.textSecondaryOf(context),
-                      fontSize: 11.5,
+                Row(
+                  children: [
+                    if (featured.coverUrl != null &&
+                        featured.coverUrl!.isNotEmpty) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          featured.coverUrl!,
+                          width: 46,
+                          height: 46,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${featured.title} — ${featured.artist}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.textPrimaryOf(context),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (featured.dedicationNote.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              '"${featured.dedicationNote}" • ${featured.addedByName}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.textSecondaryOf(context),
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
                 if (featured.aiMeaningSummary != null &&
                     featured.aiMeaningSummary!.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -489,19 +580,45 @@ class SoundtrackCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   if (featured != null)
-                    FilledButton.icon(
-                      key: const ValueKey('open_spotify_btn'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF1DB954),
-                        foregroundColor: Colors.black,
+                    ChristmasButtonAccent(
+                      cornerEmoji: '✨',
+                      child: FilledButton.icon(
+                        key: const ValueKey('open_spotify_btn'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF1DB954),
+                          foregroundColor: Colors.black,
+                        ),
+                        onPressed: () =>
+                            _openInSpotify(context, featured.spotifyUrl),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                        label: const Text(
+                          'Ouvir no Spotify',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
-                      onPressed: () =>
-                          _openInSpotify(context, featured.spotifyUrl),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                      label: const Text(
-                        'Ouvir no Spotify',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    ),
+                  if (featured != null)
+                    ValueListenableBuilder<String?>(
+                      valueListenable: SoundtrackAudioPlayer.instance.playingTrackId,
+                      builder: (context, playingId, _) {
+                        final isPlaying = playingId == featured.id;
+                        return ChristmasButtonAccent(
+                          cornerEmoji: '❄️',
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('soundtrack_preview_btn'),
+                            onPressed: () => _togglePreviewAudio(context, featured),
+                            icon: Icon(
+                              isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.headphones_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              isPlaying ? 'Pausar prévia' : 'Ouvir prévia (30s)',
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   if (featured != null &&
                       (featured.aiMeaningSummary == null ||

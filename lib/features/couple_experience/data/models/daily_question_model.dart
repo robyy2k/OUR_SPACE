@@ -342,6 +342,7 @@ class DailyQuestionSessionModel {
     this.skippedQuestionIds = const <String>[],
     this.answers = const <String, DailyQuestionAnswer>{},
     this.intimateConsentByUid = const <String, bool>{},
+    this.pointsAwarded = false,
     required this.updatedBy,
     required this.updatedAt,
   });
@@ -355,6 +356,7 @@ class DailyQuestionSessionModel {
   final List<String> skippedQuestionIds;
   final Map<String, DailyQuestionAnswer> answers;
   final Map<String, bool> intimateConsentByUid;
+  final bool pointsAwarded;
   final String updatedBy;
   final DateTime updatedAt;
 
@@ -492,6 +494,7 @@ class DailyQuestionSessionModel {
     List<String>? skippedQuestionIds,
     Map<String, DailyQuestionAnswer>? answers,
     Map<String, bool>? intimateConsentByUid,
+    bool? pointsAwarded,
     String? updatedBy,
     DateTime? updatedAt,
   }) {
@@ -505,6 +508,7 @@ class DailyQuestionSessionModel {
       skippedQuestionIds: skippedQuestionIds ?? this.skippedQuestionIds,
       answers: answers ?? this.answers,
       intimateConsentByUid: intimateConsentByUid ?? this.intimateConsentByUid,
+      pointsAwarded: pointsAwarded ?? this.pointsAwarded,
       updatedBy: updatedBy ?? this.updatedBy,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -527,6 +531,7 @@ class DailyQuestionSessionModel {
         for (final entry in intimateConsentByUid.entries)
           entry.key: entry.value,
       },
+      'pointsAwarded': pointsAwarded,
       'updatedBy': updatedBy,
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
@@ -577,6 +582,7 @@ class DailyQuestionSessionModel {
       ),
       answers: parsedAnswers,
       intimateConsentByUid: parsedConsents,
+      pointsAwarded: data['pointsAwarded'] as bool? ?? false,
       updatedBy: (data['updatedBy'] as String?) ?? '',
       updatedAt: updatedAt,
     );

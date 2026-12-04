@@ -264,12 +264,12 @@ service cloud.firestore {
 
     function isValidCoupleMemberRoutineUpdate(memberId) {
       return request.auth.uid == memberId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'routineStatus',
-          'routineUpdatedAt',
-          'avatarBase64',
-          'avatarFrameId'
-        ])
+        && (!('coupleId' in resource.data)
+          || request.resource.data.coupleId == resource.data.coupleId)
+        && (!('userId' in resource.data)
+          || request.resource.data.userId == resource.data.userId)
+        && (!('role' in resource.data)
+          || request.resource.data.role == resource.data.role)
         && (!('routineStatus' in request.resource.data)
           || (request.resource.data.routineStatus is string
             && request.resource.data.routineStatus.size() <= 30))
@@ -282,7 +282,15 @@ service cloud.firestore {
         && (!('avatarFrameId' in request.resource.data)
           || request.resource.data.avatarFrameId == null
           || (request.resource.data.avatarFrameId is string
-            && request.resource.data.avatarFrameId.size() <= 40));
+            && request.resource.data.avatarFrameId.size() <= 40))
+        && (!('avatarFrame' in request.resource.data)
+          || request.resource.data.avatarFrame == null
+          || (request.resource.data.avatarFrame is string
+            && request.resource.data.avatarFrame.size() <= 40))
+        && (!('updatedBy' in request.resource.data)
+          || request.resource.data.updatedBy == request.auth.uid)
+        && (!('updatedAt' in request.resource.data)
+          || request.resource.data.updatedAt is timestamp);
     }
 
     function isValidSoundtrackTrack(coupleId, trackId) {
@@ -292,6 +300,8 @@ service cloud.firestore {
           'title',
           'artist',
           'spotifyUrl',
+          'previewAudioUrl',
+          'coverUrl',
           'dedicationNote',
           'aiMeaningSummary',
           'addedByUid',
@@ -313,6 +323,14 @@ service cloud.firestore {
         && request.resource.data.spotifyUrl is string
         && request.resource.data.spotifyUrl.size() >= 1
         && request.resource.data.spotifyUrl.size() <= 500
+        && (!('previewAudioUrl' in request.resource.data)
+          || request.resource.data.previewAudioUrl == null
+          || (request.resource.data.previewAudioUrl is string
+            && request.resource.data.previewAudioUrl.size() <= 500))
+        && (!('coverUrl' in request.resource.data)
+          || request.resource.data.coverUrl == null
+          || (request.resource.data.coverUrl is string
+            && request.resource.data.coverUrl.size() <= 500))
         && request.resource.data.dedicationNote is string
         && request.resource.data.dedicationNote.size() <= 240
         && (!('aiMeaningSummary' in request.resource.data)
@@ -326,6 +344,20 @@ service cloud.firestore {
         && request.resource.data.addedByName.size() >= 1
         && request.resource.data.addedByName.size() <= 80
         && request.resource.data.createdAt is timestamp;
+    }
+
+    function isValidTreeCustomization() {
+      return (!('equippedItems' in request.resource.data)
+          || (request.resource.data.equippedItems is map
+            && request.resource.data.equippedItems.size() <= 50))
+        && (!('unlockedTreeItems' in request.resource.data)
+          || (request.resource.data.unlockedTreeItems is list
+            && request.resource.data.unlockedTreeItems.size() <= 100))
+        && (!('spentSyncPoints' in request.resource.data)
+          || (request.resource.data.spentSyncPoints is int
+            && request.resource.data.spentSyncPoints >= 0))
+        && (!('updatedAt' in request.resource.data)
+          || request.resource.data.updatedAt is timestamp);
     }
 
     // =========================================================================
@@ -380,29 +412,26 @@ service cloud.firestore {
 
       allow update: if isSignedIn()
         && request.auth.uid == userId
-        && hasValidAuditOnUpdate()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'displayName',
-          'photoUrl',
-          'avatarBase64',
-          'coupleId',
-          'partnerTheme',
-          'birthDateIso',
-          'fcmToken',
-          'fcmUpdatedAt',
-          'updatedBy',
-          'updatedAt'
-        ])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() >= 2
-        && request.resource.data.displayName.size() <= 80
-        && request.resource.data.partnerTheme in ['blue', 'pink']
+        && (!('displayName' in request.resource.data)
+          || (request.resource.data.displayName is string
+            && request.resource.data.displayName.size() >= 2
+            && request.resource.data.displayName.size() <= 80))
+        && (!('partnerTheme' in request.resource.data)
+          || request.resource.data.partnerTheme in ['blue', 'pink'])
         && (!('avatarBase64' in request.resource.data)
           || request.resource.data.avatarBase64 == null
           || (request.resource.data.avatarBase64 is string
             && request.resource.data.avatarBase64.size() <= 60000))
+        && (!('avatarFrameId' in request.resource.data)
+          || request.resource.data.avatarFrameId == null
+          || (request.resource.data.avatarFrameId is string
+            && request.resource.data.avatarFrameId.size() <= 40))
+        && (!('avatarFrame' in request.resource.data)
+          || request.resource.data.avatarFrame == null
+          || (request.resource.data.avatarFrame is string
+            && request.resource.data.avatarFrame.size() <= 40))
         && (!('birthDateIso' in request.resource.data)
           || request.resource.data.birthDateIso == null
           || (request.resource.data.birthDateIso is string
@@ -414,6 +443,10 @@ service cloud.firestore {
         && (!('fcmUpdatedAt' in request.resource.data)
           || request.resource.data.fcmUpdatedAt == null
           || request.resource.data.fcmUpdatedAt is timestamp)
+        && (!('updatedBy' in request.resource.data)
+          || request.resource.data.updatedBy == request.auth.uid)
+        && (!('updatedAt' in request.resource.data)
+          || request.resource.data.updatedAt is timestamp)
         && (
           request.resource.data.coupleId == resource.data.coupleId ||
           (
@@ -616,6 +649,10 @@ service cloud.firestore {
               'activeInviteCode',
               'nextJointDayOff',
               'relationshipStartDate',
+              'syncPoints',
+              'availableSyncPoints',
+              'spentSyncPoints',
+              'unlockedTreeItems',
               'updatedBy',
               'updatedAt'
             ])
@@ -629,6 +666,18 @@ service cloud.firestore {
                 && request.resource.data.get('relationshipStartDate', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
               )
             )
+            && (!('syncPoints' in request.resource.data)
+              || (request.resource.data.syncPoints is int
+                && request.resource.data.syncPoints >= 0))
+            && (!('availableSyncPoints' in request.resource.data)
+              || (request.resource.data.availableSyncPoints is int
+                && request.resource.data.availableSyncPoints >= 0))
+            && (!('spentSyncPoints' in request.resource.data)
+              || (request.resource.data.spentSyncPoints is int
+                && request.resource.data.spentSyncPoints >= 0))
+            && (!('unlockedTreeItems' in request.resource.data)
+              || (request.resource.data.unlockedTreeItems is list
+                && request.resource.data.unlockedTreeItems.size() <= 100))
             && (
               request.resource.data.get('activeInviteCode', null) == resource.data.get('activeInviteCode', null)
               || request.resource.data.get('activeInviteCode', null) == null
@@ -2508,6 +2557,7 @@ service cloud.firestore {
             'skippedQuestionIds',
             'answers',
             'intimateConsentByUid',
+            'pointsAwarded',
             'updatedBy',
             'updatedAt'
           ])
@@ -2531,6 +2581,8 @@ service cloud.firestore {
             request.resource.data.intimateConsentByUid is map
             && request.resource.data.intimateConsentByUid.keys().hasOnly([request.auth.uid])
           ))
+          && (!('pointsAwarded' in request.resource.data)
+            || request.resource.data.pointsAwarded is bool)
           && request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt is timestamp;
 
@@ -2545,6 +2597,7 @@ service cloud.firestore {
             'skippedQuestionIds',
             'answers',
             'intimateConsentByUid',
+            'pointsAwarded',
             'updatedBy',
             'updatedAt'
           ])
@@ -2571,6 +2624,8 @@ service cloud.firestore {
               && request.resource.data.get('answers', {}).size() == 0
             )
           )
+          && (!('pointsAwarded' in request.resource.data)
+            || request.resource.data.pointsAwarded is bool)
           && request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt is timestamp;
 
@@ -2858,6 +2913,18 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt;
 
         allow delete: if isCoupleMember(coupleId);
+      }
+
+      // =======================================================================
+      // CUSTOMIZAÇÃO DA ÁRVORE (/couples/{coupleId}/tree_customization/{docId})
+      // =======================================================================
+      match /tree_customization/{docId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create, update: if isCoupleMember(coupleId)
+          && isValidTreeCustomization();
+
+        allow delete: if false;
       }
     }
 

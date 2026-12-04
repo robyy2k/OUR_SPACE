@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/services/linux_firestore_rest_client.dart';
 import '../../../../core/utils/platform_runtime.dart';
+import '../models/couple_tree_model.dart';
 import '../models/daily_question_model.dart';
 import '../models/daily_vibe_model.dart';
 import '../models/flash_challenge_model.dart';
@@ -343,6 +344,7 @@ class CoupleExperienceRepository {
         'skippedQuestionIds': session.skippedQuestionIds,
         'answers': mergedAnswers,
         if (mergedConsents.isNotEmpty) 'intimateConsentByUid': mergedConsents,
+        'pointsAwarded': session.pointsAwarded,
         'updatedBy': actorUid,
         'updatedAt': session.updatedAt,
       });
@@ -370,6 +372,7 @@ class CoupleExperienceRepository {
             'intimateConsentByUid': {
               actorUid: actorConsent,
             },
+          'pointsAwarded': session.pointsAwarded,
           'updatedBy': actorUid,
           'updatedAt': Timestamp.fromDate(session.updatedAt),
         },
@@ -953,5 +956,89 @@ class CoupleExperienceRepository {
         .collection('soundtrack')
         .doc(trackId)
         .delete();
+  }
+
+  // =========================================================================
+  // ÁRVORE DO CASAL & ECONOMIA DE PONTOS (/couples/{coupleId}/tree_customization)
+  // =========================================================================
+
+  Stream<CoupleTreeCustomizationModel> watchTreeCustomization(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/tree_customization')
+          .map((docs) {
+        if (docs.isEmpty) return CoupleTreeCustomizationModel.defaults();
+        final mainDoc = docs.firstWhere(
+          (d) => d['id'] == 'main',
+          orElse: () => docs.first,
+        );
+        return CoupleTreeCustomizationModel.fromFirestore(mainDoc);
+      });
+    }
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('tree_customization')
+        .doc('main')
+        .snapshots()
+        .map((snap) {
+      final data = snap.data();
+      if (!snap.exists || data == null) {
+        return CoupleTreeCustomizationModel.defaults();
+      }
+      return CoupleTreeCustomizationModel.fromFirestore(data);
+    });
+  }
+
+  Future<void> saveTreeCustomization({
+    required String coupleId,
+    required CoupleTreeCustomizationModel tree,
+    int? syncPoints,
+    int? availableSyncPoints,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/tree_customization/main',
+        tree.toRestMap(),
+      );
+      if (syncPoints != null && availableSyncPoints != null) {
+        try {
+          await LinuxFirestoreRestClient.instance.setDocument(
+            'couples/$coupleId',
+            {
+              'syncPoints': syncPoints,
+              'availableSyncPoints': availableSyncPoints,
+              'spentSyncPoints': tree.spentSyncPoints,
+              'unlockedTreeItems': tree.unlockedItemIds,
+            },
+            updateMaskFields: const [
+              'syncPoints',
+              'availableSyncPoints',
+              'spentSyncPoints',
+              'unlockedTreeItems',
+            ],
+          );
+        } catch (_) {}
+      }
+      return;
+    }
+
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('tree_customization')
+        .doc('main')
+        .set(tree.toFirestoreMap(), SetOptions(merge: true));
+
+    if (syncPoints != null && availableSyncPoints != null) {
+      try {
+        await _db.collection('couples').doc(coupleId).update({
+          'syncPoints': syncPoints,
+          'availableSyncPoints': availableSyncPoints,
+          'spentSyncPoints': tree.spentSyncPoints,
+          'unlockedTreeItems': tree.unlockedItemIds,
+        });
+      } catch (_) {}
+    }
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/christmas_accents.dart';
 import 'sync_level_sheet.dart';
 
 /// Card interativo de Desafios Relâmpago (24h) do casal.
@@ -141,25 +142,28 @@ class FlashChallengeCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   if (current != null)
-                    FilledButton.tonalIcon(
-                      key: const ValueKey('complete_flash_challenge_btn'),
-                      onPressed: () async {
-                        await exp.completeFlashChallenge(
-                          challengeId: current.id,
-                          actorUid: controller.activeViewer.uid,
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content:
-                                  Text('Desafio concluído! +10 pts de sintonia ✨'),
-                            ),
+                    ChristmasButtonAccent(
+                      cornerEmoji: '✨',
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey('complete_flash_challenge_btn'),
+                        onPressed: () async {
+                          await exp.completeFlashChallenge(
+                            challengeId: current.id,
+                            actorUid: controller.activeViewer.uid,
                           );
-                        }
-                      },
-                      icon: const Icon(Icons.check_circle_outline_rounded,
-                          size: 16),
-                      label: const Text('Concluir Desafio'),
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content:
+                                    Text('Desafio concluído! +10 pts de sintonia ✨'),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.check_circle_outline_rounded,
+                            size: 16),
+                        label: const Text('Concluir Desafio'),
+                      ),
                     ),
                   OutlinedButton.icon(
                     key: const ValueKey('draw_flash_challenge_btn'),

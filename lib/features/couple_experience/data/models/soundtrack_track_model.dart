@@ -10,6 +10,8 @@ class SoundtrackTrackModel {
     required this.spotifyUrl,
     this.dedicationNote = '',
     this.aiMeaningSummary,
+    this.previewAudioUrl,
+    this.coverUrl,
     required this.addedByUid,
     required this.addedByName,
     required this.createdAt,
@@ -22,6 +24,8 @@ class SoundtrackTrackModel {
   final String spotifyUrl;
   final String dedicationNote;
   final String? aiMeaningSummary;
+  final String? previewAudioUrl;
+  final String? coverUrl;
   final String addedByUid;
   final String addedByName;
   final DateTime createdAt;
@@ -29,6 +33,8 @@ class SoundtrackTrackModel {
   SoundtrackTrackModel copyWith({
     String? aiMeaningSummary,
     bool clearAiMeaning = false,
+    String? previewAudioUrl,
+    String? coverUrl,
   }) {
     return SoundtrackTrackModel(
       id: id,
@@ -40,6 +46,8 @@ class SoundtrackTrackModel {
       aiMeaningSummary: clearAiMeaning
           ? null
           : (aiMeaningSummary ?? this.aiMeaningSummary),
+      previewAudioUrl: previewAudioUrl ?? this.previewAudioUrl,
+      coverUrl: coverUrl ?? this.coverUrl,
       addedByUid: addedByUid,
       addedByName: addedByName,
       createdAt: createdAt,
@@ -91,6 +99,8 @@ class SoundtrackTrackModel {
 
   Map<String, dynamic> toFirestoreMap({String? coupleIdOverride}) {
     final trimmedAiMeaning = aiMeaningSummary?.trim();
+    final trimmedPreview = previewAudioUrl?.trim();
+    final trimmedCover = coverUrl?.trim();
     return {
       'id': id,
       'coupleId': coupleIdOverride ?? coupleId,
@@ -100,6 +110,10 @@ class SoundtrackTrackModel {
       'dedicationNote': dedicationNote.trim(),
       if (trimmedAiMeaning != null && trimmedAiMeaning.isNotEmpty)
         'aiMeaningSummary': trimmedAiMeaning,
+      if (trimmedPreview != null && trimmedPreview.isNotEmpty)
+        'previewAudioUrl': trimmedPreview,
+      if (trimmedCover != null && trimmedCover.isNotEmpty)
+        'coverUrl': trimmedCover,
       'addedByUid': addedByUid,
       'addedByName': addedByName.trim(),
       'createdAt': Timestamp.fromDate(createdAt),
@@ -108,6 +122,8 @@ class SoundtrackTrackModel {
 
   Map<String, dynamic> toRestMap({String? coupleIdOverride}) {
     final trimmedAiMeaning = aiMeaningSummary?.trim();
+    final trimmedPreview = previewAudioUrl?.trim();
+    final trimmedCover = coverUrl?.trim();
     return {
       'id': id,
       'coupleId': coupleIdOverride ?? coupleId,
@@ -117,6 +133,10 @@ class SoundtrackTrackModel {
       'dedicationNote': dedicationNote.trim(),
       if (trimmedAiMeaning != null && trimmedAiMeaning.isNotEmpty)
         'aiMeaningSummary': trimmedAiMeaning,
+      if (trimmedPreview != null && trimmedPreview.isNotEmpty)
+        'previewAudioUrl': trimmedPreview,
+      if (trimmedCover != null && trimmedCover.isNotEmpty)
+        'coverUrl': trimmedCover,
       'addedByUid': addedByUid,
       'addedByName': addedByName.trim(),
       'createdAt': createdAt,
@@ -140,6 +160,8 @@ class SoundtrackTrackModel {
     }
 
     final rawAiMeaning = (data['aiMeaningSummary'] as String?)?.trim();
+    final rawPreview = (data['previewAudioUrl'] as String?)?.trim();
+    final rawCover = (data['coverUrl'] as String?)?.trim();
     return SoundtrackTrackModel(
       id: (data['id'] as String?) ?? id,
       coupleId: (data['coupleId'] as String?) ?? '',
@@ -149,6 +171,9 @@ class SoundtrackTrackModel {
       dedicationNote: (data['dedicationNote'] as String?) ?? '',
       aiMeaningSummary:
           (rawAiMeaning != null && rawAiMeaning.isNotEmpty) ? rawAiMeaning : null,
+      previewAudioUrl:
+          (rawPreview != null && rawPreview.isNotEmpty) ? rawPreview : null,
+      coverUrl: (rawCover != null && rawCover.isNotEmpty) ? rawCover : null,
       addedByUid: (data['addedByUid'] as String?) ?? '',
       addedByName: (data['addedByName'] as String?) ?? 'Seu par',
       createdAt: createdAt,

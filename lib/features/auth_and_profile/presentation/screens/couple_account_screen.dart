@@ -697,7 +697,16 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
       await widget.controller.updateMyAvatarBase64(compressed.base64Data);
       _showFeedback('Foto de perfil atualizada!', isSuccess: true);
     } catch (e) {
-      _showFeedback('Não foi possível atualizar a foto: $e', isSuccess: false);
+      final raw = e.toString();
+      final is403 = raw.contains('PERMISSION_DENIED') ||
+          raw.contains('permission-denied') ||
+          raw.contains('403');
+      _showFeedback(
+        is403
+            ? 'Permissão negada no Firestore (403). Publique as regras atualizadas em firebase/firestore.rules.'
+            : 'Não foi possível atualizar a foto: $e',
+        isSuccess: false,
+      );
     }
   }
 
@@ -706,7 +715,16 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
       await widget.controller.updateMyAvatarBase64(null);
       _showFeedback('Foto de perfil removida.', isSuccess: true);
     } catch (e) {
-      _showFeedback('Não foi possível remover a foto: $e', isSuccess: false);
+      final raw = e.toString();
+      final is403 = raw.contains('PERMISSION_DENIED') ||
+          raw.contains('permission-denied') ||
+          raw.contains('403');
+      _showFeedback(
+        is403
+            ? 'Permissão negada no Firestore (403). Publique as regras atualizadas em firebase/firestore.rules.'
+            : 'Não foi possível remover a foto: $e',
+        isSuccess: false,
+      );
     }
   }
 

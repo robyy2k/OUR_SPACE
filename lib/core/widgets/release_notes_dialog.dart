@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme_controller.dart';
 import 'our_space_logo.dart';
 
-/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.3.0").
+/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.3.1").
 Future<void> showReleaseNotesDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
@@ -45,7 +45,7 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                             ),
                           ),
                           Text(
-                            'Versão 1.3.0',
+                            'Versão 1.3.1',
                             style: TextStyle(
                               color: accentPink,
                               fontSize: 12,
@@ -62,68 +62,40 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                   child: SingleChildScrollView(
                     child: Column(
                       children: [
-                        _ReleaseItemRow(
-                          emoji: '📸',
-                          title: 'Foto de Perfil Sincronizada',
+                        const _ReleaseItemRow(
+                          emoji: '🌳',
+                          title: 'Árvore do Casal & Loja Progressiva (+15 Itens de Natal)',
                           description:
-                              'Coloque sua foto de perfil e veja ela aparecer no lugar do ícone de conta e nos cards do casal.',
+                              'Evolua a árvore subindo de nível para desbloquear novas categorias e gaste seus Pontos de Sintonia comprando enfeites, luzes, cenários e itens natalinos.',
+                          accent: AppColors.christmasEmerald,
+                        ),
+                        _ReleaseItemRow(
+                          emoji: '💬',
+                          title: '+25 Pontos na Pergunta do Dia',
+                          description:
+                              'Responder juntos a Pergunta do Dia agora rende +25 pontos de sintonia (além dos +10 pts dos Desafios Relâmpago).',
                           accent: accentBlue,
                         ),
-                        const _ReleaseItemRow(
-                          emoji: '🎵',
-                          title: 'Trilha Sonora no Spotify + Significado por IA',
+                        _ReleaseItemRow(
+                          emoji: '🎧',
+                          title: 'Prévia de Áudio (30s) & Trilha Sonora Persistente',
                           description:
-                              'Fixe músicas, abra direto no Spotify e veja o resumo da OUR AI sobre o que a letra diz e por que combina como dedicatória.',
-                          accent: AppColors.christmasEmerald,
+                              'Ouça um trecho da música direto no app antes de abrir no Spotify e mantenha sua faixa fixada.',
+                          accent: accentPink,
+                        ),
+                        _ReleaseItemRow(
+                          emoji: '📸',
+                          title: 'Foto de Perfil & Detalhes Natalinos',
+                          description:
+                              'Correção da foto de perfil no ícone de conta e toques natalinos sutis nos cards e botões.',
+                          accent: AppColors.christmasGold,
                         ),
                         _ReleaseItemRow(
                           emoji: '✨',
                           title: 'Níveis de Sintonia & Desbloqueios',
                           description:
-                              'Ganhe pontos nos Desafios Relâmpago para evoluir do Nível 1 ao 4, liberando Molduras de Avatar, Novos Toques Fantasma (SOS Saudade e Beijo Triplo), Selos nas Memórias/Cartinhas e o Tema Secreto Aurora Boreal.',
+                              'Molduras de Avatar, Novos Toques Fantasma (SOS Saudade e Beijo Triplo), Selos nas Memórias/Cartinhas e Tema Secreto Aurora Boreal.',
                           accent: accentPink,
-                        ),
-                        _ReleaseItemRow(
-                          emoji: '💓',
-                          title: 'Toque Fantasma ("Pensando em Você")',
-                          description:
-                              'Envio de carinho em 1 toque com vibração de batida de coração no celular do parceiro.',
-                          accent: accentPink,
-                        ),
-                        _ReleaseItemRow(
-                          emoji: '⚡',
-                          title: 'Desafios Relâmpago (24h)',
-                          description:
-                              'Missões diárias e secretas para movimentar a rotina do casal.',
-                          accent: accentBlue,
-                        ),
-                        const _ReleaseItemRow(
-                          emoji: '🟢',
-                          title: 'Status Rápido de Rotina',
-                          description:
-                              'Avise em 1 toque se está livre, no trabalho, em deslocamento ou descansando.',
-                          accent: AppColors.christmasEmerald,
-                        ),
-                        _ReleaseItemRow(
-                          emoji: '✨',
-                          title: 'OUR AI Concierge & Modo Noite Leve',
-                          description:
-                              'Roteiros prontos dentro do orçamento e apoio quando os dois estiverem cansados.',
-                          accent: accentPink,
-                        ),
-                        _ReleaseItemRow(
-                          emoji: '🎁',
-                          title: 'Cofre Privado de Presentes',
-                          description:
-                              'Espaço secreto só seu para anotar tamanhos, gostos e ideias de presente.',
-                          accent: accentBlue,
-                        ),
-                        const _ReleaseItemRow(
-                          emoji: '🔔',
-                          title: 'Notificações Aprimoradas',
-                          description:
-                              'Alertas nativos de mensagens, toques e lembretes com diagnóstico na aba Conta.',
-                          accent: AppColors.christmasGold,
                         ),
                       ],
                     ),

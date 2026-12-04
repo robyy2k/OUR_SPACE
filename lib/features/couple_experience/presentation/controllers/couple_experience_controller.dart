@@ -8,6 +8,7 @@ import '../../../../core/models/visibility_scope.dart';
 import '../../data/models/couple_activity_model.dart';
 import '../../data/models/couple_memory_model.dart';
 import '../../data/models/couple_task_model.dart';
+import '../../data/models/couple_tree_model.dart';
 import '../../data/models/daily_question_model.dart';
 import '../../data/models/daily_vibe_model.dart';
 import '../../data/models/flash_challenge_model.dart';
@@ -27,6 +28,7 @@ import '../../data/repositories/couple_experience_repository.dart';
 import '../../data/repositories/lists_and_wishlist_repository.dart';
 import '../../data/repositories/memories_repository.dart';
 import '../../data/services/soundtrack_ai_meaning_service.dart';
+import '../../data/services/soundtrack_preview_service.dart';
 import '../../../../core/utils/image_sync_codec.dart';
 
 /// Controlador das Etapas 2, 3, 4 e 5 — Contador de Dias Juntos, Marcos/Datas Especiais,
@@ -39,16 +41,20 @@ class CoupleExperienceController extends ChangeNotifier {
     MemoriesRepository? memoriesRepository,
     ActivitiesRepository? activitiesRepository,
     SoundtrackAiMeaningService? soundtrackAiService,
+    SoundtrackPreviewService? soundtrackPreviewService,
   })  : _repository = repository ?? CoupleExperienceRepository(),
         _listsAndWishlistRepo =
             listsAndWishlistRepository ?? ListsAndWishlistRepository(),
         _memoriesRepo = memoriesRepository ?? MemoriesRepository(),
         _activitiesRepo = activitiesRepository ?? ActivitiesRepository(),
         _soundtrackAiService =
-            soundtrackAiService ?? SoundtrackAiMeaningService();
+            soundtrackAiService ?? SoundtrackAiMeaningService(),
+        _soundtrackPreviewService =
+            soundtrackPreviewService ?? SoundtrackPreviewService();
 
   final CoupleExperienceRepository _repository;
   final SoundtrackAiMeaningService _soundtrackAiService;
+  final SoundtrackPreviewService _soundtrackPreviewService;
   final ListsAndWishlistRepository _listsAndWishlistRepo;
   final MemoriesRepository _memoriesRepo;
   final ActivitiesRepository _activitiesRepo;
@@ -159,6 +165,7 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<Map<String, PartnerRoutineStatus>>? _routineStatusesSub;
   StreamSubscription<List<FlashChallengeModel>>? _flashChallengesSub;
   StreamSubscription<List<SoundtrackTrackModel>>? _soundtrackSub;
+  StreamSubscription<CoupleTreeCustomizationModel>? _treeSub;
 
   void Function(PulseTouchEvent touch)? onPulseTouchReceived;
   DateTime? _pulseSessionStartedAt;
@@ -167,6 +174,8 @@ class CoupleExperienceController extends ChangeNotifier {
   final Map<String, PartnerRoutineStatus> _routineStatusByUid = {};
   List<FlashChallengeModel> _flashChallenges = <FlashChallengeModel>[];
   List<SoundtrackTrackModel> _soundtrackTracks = <SoundtrackTrackModel>[];
+  CoupleTreeCustomizationModel _treeCustomization =
+      CoupleTreeCustomizationModel.defaults();
 
   PulseTouchEvent? get latestPulseTouch => _latestPulseTouch;
   PartnerRoutineStatus? routineStatusFor(String uid) => _routineStatusByUid[uid];
@@ -174,6 +183,12 @@ class CoupleExperienceController extends ChangeNotifier {
       List.unmodifiable(_flashChallenges);
   int get completedFlashChallengesCount =>
       _flashChallenges.where((c) => c.isCompleted).length;
+  int get dailyQuestionAwardedCount =>
+      _dailyQuestionsByDateKey.values.where((s) => s.pointsAwarded).length;
+  CoupleTreeCustomizationModel get treeCustomization => _treeCustomization;
+  int get spentSyncPoints => _treeCustomization.spentSyncPoints;
+  int get availableSyncPoints =>
+      (syncPoints - _treeCustomization.spentSyncPoints).clamp(0, 999999);
   List<SoundtrackTrackModel> get soundtrackTracks =>
       List.unmodifiable(_soundtrackTracks);
   SoundtrackTrackModel? get featuredSoundtrackTrack =>
@@ -528,6 +543,17 @@ class CoupleExperienceController extends ChangeNotifier {
           onError: (_) {},
         );
       } catch (_) {}
+
+      // Árvore do Casal (/couples/{coupleId}/tree_customization/main)
+      try {
+        _treeSub = _repository.watchTreeCustomization(coupleId).listen(
+          (tree) {
+            _treeCustomization = tree;
+            notifyListeners();
+          },
+          onError: (_) {},
+        );
+      } catch (_) {}
     }
 
     notifyListeners();
@@ -554,6 +580,7 @@ class CoupleExperienceController extends ChangeNotifier {
     _routineStatusesSub?.cancel();
     _flashChallengesSub?.cancel();
     _soundtrackSub?.cancel();
+    _treeSub?.cancel();
     _specialDatesSub = null;
     _myGuideSub = null;
     _partnerGuideSub = null;
@@ -580,9 +607,97 @@ class CoupleExperienceController extends ChangeNotifier {
   // TOQUE FANTASMA, STATUS DE ROTINA E DESAFIOS RELÂMPAGO (v1.2.0)
   // =========================================================================
 
-  int get syncPoints => completedFlashChallengesCount * 10;
+  int get syncPoints =>
+      (completedFlashChallengesCount * 10) + (dailyQuestionAwardedCount * 25);
 
   SyncLevelInfo get syncLevel => SyncLevelInfo.fromPoints(syncPoints);
+
+  /// Compra um item da Loja Progressiva da Árvore usando `availableSyncPoints`
+  /// (sem reduzir `syncPoints` acumulado nem regredir de nível) e já o equipa.
+  Future<bool> buyTreeItem(
+    CoupleTreeItem item, {
+    required String actorUid,
+  }) async {
+    if (syncLevel.level < item.minLevel) return false;
+    if (_treeCustomization.isUnlocked(item.id)) {
+      await toggleEquipTreeItem(item, actorUid: actorUid);
+      return true;
+    }
+    if (availableSyncPoints < item.cost) return false;
+
+    final nextUnlocked = List<String>.from(_treeCustomization.unlockedItemIds);
+    if (!nextUnlocked.contains(item.id)) nextUnlocked.add(item.id);
+
+    final nextEquipped = _equipItemInList(_treeCustomization.equippedItemIds, item, equip: true);
+    final nextTree = _treeCustomization.copyWith(
+      unlockedItemIds: nextUnlocked,
+      equippedItemIds: nextEquipped,
+      spentSyncPoints: _treeCustomization.spentSyncPoints + item.cost,
+      updatedBy: actorUid,
+      updatedAt: DateTime.now(),
+    );
+    _treeCustomization = nextTree;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveTreeCustomization(
+        coupleId: _activeCoupleId!,
+        tree: nextTree,
+        syncPoints: syncPoints,
+        availableSyncPoints: availableSyncPoints,
+      );
+    }
+    return true;
+  }
+
+  /// Equipa ou desequipa um item já comprado na Árvore do Casal.
+  Future<void> toggleEquipTreeItem(
+    CoupleTreeItem item, {
+    required String actorUid,
+  }) async {
+    if (!_treeCustomization.isUnlocked(item.id)) return;
+    final currentlyEquipped = _treeCustomization.isEquipped(item.id);
+    final nextEquipped = _equipItemInList(
+      _treeCustomization.equippedItemIds,
+      item,
+      equip: item.slot.singleSelect ? true : !currentlyEquipped,
+    );
+    final nextTree = _treeCustomization.copyWith(
+      equippedItemIds: nextEquipped,
+      updatedBy: actorUid,
+      updatedAt: DateTime.now(),
+    );
+    _treeCustomization = nextTree;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveTreeCustomization(
+        coupleId: _activeCoupleId!,
+        tree: nextTree,
+        syncPoints: syncPoints,
+        availableSyncPoints: availableSyncPoints,
+      );
+    }
+  }
+
+  static List<String> _equipItemInList(
+    List<String> current,
+    CoupleTreeItem item, {
+    required bool equip,
+  }) {
+    final next = List<String>.from(current);
+    if (item.slot.singleSelect) {
+      next.removeWhere((id) => findTreeItemById(id)?.slot == item.slot);
+      if (equip) next.add(item.id);
+      return next;
+    }
+    if (equip) {
+      if (!next.contains(item.id)) next.add(item.id);
+    } else {
+      next.remove(item.id);
+    }
+    return next;
+  }
 
   Future<PulseTouchEvent> sendPulseTouch({
     required String fromUid,
@@ -730,8 +845,45 @@ class CoupleExperienceController extends ChangeNotifier {
         track: track,
       );
       unawaited(ensureSoundtrackTrackMeaning(track));
+      unawaited(fetchAndCacheSoundtrackPreview(track));
     }
     return track;
+  }
+
+  /// Busca capa e prévia MP3 de 30s no Spotify e salva no documento para cache.
+  Future<SoundtrackTrackModel> fetchAndCacheSoundtrackPreview(
+    SoundtrackTrackModel track,
+  ) async {
+    if (track.previewAudioUrl != null &&
+        track.previewAudioUrl!.trim().isNotEmpty) {
+      return track;
+    }
+    final meta = await _soundtrackPreviewService.fetchMetadata(track.spotifyUrl);
+    if (!meta.hasAny) return track;
+
+    final current = _soundtrackTracks.firstWhere(
+      (t) => t.id == track.id,
+      orElse: () => track,
+    );
+    final updated = current.copyWith(
+      previewAudioUrl: meta.previewAudioUrl ?? current.previewAudioUrl,
+      coverUrl: meta.coverUrl ?? current.coverUrl,
+    );
+    _soundtrackTracks = _soundtrackTracks
+        .map((t) => t.id == updated.id ? updated : t)
+        .toList();
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      try {
+        await _repository.saveSoundtrackTrack(
+          coupleId: _activeCoupleId!,
+          track: updated,
+        );
+      } catch (e) {
+        debugPrint('[CoupleExperience] Falha ao salvar preview/cover: $e');
+      }
+    }
+    return updated;
   }
 
   /// Gera (se ainda não existir) e persiste o significado romântico da faixa via OUR AI.
@@ -2834,12 +2986,19 @@ class CoupleExperienceController extends ChangeNotifier {
     final nextConsents = Map<String, bool>.from(current.intimateConsentByUid)
       ..addAll(_intimateQuestionsConsentByUid);
 
-    final updated = current.copyWith(
+    var updated = current.copyWith(
       answers: nextAnswers,
       intimateConsentByUid: nextConsents,
       updatedBy: actorUid,
       updatedAt: timestamp,
     );
+    if (!updated.pointsAwarded &&
+        updated.isRevealedForCouple(
+          viewerUid: actorUid,
+          partnerUid: partnerUid,
+        )) {
+      updated = updated.copyWith(pointsAwarded: true);
+    }
 
     _dailyQuestionsByDateKey[key] = updated;
     notifyListeners();

@@ -5,6 +5,7 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
 import '../../data/models/sync_level_model.dart';
+import '../screens/sync_levels_screen.dart';
 
 /// Envia Toque Fantasma diretamente (Nível 1) ou abre seletor com
 /// SOS Saudade e Beijo Triplo (Nível 2+).
@@ -84,9 +85,20 @@ Future<void> triggerPulseTouchAction(
   }
 }
 
-/// Modal "Mapa de Níveis & Desbloqueios" com barra de progresso, molduras
-/// de avatar (Nível 2+) e acesso ao Tema Secreto Aurora Boreal (Nível 4).
+/// Abre o menu completo de Níveis de Sintonia, Árvore Evolutiva e Loja Progressiva.
 Future<void> showSyncLevelMapDialog(
+  BuildContext context,
+  CoupleWorkspaceController controller,
+) async {
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SyncLevelsScreen(controller: controller),
+    ),
+  );
+}
+
+/// Modal legado de Mapa de Níveis (mantido para referência direta caso necessário).
+Future<void> showSyncLevelMapModalLegacy(
   BuildContext context,
   CoupleWorkspaceController controller,
 ) async {

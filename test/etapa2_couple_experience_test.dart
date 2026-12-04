@@ -12,10 +12,12 @@ import 'package:our_space/core/theme/app_colors.dart';
 import 'package:our_space/core/theme/app_theme.dart';
 import 'package:our_space/core/theme/app_theme_controller.dart';
 import 'package:our_space/core/utils/image_sync_codec.dart';
+import 'package:our_space/core/widgets/christmas_accents.dart';
 import 'package:our_space/core/widgets/couple_avatar_widget.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_activity_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_memory_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_task_model.dart';
+import 'package:our_space/features/couple_experience/data/models/couple_tree_model.dart';
 import 'package:our_space/features/couple_experience/data/models/daily_question_model.dart';
 import 'package:our_space/features/couple_experience/data/models/daily_vibe_model.dart';
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
@@ -30,9 +32,11 @@ import 'package:our_space/features/couple_experience/data/repositories/couple_ex
 import 'package:our_space/features/couple_experience/data/repositories/lists_and_wishlist_repository.dart';
 import 'package:our_space/features/couple_experience/data/repositories/memories_repository.dart';
 import 'package:our_space/features/couple_experience/data/services/soundtrack_ai_meaning_service.dart';
+import 'package:our_space/features/couple_experience/data/services/soundtrack_preview_service.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/memories_and_timeline_screen.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/partner_guide_screen.dart';
+import 'package:our_space/features/couple_experience/presentation/screens/sync_levels_screen.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
 import 'package:our_space/features/our_ai/data/repositories/our_ai_gateway_repository.dart';
 import 'package:our_space/features/our_ai/data/services/our_ai_tool_dispatcher_service.dart';
@@ -1477,6 +1481,191 @@ void main() {
       expect(kiss.type, 'triple_kiss');
     });
   });
+
+  group('Etapa 2 — 10. Prévia Spotify (30s) e Enfeites Natalinos', () {
+    test('SoundtrackPreviewService extrai trackId e previewUrl do embed HTML e persiste no modelo', () {
+      expect(
+        SoundtrackPreviewService.extractTrackId(
+          'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=123',
+        ),
+        '4uLU6hMCjMI75M1A2tKUQC',
+      );
+      expect(
+        SoundtrackPreviewService.extractTrackId('spotify:track:abc123XYZ'),
+        'abc123XYZ',
+      );
+      expect(
+        SoundtrackPreviewService.extractPreviewUrlFromEmbedHtml(
+          r'{"audioPreview":{"url":"https:\/\/p.scdn.co\/mp3-preview\/999abc?cid=1"}}',
+        ),
+        'https://p.scdn.co/mp3-preview/999abc?cid=1',
+      );
+
+      final track = SoundtrackTrackModel(
+        id: 't_prev_1',
+        coupleId: 'c1',
+        title: 'Ainda Bem',
+        artist: 'Marisa Monte',
+        spotifyUrl: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
+        previewAudioUrl: 'https://p.scdn.co/mp3-preview/999abc',
+        coverUrl: 'https://i.scdn.co/image/cover123',
+        addedByUid: 'u1',
+        addedByName: 'Roberth',
+        createdAt: DateTime(2026, 12, 4),
+      );
+      final restored = SoundtrackTrackModel.fromFirestore(
+        track.id,
+        track.toRestMap(),
+      );
+      expect(restored.previewAudioUrl, 'https://p.scdn.co/mp3-preview/999abc');
+      expect(restored.coverUrl, 'https://i.scdn.co/image/cover123');
+    });
+
+    testWidgets('ChristmasBallonAccent e ChristmasButtonAccent exibem enfeites apenas no tema Natalino', (tester) async {
+      AppThemeController.instance.setVisualTheme(
+        AppVisualTheme.christmas,
+        persist: false,
+      );
+      addTearDown(
+        () => AppThemeController.instance.resetToDefault(clearStorage: false),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.christmasTheme,
+          home: const Scaffold(
+            body: Column(
+              children: [
+                ChristmasBallonAccent(
+                  child: SizedBox(width: 120, height: 40),
+                ),
+                ChristmasButtonAccent(
+                  child: Text('Botão Natal'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('🎄'), findsOneWidget);
+      expect(find.text('❄️'), findsOneWidget);
+
+      AppThemeController.instance.setVisualTheme(
+        AppVisualTheme.dark,
+        persist: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: const Scaffold(
+            body: Column(
+              children: [
+                ChristmasBallonAccent(
+                  child: SizedBox(width: 120, height: 40),
+                ),
+                ChristmasButtonAccent(
+                  child: Text('Botão Dark'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('🎄'), findsNothing);
+      expect(find.text('❄️'), findsNothing);
+    });
+  });
+
+  group('Etapa 2 — 11. Economia Dual, +25 pts Pergunta do Dia e Árvore Evolutiva', () {
+    test('Pergunta do Dia rende +25 pts ao ser respondida pelos dois e loja desconta apenas availableSyncPoints', () async {
+      expect(kCoupleTreeCatalog.length, greaterThanOrEqualTo(35));
+      expect(
+        kCoupleTreeCatalog.where((i) => i.isChristmasItem).length,
+        15,
+      );
+
+      final bus = _FakeCoupleFirestoreBus();
+      addTearDown(bus.dispose);
+
+      final exp = CoupleExperienceController(
+        repository: _FakeCoupleExperienceRepo(bus),
+        memoriesRepository: _FakeMemoriesRepo(bus),
+        listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+        activitiesRepository: _FakeActivitiesRepo(),
+      );
+      addTearDown(exp.dispose);
+
+      exp.bindAuthenticatedSession(
+        userUid: 'uid_a',
+        coupleId: 'couple_tree_1',
+        partnerUid: 'uid_b',
+        coupleRelationshipStartDate: '2023-05-10',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      // 1o parceiro responde -> 0 pts ainda
+      final firstAns = await exp.submitDailyQuestionAnswer(
+        actorUid: 'uid_a',
+        actorName: 'Roberth',
+        partnerUid: 'uid_b',
+        answerText: 'Nosso primeiro café juntos.',
+        dateKey: '2026-12-04',
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(firstAns.pointsAwarded, isFalse);
+      expect(exp.syncPoints, 0);
+
+      // 2o parceiro responde -> +25 pts
+      final secondAns = await exp.submitDailyQuestionAnswer(
+        actorUid: 'uid_b',
+        actorName: 'Juciele',
+        partnerUid: 'uid_a',
+        answerText: 'Aquele passeio na chuva.',
+        dateKey: '2026-12-04',
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(secondAns.pointsAwarded, isTrue);
+      expect(exp.syncPoints, 25);
+      expect(exp.availableSyncPoints, 25);
+
+      // Bloqueia compra de item Nível 2 enquanto está no Nível 1
+      final lvl2Item =
+          kCoupleTreeCatalog.firstWhere((i) => i.id == 'xmas_snow_branches');
+      final blocked = await exp.buyTreeItem(lvl2Item, actorUid: 'uid_a');
+      expect(blocked, isFalse);
+
+      // Compra item Nível 1 (20 pts) -> syncPoints permanece 25, availableSyncPoints cai para 5
+      final pineItem =
+          kCoupleTreeCatalog.firstWhere((i) => i.id == 'xmas_pine_tree');
+      final bought = await exp.buyTreeItem(pineItem, actorUid: 'uid_a');
+      expect(bought, isTrue);
+      expect(exp.syncPoints, 25);
+      expect(exp.availableSyncPoints, 5);
+      expect(exp.treeCustomization.isEquipped('xmas_pine_tree'), isTrue);
+    });
+
+    testWidgets('SyncLevelsScreen exibe Árvore Evolutiva, saldo e abas da loja', (tester) async {
+      final ws = CoupleWorkspaceController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: SyncLevelsScreen(controller: ws),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Níveis & Árvore do Casal'), findsOneWidget);
+      expect(find.byKey(const ValueKey('couple_tree_stage')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wallet_available_points')), findsOneWidget);
+      expect(find.text('Natal 🎄'), findsOneWidget);
+      expect(find.text('Pinheiro Clássico Natalino'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      ws.dispose();
+    });
+  });
 }
 
 Future<Uint8List> _buildTestPhotoPng(int width, int height) async {
@@ -1512,6 +1701,8 @@ class _FakeCoupleFirestoreBus {
   final Map<String, Map<String, dynamic>> dailyQuestionsByDate = {};
   final Map<String, Map<String, dynamic>> dailyVibesByUid = {};
   final Map<String, Map<String, dynamic>> soundtrackById = {};
+  CoupleTreeCustomizationModel treeCustomization =
+      CoupleTreeCustomizationModel.defaults();
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool failWrites = false;
 
@@ -1676,6 +1867,7 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
       'skippedQuestionIds': session.skippedQuestionIds,
       'answers': mergedAnswers,
       'intimateConsentByUid': mergedConsents,
+      'pointsAwarded': session.pointsAwarded,
       'updatedBy': actorUid,
       'updatedAt': session.updatedAt.toIso8601String(),
     };
@@ -1720,6 +1912,29 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
       throw StateError('Permissão negada simulada ao remover trilha sonora.');
     }
     bus.soundtrackById.remove(trackId);
+    bus.notify();
+  }
+
+  @override
+  Stream<CoupleTreeCustomizationModel> watchTreeCustomization(String coupleId) {
+    return Stream<CoupleTreeCustomizationModel>.multi((ctrl) {
+      ctrl.add(bus.treeCustomization);
+      final sub = bus.onChanged.listen((_) => ctrl.add(bus.treeCustomization));
+      ctrl.onCancel = sub.cancel;
+    });
+  }
+
+  @override
+  Future<void> saveTreeCustomization({
+    required String coupleId,
+    required CoupleTreeCustomizationModel tree,
+    int? syncPoints,
+    int? availableSyncPoints,
+  }) async {
+    if (bus.failWrites) {
+      throw StateError('Permissão negada simulada ao salvar árvore.');
+    }
+    bus.treeCustomization = tree;
     bus.notify();
   }
 }

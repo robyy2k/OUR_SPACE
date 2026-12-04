@@ -144,6 +144,24 @@ class DailyQuestionHomeCard extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.badgeBlueOf(context),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '+25 pts sintonia',
+                                style: TextStyle(
+                                  color: AppColors.accentBlueOf(context),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 2),
@@ -699,13 +717,31 @@ Future<void> showDailyQuestionAnswerSheet({
                                   errorMessage = null;
                                 });
                                 try {
-                                  await exp.submitDailyQuestionAnswer(
+                                  final alreadyAwarded = exp
+                                      .currentDailyQuestionSession(
+                                        viewerUid: viewer.uid,
+                                        partnerUid: partner.uid,
+                                      )
+                                      .pointsAwarded;
+                                  final updatedSession =
+                                      await exp.submitDailyQuestionAnswer(
                                     actorUid: viewer.uid,
                                     actorName: viewer.displayName,
                                     partnerUid: partner.uid,
                                     answerText: text,
                                   );
                                   if (ctx.mounted) Navigator.of(ctx).pop();
+                                  if (!alreadyAwarded &&
+                                      updatedSession.pointsAwarded &&
+                                      context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          '💬 Pergunta do Dia concluída juntos! +25 pts de sintonia ✨',
+                                        ),
+                                      ),
+                                    );
+                                  }
                                 } catch (e) {
                                   final msg = e
                                       .toString()
