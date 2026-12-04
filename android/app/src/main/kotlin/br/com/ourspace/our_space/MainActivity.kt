@@ -20,6 +20,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -309,6 +312,32 @@ class MainActivity : FlutterActivity() {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+
+                    "triggerHeartbeatVibration" -> {
+                        try {
+                            val pattern = longArrayOf(0, 120, 90, 220)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                                vm.defaultVibrator.vibrate(
+                                    VibrationEffect.createWaveform(pattern, -1)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    vibrator.vibrate(
+                                        VibrationEffect.createWaveform(pattern, -1)
+                                    )
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    vibrator.vibrate(pattern, -1)
+                                }
+                            }
                             result.success(true)
                         } catch (_: Exception) {
                             result.success(false)

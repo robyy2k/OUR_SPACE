@@ -7,6 +7,7 @@ import 'package:our_space/core/theme/app_colors.dart';
 import 'package:our_space/core/theme/app_theme.dart';
 import 'package:our_space/core/theme/app_theme_controller.dart';
 import 'package:our_space/core/widgets/our_space_logo.dart';
+import 'package:our_space/core/widgets/release_notes_dialog.dart';
 import 'package:our_space/core/widgets/theme_welcome_dialog.dart';
 import 'package:our_space/core/widgets/floral_decorations.dart';
 import 'package:our_space/features/planning/data/services/encounter_theme_service.dart';
@@ -197,6 +198,42 @@ void main() {
       expect(AppThemeController.instance.visualTheme, AppVisualTheme.christmas);
       expect(AppThemeController.instance.hasSeenThemePrompt, isTrue);
       expect(find.byType(OurSpaceLogo), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    '7. Modal de Nota de Atualização (v1.2.0) exibe novidades e persiste release_notes_seen_v1_2_0',
+    (tester) async {
+      AppThemeController.instance.resetToDefault(clearStorage: true);
+      expect(AppThemeController.instance.hasSeenReleaseNotes, isFalse);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Builder(
+            builder: (ctx) => Scaffold(
+              body: ElevatedButton(
+                key: const ValueKey('open_notes_btn'),
+                onPressed: () => showReleaseNotesDialog(ctx),
+                child: const Text('Novidades'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('open_notes_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Novidades do OUR SPACE'), findsOneWidget);
+      expect(find.text('Versão 1.2.0'), findsOneWidget);
+      await tester.tap(find.text('Entendi, vamos lá!'));
+      await tester.pumpAndSettle();
+
+      expect(AppThemeController.instance.hasSeenReleaseNotes, isTrue);
+      AppThemeController.instance.resetToDefault(clearStorage: false);
+      await AppThemeController.instance.loadSavedThemeMode();
+      expect(AppThemeController.instance.hasSeenReleaseNotes, isTrue);
     },
   );
 }

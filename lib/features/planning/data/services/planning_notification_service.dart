@@ -122,6 +122,16 @@ class PlanningNotificationService {
     }
   }
 
+  /// Dispara padrão duplo de vibração (batida de coração) no Android.
+  Future<void> triggerHeartbeatVibration() async {
+    if (isRunningInFlutterTest || isLinuxDesktopRuntime) return;
+    try {
+      await _channel
+          .invokeMethod<bool>('triggerHeartbeatVibration')
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
+  }
+
   /// Solicita permissão de notificações no Android 13+ (POST_NOTIFICATIONS).
   Future<bool> requestNotificationPermission() async {
     if (isRunningInFlutterTest || isLinuxDesktopRuntime) return true;

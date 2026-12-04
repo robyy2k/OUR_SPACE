@@ -256,7 +256,20 @@ class CoupleWorkspaceController extends ChangeNotifier {
   late final CoupleExperienceController coupleExperienceController =
       CoupleExperienceController()
         ..onRelationshipStartDateChanged = _handleRelationshipStartDateChanged
-        ..onDailyQuestionAnswered = _handleDailyQuestionAnswered;
+        ..onDailyQuestionAnswered = _handleDailyQuestionAnswered
+        ..onPulseTouchReceived = (touch) {
+          unawaited(_notificationService.triggerHeartbeatVibration());
+          unawaited(
+            _notificationService.showLocalNotification(
+              preferences: _notificationPreferences,
+              uniqueKey: 'pulse_${touch.id}',
+              title: '💓 Pensando em você',
+              body:
+                  '${touch.fromName} enviou um toque: Pensando em você agora',
+              channelId: PlanningNotificationService.chatChannelId,
+            ),
+          );
+        };
 
   void _handleRelationshipStartDateChanged(String? startDateIso) {
     if (_coupleSpace != null &&

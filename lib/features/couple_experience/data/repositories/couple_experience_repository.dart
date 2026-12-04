@@ -5,9 +5,12 @@ import '../../../../core/services/linux_firestore_rest_client.dart';
 import '../../../../core/utils/platform_runtime.dart';
 import '../models/daily_question_model.dart';
 import '../models/daily_vibe_model.dart';
+import '../models/flash_challenge_model.dart';
 import '../models/home_layout_config_model.dart';
 import '../models/open_when_letter_model.dart';
 import '../models/partner_guide_model.dart';
+import '../models/pulse_touch_model.dart';
+import '../models/routine_status_model.dart';
 import '../models/special_date_model.dart';
 import '../models/time_capsule_model.dart';
 
@@ -687,5 +690,197 @@ class CoupleExperienceRepository {
     return StateError(
       'Não foi possível $action (${e.code}). Tente novamente.',
     );
+  }
+
+  // =========================================================================
+  // TOQUE FANTASMA (/couples/{coupleId}/pulse_touches/{touchId})
+  // =========================================================================
+
+  Stream<List<PulseTouchEvent>> watchPulseTouches(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/pulse_touches')
+          .map((docs) {
+        final list = docs
+            .map((d) => PulseTouchEvent.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list.take(15).toList();
+      });
+    }
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('pulse_touches')
+        .orderBy('createdAt', descending: true)
+        .limit(15)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => PulseTouchEvent.fromFirestore(d.id, d.data()))
+              .toList(growable: false),
+        );
+  }
+
+  Future<void> sendPulseTouch({
+    required String coupleId,
+    required PulseTouchEvent touch,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/pulse_touches/${touch.id}',
+        touch.toRestMap(),
+      );
+      return;
+    }
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('pulse_touches')
+        .doc(touch.id)
+        .set(touch.toFirestoreMap());
+  }
+
+  // =========================================================================
+  // STATUS DE ROTINA (/couples/{coupleId}/members/{uid})
+  // =========================================================================
+
+  Stream<Map<String, PartnerRoutineStatus>> watchMembersRoutineStatus(
+    String coupleId,
+  ) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/members')
+          .map((docs) {
+        final result = <String, PartnerRoutineStatus>{};
+        for (final d in docs) {
+          final uid = '${d['userId'] ?? d['id'] ?? ''}';
+          final status =
+              PartnerRoutineStatus.fromCode(d['routineStatus'] as String?);
+          if (uid.isNotEmpty && status != null) {
+            result[uid] = status;
+          }
+        }
+        return result;
+      });
+    }
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('members')
+        .snapshots()
+        .map((snap) {
+      final result = <String, PartnerRoutineStatus>{};
+      for (final doc in snap.docs) {
+        final status = PartnerRoutineStatus.fromCode(
+          doc.data()['routineStatus'] as String?,
+        );
+        if (status != null) {
+          result[doc.id] = status;
+        }
+      }
+      return result;
+    });
+  }
+
+  Future<void> saveMemberRoutineStatus({
+    required String coupleId,
+    required String memberUid,
+    required PartnerRoutineStatus status,
+  }) async {
+    final now = DateTime.now();
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/members/$memberUid',
+        {
+          'routineStatus': status.code,
+          'routineUpdatedAt': now,
+        },
+        updateMaskFields: const ['routineStatus', 'routineUpdatedAt'],
+      );
+      return;
+    }
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('members')
+        .doc(memberUid)
+        .set(
+      {
+        'routineStatus': status.code,
+        'routineUpdatedAt': Timestamp.fromDate(now),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  // =========================================================================
+  // DESAFIOS RELÂMPAGO 24H (/couples/{coupleId}/flash_challenges/{id})
+  // =========================================================================
+
+  Stream<List<FlashChallengeModel>> watchFlashChallenges(String coupleId) {
+    if (isLinuxDesktopRuntime) {
+      return LinuxFirestoreRestClient.instance
+          .watchCollection('couples/$coupleId/flash_challenges')
+          .map((docs) {
+        final list = docs
+            .map((d) => FlashChallengeModel.fromFirestore('${d['id'] ?? ''}', d))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      });
+    }
+    return _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('flash_challenges')
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => FlashChallengeModel.fromFirestore(d.id, d.data()))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
+  Future<void> saveFlashChallenge({
+    required String coupleId,
+    required FlashChallengeModel challenge,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.setDocument(
+        'couples/$coupleId/flash_challenges/${challenge.id}',
+        challenge.toRestMap(coupleIdOverride: coupleId),
+      );
+      return;
+    }
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('flash_challenges')
+        .doc(challenge.id)
+        .set(
+          challenge.toFirestoreMap(coupleIdOverride: coupleId),
+          SetOptions(merge: false),
+        );
+  }
+
+  Future<void> deleteFlashChallenge({
+    required String coupleId,
+    required String challengeId,
+  }) async {
+    if (isLinuxDesktopRuntime) {
+      await LinuxFirestoreRestClient.instance.deleteDocument(
+        'couples/$coupleId/flash_challenges/$challengeId',
+      );
+      return;
+    }
+    await _db
+        .collection('couples')
+        .doc(coupleId)
+        .collection('flash_challenges')
+        .doc(challengeId)
+        .delete();
   }
 }

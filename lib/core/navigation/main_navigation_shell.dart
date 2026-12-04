@@ -17,6 +17,7 @@ import '../theme/app_theme_controller.dart';
 import '../utils/platform_runtime.dart';
 import '../widgets/christmas_snowfall_overlay.dart';
 import '../widgets/our_space_logo.dart';
+import '../widgets/release_notes_dialog.dart';
 import '../widgets/theme_welcome_dialog.dart';
 
 /// Estrutura principal com navegação inferior clara e delicada nas 5 áreas oficiais:
@@ -70,6 +71,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     if (!mounted || isRunningInFlutterTest) return;
     if (!AppThemeController.instance.hasSeenThemePrompt) {
       await showThemeWelcomeDialog(context);
+    }
+    if (mounted && !AppThemeController.instance.hasSeenReleaseNotes) {
+      await showReleaseNotesDialog(context);
     }
     if (mounted) {
       await _ensureAndroidNotificationsReady();
@@ -492,6 +496,29 @@ class _DesktopSidebar extends StatelessWidget {
             ),
           ),
           Divider(color: AppColors.borderOf(context), height: 20),
+          _SidebarActionButton(
+            expanded: expanded,
+            icon: Icons.favorite_rounded,
+            label: 'Toque Fantasma',
+            color: AppColors.accentPinkOf(context),
+            textColor: textPrimary,
+            onTap: () async {
+              await HapticFeedback.heavyImpact();
+              await controller.coupleExperienceController.sendPulseTouch(
+                fromUid: controller.activeViewer.uid,
+                fromName: controller.activeViewer.displayName,
+                toUid: controller.companionViewer.uid,
+              );
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('💓 Toque enviado: Pensando em você!'),
+                  ),
+                );
+              }
+            },
+          ),
+          const SizedBox(height: 4),
           _SidebarActionButton(
             expanded: expanded,
             icon: Icons.forum_outlined,

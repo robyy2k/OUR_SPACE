@@ -6,6 +6,7 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
+import '../../../../core/widgets/release_notes_dialog.dart';
 import '../../../planning/data/services/planning_notification_service.dart';
 import '../../data/models/private_gift_vault_model.dart';
 import '../../data/repositories/private_gift_vault_repository.dart';
@@ -278,6 +279,16 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                     _NotificationDiagnosticsCard(controller: controller),
                     const SizedBox(height: 12),
                     _PrivateGiftVaultCard(controller: controller),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const ValueKey('open_release_notes_btn'),
+                        onPressed: () => showReleaseNotesDialog(context),
+                        icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                        label: const Text('Ver novidades da versão 1.2.0'),
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     if (controller.isOffline)
                       Padding(

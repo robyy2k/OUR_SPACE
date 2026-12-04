@@ -195,6 +195,84 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp;
     }
 
+    function isValidPulseTouch(touchId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'fromUid',
+          'fromName',
+          'toUid',
+          'type',
+          'createdAt'
+        ])
+        && request.resource.data.id is string
+        && request.resource.data.id == touchId
+        && request.resource.data.id.size() >= 1
+        && request.resource.data.id.size() <= 128
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() >= 1
+        && request.resource.data.fromName.size() <= 80
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid.size() >= 1
+        && request.resource.data.toUid.size() <= 128
+        && request.resource.data.type is string
+        && request.resource.data.type.size() >= 1
+        && request.resource.data.type.size() <= 40
+        && request.resource.data.createdAt is timestamp;
+    }
+
+    function isValidFlashChallenge(coupleId, challengeId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'coupleId',
+          'title',
+          'createdByUid',
+          'createdAt',
+          'expiresAt',
+          'isCompleted',
+          'completedByUid',
+          'completedAt',
+          'isCustom'
+        ])
+        && request.resource.data.id is string
+        && request.resource.data.id == challengeId
+        && request.resource.data.id.size() >= 1
+        && request.resource.data.id.size() <= 128
+        && request.resource.data.coupleId is string
+        && request.resource.data.coupleId == coupleId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 160
+        && request.resource.data.createdByUid is string
+        && request.resource.data.createdByUid.size() >= 1
+        && request.resource.data.createdByUid.size() <= 128
+        && request.resource.data.createdAt is timestamp
+        && (!('expiresAt' in request.resource.data)
+          || request.resource.data.expiresAt == null
+          || request.resource.data.expiresAt is timestamp)
+        && request.resource.data.isCompleted is bool
+        && (!('completedByUid' in request.resource.data)
+          || request.resource.data.completedByUid == null
+          || (request.resource.data.completedByUid is string
+            && request.resource.data.completedByUid.size() <= 128))
+        && (!('completedAt' in request.resource.data)
+          || request.resource.data.completedAt == null
+          || request.resource.data.completedAt is timestamp)
+        && (!('isCustom' in request.resource.data)
+          || request.resource.data.isCustom is bool);
+    }
+
+    function isValidCoupleMemberRoutineUpdate(memberId) {
+      return request.auth.uid == memberId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'routineStatus',
+          'routineUpdatedAt'
+        ])
+        && request.resource.data.routineStatus is string
+        && request.resource.data.routineStatus.size() <= 30
+        && request.resource.data.routineUpdatedAt is timestamp;
+    }
+
     // =========================================================================
     // 1. USERS (/users/{userId})
     // =========================================================================
@@ -2633,6 +2711,50 @@ service cloud.firestore {
 
         allow delete: if isCoupleMember(coupleId)
           && request.auth.uid == resource.data.authorUid;
+      }
+
+      // =======================================================================
+      // TOQUES / PULSOS DO CASAL (/couples/{coupleId}/pulse_touches/{touchId})
+      // =======================================================================
+      match /pulse_touches/{touchId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && isValidPulseTouch(touchId);
+
+        allow update, delete: if false;
+      }
+
+      // =======================================================================
+      // DESAFIOS RELÂMPAGO (/couples/{coupleId}/flash_challenges/{challengeId})
+      // =======================================================================
+      match /flash_challenges/{challengeId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create: if isCoupleMember(coupleId)
+          && isValidFlashChallenge(coupleId, challengeId)
+          && request.resource.data.createdByUid == request.auth.uid;
+
+        allow update: if isCoupleMember(coupleId)
+          && isValidFlashChallenge(coupleId, challengeId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.coupleId == resource.data.coupleId
+          && request.resource.data.createdByUid == resource.data.createdByUid
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if isCoupleMember(coupleId);
+      }
+
+      // =======================================================================
+      // MEMBROS DO CASAL (/couples/{coupleId}/members/{memberId})
+      // =======================================================================
+      match /members/{memberId} {
+        allow get, list: if isCoupleMember(coupleId);
+
+        allow create, delete: if false;
+
+        allow update: if isCoupleMember(coupleId)
+          && isValidCoupleMemberRoutineUpdate(memberId);
       }
     }
 

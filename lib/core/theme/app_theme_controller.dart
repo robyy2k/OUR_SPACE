@@ -32,6 +32,7 @@ class AppThemeController extends ChangeNotifier {
   );
 
   static const String themePromptSeenKey = 'theme_prompt_seen_v1_1_0';
+  static const String releaseNotesSeenKey = 'release_notes_seen_v1_2_0';
 
   /// Diretório opcional sobrescritível em testes para validar persistência em disco.
   @visibleForTesting
@@ -40,11 +41,13 @@ class AppThemeController extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.light;
   AppVisualTheme _visualTheme = AppVisualTheme.light;
   bool _hasSeenThemePrompt = false;
+  bool _hasSeenReleaseNotes = false;
 
   ThemeMode get themeMode => _themeMode;
   AppVisualTheme get visualTheme => _visualTheme;
   bool get isChristmas => _visualTheme == AppVisualTheme.christmas;
   bool get hasSeenThemePrompt => _hasSeenThemePrompt;
+  bool get hasSeenReleaseNotes => _hasSeenReleaseNotes;
 
   bool isDarkActive(BuildContext context) {
     if (_themeMode == ThemeMode.dark) return true;
@@ -56,6 +59,7 @@ class AppThemeController extends ChangeNotifier {
   Future<ThemeMode> loadSavedThemeMode() async {
     String? rawMode;
     bool? promptSeen;
+    bool? releaseNotesSeen;
 
     // 1. Tenta ler das SharedPreferences nativas do Android
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -83,12 +87,18 @@ class AppThemeController extends ChangeNotifier {
           if (decoded[themePromptSeenKey] is bool) {
             promptSeen = decoded[themePromptSeenKey] as bool;
           }
+          if (decoded[releaseNotesSeenKey] is bool) {
+            releaseNotesSeen = decoded[releaseNotesSeenKey] as bool;
+          }
         }
       }
     } catch (_) {}
 
     if (promptSeen != null) {
       _hasSeenThemePrompt = promptSeen;
+    }
+    if (releaseNotesSeen != null) {
+      _hasSeenReleaseNotes = releaseNotesSeen;
     }
 
     final parsedVisual = _parseVisualTheme(rawMode);
@@ -141,6 +151,15 @@ class AppThemeController extends ChangeNotifier {
     }
   }
 
+  void markReleaseNotesSeen({bool persist = true}) {
+    if (_hasSeenReleaseNotes) return;
+    _hasSeenReleaseNotes = true;
+    notifyListeners();
+    if (persist) {
+      unawaited(_persistPreferences());
+    }
+  }
+
   void setThemeMode(ThemeMode mode, {bool persist = true}) {
     final nextVisual =
         mode == ThemeMode.dark ? AppVisualTheme.dark : AppVisualTheme.light;
@@ -182,10 +201,12 @@ class AppThemeController extends ChangeNotifier {
   void resetToDefault({bool clearStorage = true}) {
     final changed = _themeMode != ThemeMode.light ||
         _visualTheme != AppVisualTheme.light ||
-        _hasSeenThemePrompt;
+        _hasSeenThemePrompt ||
+        _hasSeenReleaseNotes;
     _themeMode = ThemeMode.light;
     _visualTheme = AppVisualTheme.light;
     _hasSeenThemePrompt = false;
+    _hasSeenReleaseNotes = false;
     if (clearStorage) {
       try {
         final file = _resolveLocalPrefsFile();
@@ -210,6 +231,7 @@ class AppThemeController extends ChangeNotifier {
           jsonEncode(<String, dynamic>{
             'themeMode': code,
             themePromptSeenKey: _hasSeenThemePrompt,
+            releaseNotesSeenKey: _hasSeenReleaseNotes,
           }),
           flush: true,
         );

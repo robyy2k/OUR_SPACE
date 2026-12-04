@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
@@ -16,6 +17,8 @@ import '../../../auth_and_profile/presentation/screens/couple_account_screen.dar
 import '../../../communication/presentation/screens/couple_chat_screen.dart';
 import '../../../communication/presentation/screens/notifications_center_screen.dart';
 import '../../../couple_experience/data/models/daily_vibe_model.dart';
+import '../../../couple_experience/data/models/routine_status_model.dart';
+import '../../../couple_experience/presentation/widgets/flash_challenge_card.dart';
 import '../../../couple_experience/data/models/home_layout_config_model.dart';
 import '../../../couple_experience/presentation/screens/experiences_and_activities_screen.dart';
 import '../../../couple_experience/presentation/screens/memories_and_timeline_screen.dart';
@@ -143,6 +146,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('pulse_touch_btn'),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(5),
+                          constraints: const BoxConstraints(
+                            minWidth: 31,
+                            minHeight: 31,
+                          ),
+                          tooltip: 'Toque Fantasma: Pensando em você',
+                          onPressed: () async {
+                            await HapticFeedback.heavyImpact();
+                            await controller.coupleExperienceController
+                                .sendPulseTouch(
+                              fromUid: controller.activeViewer.uid,
+                              fromName: controller.activeViewer.displayName,
+                              toUid: controller.companionViewer.uid,
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    '💓 Toque enviado: Pensando em você!',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          icon: Icon(
+                            Icons.favorite_rounded,
+                            color: AppColors.accentPinkOf(context),
+                            size: 18,
                           ),
                         ),
                         IconButton(
@@ -576,6 +612,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     // 3B. Contador de Dias Juntos & Próximo Marco (Etapa 2)
                     DaysTogetherCard(controller: controller),
+                    const SizedBox(height: 12),
+                    FlashChallengeCard(controller: controller),
                     const SizedBox(height: 16),
                     ];
 
@@ -1829,6 +1867,82 @@ class _LightNightModeDetectorBanner extends StatelessWidget {
   }
 }
 
+class _RoutineStatusPill extends StatelessWidget {
+  const _RoutineStatusPill({
+    required this.memberUid,
+    required this.routine,
+    required this.isCurrentUser,
+    required this.themeColor,
+    this.onSelectRoutine,
+  });
+
+  final String memberUid;
+  final PartnerRoutineStatus? routine;
+  final bool isCurrentUser;
+  final Color themeColor;
+  final void Function(PartnerRoutineStatus status)? onSelectRoutine;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = routine != null
+        ? '${routine!.emoji} ${routine!.label}'
+        : '🟢 Definir turno';
+    final pill = Container(
+      key: ValueKey('routine_status_pill_$memberUid'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.elevatedSurfaceOf(context),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: themeColor.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textPrimaryOf(context),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (isCurrentUser) ...[
+            const SizedBox(width: 2),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 13,
+              color: AppColors.textSecondaryOf(context),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (!isCurrentUser || onSelectRoutine == null) {
+      return pill;
+    }
+
+    return PopupMenuButton<PartnerRoutineStatus>(
+      tooltip: 'Atualizar rotina / turno',
+      padding: EdgeInsets.zero,
+      onSelected: onSelectRoutine,
+      itemBuilder: (context) => PartnerRoutineStatus.values
+          .map(
+            (opt) => PopupMenuItem<PartnerRoutineStatus>(
+              value: opt,
+              child: Text('${opt.emoji} ${opt.label}'),
+            ),
+          )
+          .toList(),
+      child: pill,
+    );
+  }
+}
+
 class _CoupleLiveStatusRow extends StatelessWidget {
   const _CoupleLiveStatusRow({
     required this.controller,
@@ -1854,11 +1968,18 @@ class _CoupleLiveStatusRow extends StatelessWidget {
               child: _SinglePartnerStatusCard(
                 status: blueStatus,
                 vibe: exp.dailyVibeFor(blueStatus.memberUid),
+                routineStatus: exp.routineStatusFor(blueStatus.memberUid),
                 isCurrentUser: blueStatus.memberUid == viewerUid,
                 onTapMyVibe: blueStatus.memberUid == viewerUid
                     ? () => showDailyVibePickerSheet(
                           context: context,
                           controller: controller,
+                        )
+                    : null,
+                onSelectRoutine: blueStatus.memberUid == viewerUid
+                    ? (next) => exp.setRoutineStatus(
+                          memberUid: blueStatus.memberUid,
+                          status: next,
                         )
                     : null,
               ),
@@ -1868,11 +1989,18 @@ class _CoupleLiveStatusRow extends StatelessWidget {
               child: _SinglePartnerStatusCard(
                 status: pinkStatus,
                 vibe: exp.dailyVibeFor(pinkStatus.memberUid),
+                routineStatus: exp.routineStatusFor(pinkStatus.memberUid),
                 isCurrentUser: pinkStatus.memberUid == viewerUid,
                 onTapMyVibe: pinkStatus.memberUid == viewerUid
                     ? () => showDailyVibePickerSheet(
                           context: context,
                           controller: controller,
+                        )
+                    : null,
+                onSelectRoutine: pinkStatus.memberUid == viewerUid
+                    ? (next) => exp.setRoutineStatus(
+                          memberUid: pinkStatus.memberUid,
+                          status: next,
                         )
                     : null,
               ),
@@ -1888,14 +2016,18 @@ class _SinglePartnerStatusCard extends StatelessWidget {
   const _SinglePartnerStatusCard({
     required this.status,
     this.vibe,
+    this.routineStatus,
     this.isCurrentUser = false,
     this.onTapMyVibe,
+    this.onSelectRoutine,
   });
 
   final PartnerStatusSnapshot status;
   final DailyVibeModel? vibe;
+  final PartnerRoutineStatus? routineStatus;
   final bool isCurrentUser;
   final VoidCallback? onTapMyVibe;
+  final void Function(PartnerRoutineStatus status)? onSelectRoutine;
 
   String _shortDate(DateTime dt) =>
       '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}';
@@ -2069,6 +2201,16 @@ class _SinglePartnerStatusCard extends StatelessWidget {
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
+              ),
+            ],
+            if (routineStatus != null || isCurrentUser) ...[
+              const SizedBox(height: 6),
+              _RoutineStatusPill(
+                memberUid: status.memberUid,
+                routine: routineStatus,
+                isCurrentUser: isCurrentUser,
+                themeColor: themeColor,
+                onSelectRoutine: onSelectRoutine,
               ),
             ],
             const SizedBox(height: 6),

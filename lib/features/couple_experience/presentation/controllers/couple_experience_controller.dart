@@ -10,9 +10,12 @@ import '../../data/models/couple_memory_model.dart';
 import '../../data/models/couple_task_model.dart';
 import '../../data/models/daily_question_model.dart';
 import '../../data/models/daily_vibe_model.dart';
+import '../../data/models/flash_challenge_model.dart';
 import '../../data/models/home_layout_config_model.dart';
 import '../../data/models/open_when_letter_model.dart';
 import '../../data/models/partner_guide_model.dart';
+import '../../data/models/pulse_touch_model.dart';
+import '../../data/models/routine_status_model.dart';
 import '../../data/models/shared_list_model.dart';
 import '../../data/models/special_date_model.dart';
 import '../../data/models/time_capsule_model.dart';
@@ -145,6 +148,23 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<List<DailyVibeModel>>? _dailyVibesSub;
   StreamSubscription<List<OpenWhenLetterModel>>? _openWhenLettersSub;
   StreamSubscription<List<TimeCapsuleModel>>? _timeCapsulesSub;
+  StreamSubscription<List<PulseTouchEvent>>? _pulseTouchesSub;
+  StreamSubscription<Map<String, PartnerRoutineStatus>>? _routineStatusesSub;
+  StreamSubscription<List<FlashChallengeModel>>? _flashChallengesSub;
+
+  void Function(PulseTouchEvent touch)? onPulseTouchReceived;
+  DateTime? _pulseSessionStartedAt;
+  final Set<String> _seenPulseTouchIds = <String>{};
+  PulseTouchEvent? _latestPulseTouch;
+  final Map<String, PartnerRoutineStatus> _routineStatusByUid = {};
+  List<FlashChallengeModel> _flashChallenges = <FlashChallengeModel>[];
+
+  PulseTouchEvent? get latestPulseTouch => _latestPulseTouch;
+  PartnerRoutineStatus? routineStatusFor(String uid) => _routineStatusByUid[uid];
+  List<FlashChallengeModel> get flashChallenges =>
+      List.unmodifiable(_flashChallenges);
+  int get completedFlashChallengesCount =>
+      _flashChallenges.where((c) => c.isCompleted).length;
 
   String? get relationshipStartDateIso => _relationshipStartDateIso;
 
@@ -434,6 +454,56 @@ class CoupleExperienceController extends ChangeNotifier {
           },
         );
       } catch (_) {}
+
+      // Toque Fantasma (/couples/{coupleId}/pulse_touches)
+      _pulseSessionStartedAt = DateTime.now();
+      _seenPulseTouchIds.clear();
+      try {
+        _pulseTouchesSub = _repository.watchPulseTouches(coupleId).listen(
+          (touches) {
+            if (touches.isNotEmpty) {
+              _latestPulseTouch = touches.first;
+            }
+            for (final touch in touches) {
+              final firstSeen = _seenPulseTouchIds.add(touch.id);
+              if (firstSeen &&
+                  touch.toUid == userUid &&
+                  _pulseSessionStartedAt != null &&
+                  touch.createdAt.isAfter(_pulseSessionStartedAt!)) {
+                onPulseTouchReceived?.call(touch);
+              }
+            }
+            notifyListeners();
+          },
+          onError: (_) {},
+        );
+      } catch (_) {}
+
+      // Status de Rotina (/couples/{coupleId}/members)
+      try {
+        _routineStatusesSub =
+            _repository.watchMembersRoutineStatus(coupleId).listen(
+          (map) {
+            _routineStatusByUid
+              ..clear()
+              ..addAll(map);
+            notifyListeners();
+          },
+          onError: (_) {},
+        );
+      } catch (_) {}
+
+      // Desafios Relâmpago 24h (/couples/{coupleId}/flash_challenges)
+      try {
+        _flashChallengesSub =
+            _repository.watchFlashChallenges(coupleId).listen(
+          (items) {
+            _flashChallenges = items;
+            notifyListeners();
+          },
+          onError: (_) {},
+        );
+      } catch (_) {}
     }
 
     notifyListeners();
@@ -456,6 +526,9 @@ class CoupleExperienceController extends ChangeNotifier {
     _dailyVibesSub?.cancel();
     _openWhenLettersSub?.cancel();
     _timeCapsulesSub?.cancel();
+    _pulseTouchesSub?.cancel();
+    _routineStatusesSub?.cancel();
+    _flashChallengesSub?.cancel();
     _specialDatesSub = null;
     _myGuideSub = null;
     _partnerGuideSub = null;
@@ -472,6 +545,120 @@ class CoupleExperienceController extends ChangeNotifier {
     _dailyVibesSub = null;
     _openWhenLettersSub = null;
     _timeCapsulesSub = null;
+    _pulseTouchesSub = null;
+    _routineStatusesSub = null;
+    _flashChallengesSub = null;
+  }
+
+  // =========================================================================
+  // TOQUE FANTASMA, STATUS DE ROTINA E DESAFIOS RELÂMPAGO (v1.2.0)
+  // =========================================================================
+
+  Future<PulseTouchEvent> sendPulseTouch({
+    required String fromUid,
+    required String fromName,
+    required String toUid,
+  }) async {
+    final now = DateTime.now();
+    final touch = PulseTouchEvent(
+      id: 'pulse_${now.millisecondsSinceEpoch}_$fromUid',
+      fromUid: fromUid,
+      fromName: fromName,
+      toUid: toUid,
+      createdAt: now,
+    );
+    _latestPulseTouch = touch;
+    _seenPulseTouchIds.add(touch.id);
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.sendPulseTouch(
+        coupleId: _activeCoupleId!,
+        touch: touch,
+      );
+    }
+    return touch;
+  }
+
+  Future<void> setRoutineStatus({
+    required String memberUid,
+    required PartnerRoutineStatus status,
+  }) async {
+    _routineStatusByUid[memberUid] = status;
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveMemberRoutineStatus(
+        coupleId: _activeCoupleId!,
+        memberUid: memberUid,
+        status: status,
+      );
+    }
+  }
+
+  Future<FlashChallengeModel> createFlashChallenge({
+    required String actorUid,
+    String? customTitle,
+    DateTime? now,
+  }) async {
+    final timestamp = now ?? DateTime.now();
+    final isCustom = customTitle != null && customTitle.trim().isNotEmpty;
+    final title = isCustom
+        ? customTitle.trim()
+        : FlashChallengeModel.catalog[
+            timestamp.millisecondsSinceEpoch % FlashChallengeModel.catalog.length];
+    final challenge = FlashChallengeModel(
+      id: 'flash_${timestamp.millisecondsSinceEpoch}',
+      coupleId: _activeCoupleId ?? 'demo_couple',
+      title: title,
+      createdByUid: actorUid,
+      createdAt: timestamp,
+      expiresAt: timestamp.add(const Duration(hours: 24)),
+      isCustom: isCustom,
+    );
+    _flashChallenges = [challenge, ..._flashChallenges];
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveFlashChallenge(
+        coupleId: _activeCoupleId!,
+        challenge: challenge,
+      );
+    }
+    return challenge;
+  }
+
+  Future<FlashChallengeModel> completeFlashChallenge({
+    required String challengeId,
+    required String actorUid,
+    DateTime? now,
+  }) async {
+    final idx = _flashChallenges.indexWhere((c) => c.id == challengeId);
+    if (idx < 0) throw StateError('Desafio não encontrado.');
+    final updated = _flashChallenges[idx].copyWith(
+      isCompleted: true,
+      completedByUid: actorUid,
+      completedAt: now ?? DateTime.now(),
+    );
+    _flashChallenges = List<FlashChallengeModel>.from(_flashChallenges)
+      ..[idx] = updated;
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveFlashChallenge(
+        coupleId: _activeCoupleId!,
+        challenge: updated,
+      );
+    }
+    return updated;
+  }
+
+  Future<void> deleteFlashChallenge(String challengeId) async {
+    _flashChallenges =
+        _flashChallenges.where((c) => c.id != challengeId).toList();
+    notifyListeners();
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.deleteFlashChallenge(
+        coupleId: _activeCoupleId!,
+        challengeId: challengeId,
+      );
+    }
   }
 
   // =========================================================================
