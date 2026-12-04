@@ -10,6 +10,7 @@ import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../our_ai/data/services/our_ai_attachment_native_channel.dart';
 import '../../data/models/couple_memory_model.dart';
 import '../../data/models/special_date_model.dart';
+import '../../data/models/sync_level_model.dart';
 
 /// Cartão modular de Memórias & Linha do Tempo na Home (redimensionável: inteira ou meia largura).
 class MemoriesHomeCard extends StatelessWidget {
@@ -391,6 +392,25 @@ class _MemoriesAndTimelineScreenState extends State<MemoriesAndTimelineScreen>
                             style: TextStyle(
                               color: AppColors.textSecondaryOf(context),
                               fontSize: 11.5,
+                            ),
+                          ),
+                        if (findCoupleStampById(memory.stampId) case final stamp?)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.badgePinkOf(context),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${stamp.emoji} ${stamp.label}',
+                              style: TextStyle(
+                                color: AppColors.accentPinkOf(context),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         if (memory.location.isNotEmpty)
@@ -944,6 +964,7 @@ Future<void> showMemoryFormDialog({
       existing?.audit.visibility ?? VisibilityScope.shared;
   String? linkedSpecialDateId =
       existing?.linkedSpecialDateId ?? fromSpecialDate?.id;
+  String? selectedStampId = existing?.stampId;
 
   MemoryLocalPhotoInfo? pickedLocalPhoto;
   bool compressingPhoto = false;
@@ -1107,6 +1128,35 @@ Future<void> showMemoryFormDialog({
                       child: const Text('Remover foto'),
                     ),
                   ],
+                  if (controller.coupleExperienceController.syncLevel.hasStamps) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Selo exclusivo (Nível 3+)',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(ctx),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: kCoupleStamps.map((stamp) {
+                        final selected = selectedStampId == stamp.id;
+                        return ChoiceChip(
+                          label: Text(
+                            '${stamp.emoji} ${stamp.label}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: selected,
+                          onSelected: (v) => setDialogState(() {
+                            selectedStampId = v ? stamp.id : null;
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Marcar como favorita'),
@@ -1186,6 +1236,8 @@ Future<void> showMemoryFormDialog({
                             visibility: visibility,
                             localPhoto: pickedLocalPhoto,
                             clearLocalPhoto: clearExistingPhoto,
+                            stampId: selectedStampId,
+                            clearStamp: selectedStampId == null,
                             actorUid: controller.activeViewer.uid,
                             actorName: controller.activeViewer.displayName,
                           );

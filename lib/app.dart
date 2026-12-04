@@ -27,7 +27,9 @@ class OurSpaceApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: themeCtrl.isChristmas
               ? AppTheme.christmasTheme
-              : AppTheme.darkTheme,
+              : (themeCtrl.isAurora
+                  ? AppTheme.auroraTheme
+                  : AppTheme.darkTheme),
           themeMode: themeModeOverride ?? themeCtrl.themeMode,
           home: MainNavigationShell(controller: controller),
         );

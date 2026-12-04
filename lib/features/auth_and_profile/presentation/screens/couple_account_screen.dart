@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,9 +8,16 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
+import '../../../../core/utils/image_sync_codec.dart';
+import '../../../../core/utils/platform_runtime.dart';
+import '../../../../core/widgets/couple_avatar_widget.dart';
 import '../../../../core/widgets/release_notes_dialog.dart';
+import '../../../couple_experience/data/models/sync_level_model.dart';
+import '../../../couple_experience/presentation/widgets/sync_level_sheet.dart';
+import '../../../our_ai/data/services/our_ai_attachment_native_channel.dart';
 import '../../../planning/data/services/planning_notification_service.dart';
 import '../../data/models/private_gift_vault_model.dart';
+import '../../data/models/user_profile_model.dart';
 import '../../data/repositories/private_gift_vault_repository.dart';
 import '../../../../core/widgets/floral_decorations.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
@@ -274,7 +283,7 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
                 ListView(
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
                   children: [
-                    _AppearanceSelectorCard(),
+                    _AppearanceSelectorCard(controller: controller),
                     const SizedBox(height: 12),
                     _NotificationDiagnosticsCard(controller: controller),
                     const SizedBox(height: 12),
@@ -638,79 +647,268 @@ class _CoupleAccountScreenState extends State<CoupleAccountScreen> {
     );
   }
 
+  Future<String?> _pickLinuxImagePath() async {
+    try {
+      final zenity = await Process.run(
+        'zenity',
+        [
+          '--file-selection',
+          '--title=Escolher foto de perfil',
+          '--file-filter=Imagens | *.png *.jpg *.jpeg *.webp',
+        ],
+      );
+      if (zenity.exitCode == 0) {
+        final path = (zenity.stdout as String).trim();
+        if (path.isNotEmpty) return path;
+      }
+    } catch (_) {}
+
+    try {
+      final kdialog = await Process.run(
+        'kdialog',
+        ['--getopenfilename', '.', '*.png *.jpg *.jpeg *.webp|Imagens'],
+      );
+      if (kdialog.exitCode == 0) {
+        final path = (kdialog.stdout as String).trim();
+        if (path.isNotEmpty) return path;
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  Future<void> _pickAndSaveAvatar(OurAiAttachmentPickerSource source) async {
+    try {
+      String? filePath;
+      if (isLinuxDesktopRuntime) {
+        filePath = await _pickLinuxImagePath();
+      } else {
+        final picked = await OurAiAttachmentNativeChannel().pickAttachmentFile(
+          source: source,
+          storageSubdir: 'couple_avatars',
+        );
+        filePath = picked?.filePath;
+      }
+      if (filePath == null || filePath.trim().isEmpty) return;
+
+      final compressed = await ImageSyncCodec.compressAvatarForFirestore(
+        filePath,
+      );
+      await widget.controller.updateMyAvatarBase64(compressed.base64Data);
+      _showFeedback('Foto de perfil atualizada!', isSuccess: true);
+    } catch (e) {
+      _showFeedback('Não foi possível atualizar a foto: $e', isSuccess: false);
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    try {
+      await widget.controller.updateMyAvatarBase64(null);
+      _showFeedback('Foto de perfil removida.', isSuccess: true);
+    } catch (e) {
+      _showFeedback('Não foi possível remover a foto: $e', isSuccess: false);
+    }
+  }
+
+  Future<void> _showAvatarOptionsSheet(UserProfileModel user) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text(
+                'Foto de perfil',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(
+                isLinuxDesktopRuntime
+                    ? 'Escolher imagem no computador'
+                    : 'Escolher da galeria',
+              ),
+              onTap: () {
+                Navigator.of(sheetCtx).pop();
+                _pickAndSaveAvatar(OurAiAttachmentPickerSource.gallery);
+              },
+            ),
+            if (!isLinuxDesktopRuntime)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Tirar foto com a câmera'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _pickAndSaveAvatar(OurAiAttachmentPickerSource.camera);
+                },
+              ),
+            if (user.avatarBase64 != null && user.avatarBase64!.isNotEmpty)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.redAccent,
+                ),
+                title: const Text(
+                  'Remover foto atual',
+                  style: TextStyle(color: Colors.redAccent),
+                ),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _removeAvatar();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildAuthenticatedProfileCard(CoupleWorkspaceController controller) {
     final user = controller.currentUser!;
     final isBlue = user.isBlueTheme;
 
     return OurSpaceGlassCard(
       padding: const EdgeInsets.all(18),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: isBlue ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context),
-            child: Text(
-              user.initials,
-              style: TextStyle(
-                color: isBlue ? AppColors.primaryBlue : AppColors.primaryPink,
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user.displayName,
-                  style: TextStyle(
-                    color: AppColors.textPrimaryOf(context),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  user.email,
-                  style: TextStyle(
-                    color: AppColors.textSecondaryOf(context),
-                    fontSize: 12.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isBlue ? AppColors.badgeBlueOf(context) : AppColors.badgePinkOf(context),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    isBlue ? 'Perfil Azul Autenticado' : 'Perfil Rosa Autenticado',
-                    style: TextStyle(
-                      color:
-                          isBlue ? AppColors.primaryBlue : AppColors.primaryPink,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
+          Row(
+            children: [
+              InkWell(
+                key: const ValueKey('account_avatar_picker_btn'),
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => _showAvatarOptionsSheet(user),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    CoupleAvatarWidget(
+                      cacheKey: 'account_${user.uid}',
+                      initials: user.initials,
+                      avatarBase64: user.avatarBase64,
+                      radius: 26,
+                      isBlueTheme: isBlue,
+                      showLuminousFrame: controller
+                          .coupleExperienceController
+                          .syncLevel
+                          .hasAvatarFrames,
                     ),
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: isBlue
+                              ? AppColors.primaryBlue
+                              : AppColors.primaryPink,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.surfaceOf(context),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.photo_camera_rounded,
+                          size: 11,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.displayName,
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      user.email,
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(context),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isBlue
+                            ? AppColors.badgeBlueOf(context)
+                            : AppColors.badgePinkOf(context),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        isBlue
+                            ? 'Perfil Azul Autenticado'
+                            : 'Perfil Rosa Autenticado',
+                        style: TextStyle(
+                          color: isBlue
+                              ? AppColors.primaryBlue
+                              : AppColors.primaryPink,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey('logout_button'),
+                onPressed: controller.isBusy
+                    ? null
+                    : () async {
+                        await controller.signOut();
+                        _showFeedback('Sessão encerrada com segurança.', isSuccess: true);
+                      },
+                icon: const Icon(Icons.logout_rounded, size: 17),
+                label: const Text('Sair'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _showAvatarOptionsSheet(user),
+                icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+                label: Text(
+                  user.avatarBase64 != null && user.avatarBase64!.isNotEmpty
+                      ? 'Trocar foto'
+                      : 'Adicionar foto de perfil',
+                ),
+              ),
+              if (user.avatarBase64 != null && user.avatarBase64!.isNotEmpty)
+                TextButton.icon(
+                  onPressed: _removeAvatar,
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: Colors.redAccent,
+                  ),
+                  label: const Text(
+                    'Remover foto',
+                    style: TextStyle(color: Colors.redAccent),
                   ),
                 ),
-              ],
-            ),
-          ),
-          TextButton.icon(
-            key: const ValueKey('logout_button'),
-            onPressed: controller.isBusy
-                ? null
-                : () async {
-                    await controller.signOut();
-                    _showFeedback('Sessão encerrada com segurança.', isSuccess: true);
-                  },
-            icon: const Icon(Icons.logout_rounded, size: 17),
-            label: const Text('Sair'),
+            ],
           ),
         ],
       ),
@@ -1218,12 +1416,21 @@ class _ModePillButton extends StatelessWidget {
 }
 
 class _AppearanceSelectorCard extends StatelessWidget {
+  const _AppearanceSelectorCard({required this.controller});
+
+  final CoupleWorkspaceController controller;
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: AppThemeController.instance,
+      listenable: Listenable.merge([
+        AppThemeController.instance,
+        controller.coupleExperienceController,
+      ]),
       builder: (context, _) {
-        final current = AppThemeController.instance.visualTheme;
+        final themeCtrl = AppThemeController.instance;
+        final current = themeCtrl.visualTheme;
+        final syncLevel = controller.coupleExperienceController.syncLevel;
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1244,12 +1451,23 @@ class _AppearanceSelectorCard extends StatelessWidget {
                     color: AppColors.accentPinkOf(context),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Aparência do OUR SPACE',
-                    style: TextStyle(
-                      color: AppColors.textPrimaryOf(context),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      'Aparência do OUR SPACE',
+                      style: TextStyle(
+                        color: AppColors.textPrimaryOf(context),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('account_release_notes_btn'),
+                    onPressed: () => showReleaseNotesDialog(context),
+                    icon: const Icon(Icons.new_releases_outlined, size: 15),
+                    label: const Text(
+                      'Ver novidades da versão',
+                      style: TextStyle(fontSize: 11.5),
                     ),
                   ),
                 ],
@@ -1259,16 +1477,57 @@ class _AppearanceSelectorCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: AppVisualTheme.values.map((v) {
+                  final isAuroraLocked =
+                      v == AppVisualTheme.aurora && !syncLevel.hasAuroraTheme;
                   final selected = current == v;
                   return ChoiceChip(
                     key: ValueKey('account_theme_${v.code}'),
-                    label: Text(v.label),
+                    avatar: isAuroraLocked
+                        ? const Icon(Icons.lock_outline_rounded, size: 15)
+                        : null,
+                    label: Text(
+                      isAuroraLocked
+                          ? 'Aurora Boreal (faltam ${syncLevel.pointsNeededForAurora} pts)'
+                          : v.label,
+                    ),
                     selected: selected,
-                    onSelected: (_) => AppThemeController.instance
-                        .setVisualTheme(v, markPromptSeen: true),
+                    onSelected: (_) {
+                      if (isAuroraLocked) {
+                        showSyncLevelMapDialog(context, controller);
+                        return;
+                      }
+                      themeCtrl.setVisualTheme(v, markPromptSeen: true);
+                    },
                   );
                 }).toList(),
               ),
+              if (syncLevel.hasAvatarFrames) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'Moldura luminosa do Avatar (Nível 2+)',
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: kAvatarFrameOptions.map((frame) {
+                    final selected = themeCtrl.avatarFrameId == frame.id;
+                    return ChoiceChip(
+                      label: Text(
+                        frame.label,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      selected: selected,
+                      onSelected: (_) => themeCtrl.setAvatarFrameId(frame.id),
+                    );
+                  }).toList(),
+                ),
+              ],
             ],
           ),
         );

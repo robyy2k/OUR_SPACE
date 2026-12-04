@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
 import '../../features/our_ai/data/services/our_ai_attachment_native_channel.dart';
 
@@ -47,34 +48,98 @@ abstract final class ImageSyncCodec {
   static const int maxEncodedBytes = 220 * 1024;
   static const int maxFirestoreBase64Length = 450000;
 
+  static const int avatarMaxDimension = 256;
+  static const int avatarMaxEncodedBytes = 35 * 1024;
+  static const int avatarMaxBase64Length = 52000;
+
   /// Base64 de 220 KB ≈ 300.373 caracteres (inclui folga para padding).
   static const int maxBase64Chars = (maxEncodedBytes * 4 + 2) ~/ 3 + 4;
+  static const int avatarMaxBase64Chars =
+      (avatarMaxEncodedBytes * 4 + 2) ~/ 3 + 4;
 
   static const List<int> _fallbackDimensions = [900, 680, 520, 400, 300, 220, 160];
+  static const List<int> _avatarFallbackDimensions = [256, 192, 144, 112, 84, 64];
   static const List<int> _nativeJpegQualities = [76, 64];
+  static const List<int> _avatarNativeJpegQualities = [80, 68, 56];
 
   static const int _cacheMaxEntries = 48;
   static final LinkedHashMap<String, Uint8List> _decodeCache =
       LinkedHashMap<String, Uint8List>();
+  static final LinkedHashMap<String, MemoryImage> _avatarProviderCache =
+      LinkedHashMap<String, MemoryImage>();
+
+  /// Comprime um arquivo local (galeria/câmera) para foto de perfil (`256x256`, `< 35 KB`).
+  static Future<CompressedMemoryPhoto> compressAvatarForFirestore(
+    String filePath, {
+    OurAiAttachmentNativeChannel? nativeChannel,
+  }) =>
+      _compressFileWithLimits(
+        filePath,
+        nativeChannel: nativeChannel,
+        targetMaxDimension: avatarMaxDimension,
+        targetMaxBytes: avatarMaxEncodedBytes,
+        targetMaxBase64Chars: avatarMaxBase64Chars,
+        targetMaxFirestoreBase64: avatarMaxBase64Length,
+        nativeQualities: _avatarNativeJpegQualities,
+        fallbackDimensions: _avatarFallbackDimensions,
+      );
+
+  /// Redimensiona e comprime bytes de foto de perfil (`<= 256px`, `< 35 KB`).
+  static Future<CompressedMemoryPhoto> compressAvatarBytesForFirestore(
+    Uint8List rawBytes,
+  ) =>
+      _compressBytesWithLimits(
+        rawBytes,
+        targetMaxDimension: avatarMaxDimension,
+        targetMaxBytes: avatarMaxEncodedBytes,
+        targetMaxFirestoreBase64: avatarMaxBase64Length,
+        fallbackDimensions: _avatarFallbackDimensions,
+      );
 
   /// Comprime um arquivo local (galeria/câmera) para sincronização via Firestore.
   static Future<CompressedMemoryPhoto> compressFileForFirestore(
     String filePath, {
     OurAiAttachmentNativeChannel? nativeChannel,
+  }) =>
+      _compressFileWithLimits(
+        filePath,
+        nativeChannel: nativeChannel,
+        targetMaxDimension: maxDimension,
+        targetMaxBytes: maxEncodedBytes,
+        targetMaxBase64Chars: maxBase64Chars,
+        targetMaxFirestoreBase64: maxFirestoreBase64Length,
+        nativeQualities: _nativeJpegQualities,
+        fallbackDimensions: _fallbackDimensions,
+      );
+
+  static Future<CompressedMemoryPhoto> _compressFileWithLimits(
+    String filePath, {
+    OurAiAttachmentNativeChannel? nativeChannel,
+    required int targetMaxDimension,
+    required int targetMaxBytes,
+    required int targetMaxBase64Chars,
+    required int targetMaxFirestoreBase64,
+    required List<int> nativeQualities,
+    required List<int> fallbackDimensions,
   }) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       final channel = nativeChannel ?? OurAiAttachmentNativeChannel();
-      for (final quality in _nativeJpegQualities) {
+      for (final quality in nativeQualities) {
         try {
           final prepared = await channel.prepareImageForGateway(
             filePath,
-            maxDimension: maxDimension,
+            maxDimension: targetMaxDimension,
             jpegQuality: quality,
-            maxBase64Chars: maxBase64Chars,
+            maxBase64Chars: targetMaxBase64Chars,
             includeMicroThumbnail: false,
           );
           final data = prepared.base64Data;
-          if (data.isNotEmpty && isWithinLimits(data)) {
+          if (data.isNotEmpty &&
+              _isWithinCustomLimits(
+                data,
+                maxBytes: targetMaxBytes,
+                maxBase64Length: targetMaxFirestoreBase64,
+              )) {
             return CompressedMemoryPhoto(
               base64Data: data,
               mimeType: prepared.mimeType,
@@ -90,24 +155,45 @@ abstract final class ImageSyncCodec {
       }
     }
     final raw = await File(filePath).readAsBytes();
-    return compressBytesForFirestore(raw);
+    return _compressBytesWithLimits(
+      raw,
+      targetMaxDimension: targetMaxDimension,
+      targetMaxBytes: targetMaxBytes,
+      targetMaxFirestoreBase64: targetMaxFirestoreBase64,
+      fallbackDimensions: fallbackDimensions,
+    );
   }
 
   /// Redimensiona e codifica bytes de imagem usando apenas `dart:ui`.
   static Future<CompressedMemoryPhoto> compressBytesForFirestore(
     Uint8List rawBytes,
-  ) async {
+  ) =>
+      _compressBytesWithLimits(
+        rawBytes,
+        targetMaxDimension: maxDimension,
+        targetMaxBytes: maxEncodedBytes,
+        targetMaxFirestoreBase64: maxFirestoreBase64Length,
+        fallbackDimensions: _fallbackDimensions,
+      );
+
+  static Future<CompressedMemoryPhoto> _compressBytesWithLimits(
+    Uint8List rawBytes, {
+    required int targetMaxDimension,
+    required int targetMaxBytes,
+    required int targetMaxFirestoreBase64,
+    required List<int> fallbackDimensions,
+  }) async {
     if (rawBytes.isEmpty) {
       throw const ImageSyncCodecException('Imagem vazia.');
     }
     final probe = await _decodeSize(rawBytes);
     final longest = probe.$1 > probe.$2 ? probe.$1 : probe.$2;
 
-    for (final target in _fallbackDimensions) {
+    for (final target in fallbackDimensions) {
       final side = longest < target ? longest : target;
       final scale = side / longest;
-      final w = (probe.$1 * scale).round().clamp(1, maxDimension);
-      final h = (probe.$2 * scale).round().clamp(1, maxDimension);
+      final w = (probe.$1 * scale).round().clamp(1, targetMaxDimension);
+      final h = (probe.$2 * scale).round().clamp(1, targetMaxDimension);
 
       final codec = await ui.instantiateImageCodec(
         rawBytes,
@@ -122,9 +208,9 @@ abstract final class ImageSyncCodec {
             await image.toByteData(format: ui.ImageByteFormat.png);
         if (byteData == null) continue;
         final bytes = byteData.buffer.asUint8List();
-        if (bytes.length <= maxEncodedBytes) {
+        if (bytes.length <= targetMaxBytes) {
           final b64 = base64Encode(bytes);
-          if (b64.length <= maxFirestoreBase64Length) {
+          if (b64.length <= targetMaxFirestoreBase64) {
             return CompressedMemoryPhoto(
               base64Data: b64,
               mimeType: 'image/png',
@@ -139,8 +225,9 @@ abstract final class ImageSyncCodec {
         codec.dispose();
       }
     }
-    throw const ImageSyncCodecException(
-      'Não foi possível comprimir a foto abaixo de 220 KB.',
+    final kb = (targetMaxBytes / 1024).round();
+    throw ImageSyncCodecException(
+      'Não foi possível comprimir a foto abaixo de $kb KB.',
     );
   }
 
@@ -160,15 +247,50 @@ abstract final class ImageSyncCodec {
   }
 
   /// Valida se o Base64 respeita os limites (bytes e regra do Firestore).
-  static bool isWithinLimits(String base64Data) {
-    if (base64Data.isEmpty || base64Data.length > maxFirestoreBase64Length) {
+  static bool isWithinLimits(String base64Data) => _isWithinCustomLimits(
+        base64Data,
+        maxBytes: maxEncodedBytes,
+        maxBase64Length: maxFirestoreBase64Length,
+      );
+
+  static bool _isWithinCustomLimits(
+    String base64Data, {
+    required int maxBytes,
+    required int maxBase64Length,
+  }) {
+    if (base64Data.isEmpty || base64Data.length > maxBase64Length) {
       return false;
     }
     try {
-      return base64Decode(base64Data).length <= maxEncodedBytes;
+      return base64Decode(base64Data).length <= maxBytes;
     } catch (_) {
       return false;
     }
+  }
+
+  /// Retorna `MemoryImage` em cache LRU para avatares em Base64 (economiza RAM).
+  static MemoryImage? cachedAvatarProvider({
+    required String cacheKey,
+    required String? avatarBase64,
+  }) {
+    if (avatarBase64 == null || avatarBase64.isEmpty) return null;
+    final key = '$cacheKey#${avatarBase64.length}#${avatarBase64.hashCode}';
+    final hit = _avatarProviderCache.remove(key);
+    if (hit != null) {
+      _avatarProviderCache[key] = hit;
+      return hit;
+    }
+    final bytes = decodePhotoCached(
+      cacheKey: 'avatar_$cacheKey',
+      photoBase64: avatarBase64,
+    );
+    if (bytes == null) return null;
+    final provider = MemoryImage(bytes);
+    _avatarProviderCache[key] = provider;
+    while (_avatarProviderCache.length > _cacheMaxEntries) {
+      _avatarProviderCache.remove(_avatarProviderCache.keys.first);
+    }
+    return provider;
   }
 
   /// Decodifica com cache LRU para não repetir `base64Decode` a cada rebuild.
@@ -201,5 +323,8 @@ abstract final class ImageSyncCodec {
   static int get cachedEntryCount => _decodeCache.length;
 
   @visibleForTesting
-  static void clearCache() => _decodeCache.clear();
+  static void clearCache() {
+    _decodeCache.clear();
+    _avatarProviderCache.clear();
+  }
 }

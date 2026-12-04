@@ -12,7 +12,8 @@ import '../utils/platform_runtime.dart';
 enum AppVisualTheme {
   dark('dark', 'Preta (AMOLED)'),
   light('light', 'Branca (Clara)'),
-  christmas('christmas', 'Tematizada (Natal)');
+  christmas('christmas', 'Tematizada (Natal)'),
+  aurora('aurora', 'Aurora Boreal');
 
   const AppVisualTheme(this.code, this.label);
 
@@ -32,7 +33,7 @@ class AppThemeController extends ChangeNotifier {
   );
 
   static const String themePromptSeenKey = 'theme_prompt_seen_v1_1_0';
-  static const String releaseNotesSeenKey = 'release_notes_seen_v1_2_0';
+  static const String releaseNotesSeenKey = 'release_notes_seen_v1_3_0';
 
   /// Diretório opcional sobrescritível em testes para validar persistência em disco.
   @visibleForTesting
@@ -42,12 +43,15 @@ class AppThemeController extends ChangeNotifier {
   AppVisualTheme _visualTheme = AppVisualTheme.light;
   bool _hasSeenThemePrompt = false;
   bool _hasSeenReleaseNotes = false;
+  String _avatarFrameId = 'gold';
 
   ThemeMode get themeMode => _themeMode;
   AppVisualTheme get visualTheme => _visualTheme;
   bool get isChristmas => _visualTheme == AppVisualTheme.christmas;
+  bool get isAurora => _visualTheme == AppVisualTheme.aurora;
   bool get hasSeenThemePrompt => _hasSeenThemePrompt;
   bool get hasSeenReleaseNotes => _hasSeenReleaseNotes;
+  String get avatarFrameId => _avatarFrameId;
 
   bool isDarkActive(BuildContext context) {
     if (_themeMode == ThemeMode.dark) return true;
@@ -91,6 +95,10 @@ class AppThemeController extends ChangeNotifier {
           }
           if (decoded[releaseNotesSeenKey] is bool) {
             releaseNotesSeen = decoded[releaseNotesSeenKey] as bool;
+          }
+          if (decoded['avatarFrameId'] is String &&
+              (decoded['avatarFrameId'] as String).trim().isNotEmpty) {
+            _avatarFrameId = (decoded['avatarFrameId'] as String).trim();
           }
         }
       }
@@ -195,8 +203,19 @@ class AppThemeController extends ChangeNotifier {
         setVisualTheme(AppVisualTheme.christmas);
         break;
       case AppVisualTheme.christmas:
+      case AppVisualTheme.aurora:
         setVisualTheme(AppVisualTheme.light);
         break;
+    }
+  }
+
+  void setAvatarFrameId(String frameId, {bool persist = true}) {
+    final normalized = frameId.trim().isEmpty ? 'gold' : frameId.trim();
+    if (_avatarFrameId == normalized) return;
+    _avatarFrameId = normalized;
+    notifyListeners();
+    if (persist) {
+      unawaited(_persistPreferences());
     }
   }
 
@@ -234,6 +253,7 @@ class AppThemeController extends ChangeNotifier {
             'themeMode': code,
             themePromptSeenKey: _hasSeenThemePrompt,
             releaseNotesSeenKey: _hasSeenReleaseNotes,
+            'avatarFrameId': _avatarFrameId,
           }),
           flush: true,
         );
@@ -300,6 +320,7 @@ class AppThemeController extends ChangeNotifier {
         return ThemeMode.light;
       case AppVisualTheme.dark:
       case AppVisualTheme.christmas:
+      case AppVisualTheme.aurora:
         return ThemeMode.dark;
     }
   }
@@ -312,6 +333,8 @@ class AppThemeController extends ChangeNotifier {
         return AppVisualTheme.light;
       case 'christmas':
         return AppVisualTheme.christmas;
+      case 'aurora':
+        return AppVisualTheme.aurora;
       default:
         return null;
     }
@@ -321,6 +344,7 @@ class AppThemeController extends ChangeNotifier {
     switch (raw) {
       case 'dark':
       case 'christmas':
+      case 'aurora':
         return ThemeMode.dark;
       case 'light':
         return ThemeMode.light;

@@ -96,7 +96,18 @@ abstract final class AppColors {
   static const Color christmasGold = Color(0xFFF59E0B);
 
   // =========================================================================
-  // HELPERS SENSÍVEIS AO TEMA ATIVO (LIGHT / DARK / CHRISTMAS)
+  // PALETA SECRETA AURORA BOREAL (Nível 4 - 200+ pts de sintonia)
+  // =========================================================================
+
+  static const Color auroraBackground = Color(0xFF050B14);
+  static const Color auroraCardSurface = Color(0xFF0C1726);
+  static const Color auroraElevatedSurface = Color(0xFF132236);
+  static const Color auroraBorder = Color(0xFF1E344D);
+  static const Color auroraTeal = Color(0xFF2DD4BF);
+  static const Color auroraViolet = Color(0xFFA855F7);
+
+  // =========================================================================
+  // HELPERS SENSÍVEIS AO TEMA ATIVO (LIGHT / DARK / CHRISTMAS / AURORA)
   // =========================================================================
 
   static bool isDark(BuildContext context) =>
@@ -105,23 +116,30 @@ abstract final class AppColors {
   static bool isChristmas(BuildContext context) =>
       isDark(context) && AppThemeController.instance.isChristmas;
 
+  static bool isAurora(BuildContext context) =>
+      isDark(context) && AppThemeController.instance.isAurora;
+
   static Color backgroundOf(BuildContext context) {
     if (isChristmas(context)) return christmasBackground;
+    if (isAurora(context)) return auroraBackground;
     return isDark(context) ? darkNavyBackground : softBlushBackground;
   }
 
   static Color surfaceOf(BuildContext context) {
     if (isChristmas(context)) return christmasCardSurface;
+    if (isAurora(context)) return auroraCardSurface;
     return isDark(context) ? darkCardSurface : pureWhite;
   }
 
   static Color elevatedSurfaceOf(BuildContext context) {
     if (isChristmas(context)) return christmasElevatedSurface;
+    if (isAurora(context)) return auroraElevatedSurface;
     return isDark(context) ? darkElevatedSurface : pureWhite;
   }
 
   static Color borderOf(BuildContext context) {
     if (isChristmas(context)) return christmasBorder;
+    if (isAurora(context)) return auroraBorder;
     return isDark(context) ? darkSubtleBorder : subtleBorder;
   }
 
@@ -135,45 +153,57 @@ abstract final class AppColors {
     return isDark(context) ? darkTextSecondary : textSecondary;
   }
 
-  static Color accentBlueOf(BuildContext context) =>
-      isChristmas(context) ? christmasEmerald : primaryBlue;
+  static Color accentBlueOf(BuildContext context) {
+    if (isChristmas(context)) return christmasEmerald;
+    if (isAurora(context)) return auroraTeal;
+    return primaryBlue;
+  }
 
-  static Color accentPinkOf(BuildContext context) =>
-      isChristmas(context) ? christmasRed : primaryPink;
+  static Color accentPinkOf(BuildContext context) {
+    if (isChristmas(context)) return christmasRed;
+    if (isAurora(context)) return auroraViolet;
+    return primaryPink;
+  }
 
   static Color softBlueOf(BuildContext context) {
     if (isChristmas(context)) return christmasEmerald.withValues(alpha: 0.14);
+    if (isAurora(context)) return auroraTeal.withValues(alpha: 0.14);
     return isDark(context) ? darkSoftBlue : softBlue;
   }
 
   static Color softPinkOf(BuildContext context) {
     if (isChristmas(context)) return christmasRed.withValues(alpha: 0.14);
+    if (isAurora(context)) return auroraViolet.withValues(alpha: 0.14);
     return isDark(context) ? darkSoftPink : pastelPink;
   }
 
   static Color elevatedBorderOf(BuildContext context) {
     if (isChristmas(context)) return christmasBorder;
+    if (isAurora(context)) return auroraBorder;
     return isDark(context) ? darkElevatedBorder : subtleBorder;
   }
 
   static Color textMutedOf(BuildContext context) =>
       isDark(context) ? darkTextMuted : textSecondary;
 
-  /// Card rosado suave (claro) ou card nível 2 (escuro/natal).
+  /// Card rosado suave (claro) ou card nível 2 (escuro/natal/aurora).
   static Color softPinkCardOf(BuildContext context) {
     if (isChristmas(context)) return christmasElevatedSurface;
+    if (isAurora(context)) return auroraElevatedSurface;
     return isDark(context) ? darkElevatedSurface : softBlushBackground;
   }
 
-  /// Badge azul/esmeralda translúcido harmonizado com o tema ativo.
+  /// Badge azul/esmeralda/aurora translúcido harmonizado com o tema ativo.
   static Color badgeBlueOf(BuildContext context) {
     if (isChristmas(context)) return christmasEmerald.withValues(alpha: 0.16);
+    if (isAurora(context)) return auroraTeal.withValues(alpha: 0.16);
     return isDark(context) ? primaryBlue.withValues(alpha: 0.14) : softBlue;
   }
 
-  /// Badge rosa/vermelho translúcido harmonizado com o tema ativo.
+  /// Badge rosa/vermelho/violeta translúcido harmonizado com o tema ativo.
   static Color badgePinkOf(BuildContext context) {
     if (isChristmas(context)) return christmasRed.withValues(alpha: 0.16);
+    if (isAurora(context)) return auroraViolet.withValues(alpha: 0.16);
     return isDark(context) ? primaryPink.withValues(alpha: 0.14) : pastelPink;
   }
 

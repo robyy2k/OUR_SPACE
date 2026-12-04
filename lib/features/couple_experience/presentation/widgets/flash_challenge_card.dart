@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'sync_level_sheet.dart';
 
 /// Card interativo de Desafios Relâmpago (24h) do casal.
 class FlashChallengeCard extends StatelessWidget {
@@ -23,7 +24,7 @@ class FlashChallengeCard extends StatelessWidget {
             .where((c) => !c.isCompleted && !c.isExpiredAt(now))
             .toList();
         final current = active.isNotEmpty ? active.first : null;
-        final points = exp.completedFlashChallengesCount * 10;
+        final level = exp.syncLevel;
 
         return Container(
           key: const ValueKey('flash_challenge_card'),
@@ -55,23 +56,57 @@ class FlashChallengeCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.badgeBlueOf(context),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      '$points pts sintonia',
-                      style: TextStyle(
-                        color: AppColors.accentBlueOf(context),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
+                  InkWell(
+                    key: const ValueKey('flash_sync_level_badge'),
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () => showSyncLevelMapDialog(context, controller),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.badgeBlueOf(context),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '${level.emoji} Nv.${level.level} • ${level.syncPoints} pts',
+                        style: TextStyle(
+                          color: AppColors.accentBlueOf(context),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => showSyncLevelMapDialog(context, controller),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: level.progressToNextLevel,
+                        minHeight: 5,
+                        backgroundColor: AppColors.elevatedSurfaceOf(context),
+                        color: AppColors.accentBlueOf(context),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${level.title} • Toque para ver o Mapa de Níveis',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(context),
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               if (current == null)

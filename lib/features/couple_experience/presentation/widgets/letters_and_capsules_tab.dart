@@ -6,6 +6,7 @@ import '../../../../core/utils/image_sync_codec.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../our_ai/data/services/our_ai_attachment_native_channel.dart';
 import '../../data/models/open_when_letter_model.dart';
+import '../../data/models/sync_level_model.dart';
 import '../../data/models/special_date_model.dart';
 import '../../data/models/time_capsule_model.dart';
 
@@ -288,6 +289,27 @@ class _OpenWhenLetterCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (findCoupleStampById(letter.stampId) case final stamp?) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.badgePinkOf(context),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${stamp.emoji} ${stamp.label}',
+                          style: TextStyle(
+                            color: AppColors.accentPinkOf(context),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -599,6 +621,7 @@ Future<void> showOpenWhenLetterFormDialog({
   final customTitleCtrl = TextEditingController();
   final msgCtrl = TextEditingController();
   String? photoBase64;
+  String? selectedStampId;
   bool compressing = false;
   final nativeChannel = OurAiAttachmentNativeChannel();
 
@@ -690,6 +713,35 @@ Future<void> showOpenWhenLetterFormDialog({
                               : 'Anexar foto opcional'),
                     ),
                   ),
+                  if (controller.coupleExperienceController.syncLevel.hasStamps) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Selo exclusivo (Nível 3+)',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(ctx),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: kCoupleStamps.map((stamp) {
+                        final selected = selectedStampId == stamp.id;
+                        return ChoiceChip(
+                          label: Text(
+                            '${stamp.emoji} ${stamp.label}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: selected,
+                          onSelected: (v) => setDialogState(() {
+                            selectedStampId = v ? stamp.id : null;
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -716,6 +768,7 @@ Future<void> showOpenWhenLetterFormDialog({
                     customTitle: customTitleCtrl.text.trim(),
                     message: msgCtrl.text.trim(),
                     photoBase64: photoBase64,
+                    stampId: selectedStampId,
                     senderUid: controller.activeViewer.uid,
                     senderName: controller.activeViewer.displayName,
                     recipientUid: controller.companionViewer.uid,
@@ -745,6 +798,7 @@ Future<void> showTimeCapsuleFormDialog({
   DateTime unlockDate = DateTime(now.year + 1, now.month, now.day);
   bool isJoint = true;
   String? photoBase64;
+  String? selectedStampId;
   bool compressing = false;
   final nativeChannel = OurAiAttachmentNativeChannel();
 
@@ -844,6 +898,35 @@ Future<void> showTimeCapsuleFormDialog({
                               : 'Anexar foto opcional'),
                     ),
                   ),
+                  if (controller.coupleExperienceController.syncLevel.hasStamps) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Selo exclusivo (Nível 3+)',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(ctx),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: kCoupleStamps.map((stamp) {
+                        final selected = selectedStampId == stamp.id;
+                        return ChoiceChip(
+                          label: Text(
+                            '${stamp.emoji} ${stamp.label}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: selected,
+                          onSelected: (v) => setDialogState(() {
+                            selectedStampId = v ? stamp.id : null;
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ],
               ),
             ),

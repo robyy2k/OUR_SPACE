@@ -19,12 +19,14 @@ import '../../data/models/routine_status_model.dart';
 import '../../data/models/shared_list_model.dart';
 import '../../data/models/soundtrack_track_model.dart';
 import '../../data/models/special_date_model.dart';
+import '../../data/models/sync_level_model.dart';
 import '../../data/models/time_capsule_model.dart';
 import '../../data/models/wishlist_model.dart';
 import '../../data/repositories/activities_repository.dart';
 import '../../data/repositories/couple_experience_repository.dart';
 import '../../data/repositories/lists_and_wishlist_repository.dart';
 import '../../data/repositories/memories_repository.dart';
+import '../../data/services/soundtrack_ai_meaning_service.dart';
 import '../../../../core/utils/image_sync_codec.dart';
 
 /// Controlador das Etapas 2, 3, 4 e 5 — Contador de Dias Juntos, Marcos/Datas Especiais,
@@ -36,13 +38,17 @@ class CoupleExperienceController extends ChangeNotifier {
     ListsAndWishlistRepository? listsAndWishlistRepository,
     MemoriesRepository? memoriesRepository,
     ActivitiesRepository? activitiesRepository,
+    SoundtrackAiMeaningService? soundtrackAiService,
   })  : _repository = repository ?? CoupleExperienceRepository(),
         _listsAndWishlistRepo =
             listsAndWishlistRepository ?? ListsAndWishlistRepository(),
         _memoriesRepo = memoriesRepository ?? MemoriesRepository(),
-        _activitiesRepo = activitiesRepository ?? ActivitiesRepository();
+        _activitiesRepo = activitiesRepository ?? ActivitiesRepository(),
+        _soundtrackAiService =
+            soundtrackAiService ?? SoundtrackAiMeaningService();
 
   final CoupleExperienceRepository _repository;
+  final SoundtrackAiMeaningService _soundtrackAiService;
   final ListsAndWishlistRepository _listsAndWishlistRepo;
   final MemoriesRepository _memoriesRepo;
   final ActivitiesRepository _activitiesRepo;
@@ -574,10 +580,15 @@ class CoupleExperienceController extends ChangeNotifier {
   // TOQUE FANTASMA, STATUS DE ROTINA E DESAFIOS RELÂMPAGO (v1.2.0)
   // =========================================================================
 
+  int get syncPoints => completedFlashChallengesCount * 10;
+
+  SyncLevelInfo get syncLevel => SyncLevelInfo.fromPoints(syncPoints);
+
   Future<PulseTouchEvent> sendPulseTouch({
     required String fromUid,
     required String fromName,
     required String toUid,
+    String type = 'heartbeat',
   }) async {
     final now = DateTime.now();
     final touch = PulseTouchEvent(
@@ -585,6 +596,7 @@ class CoupleExperienceController extends ChangeNotifier {
       fromUid: fromUid,
       fromName: fromName,
       toUid: toUid,
+      type: type,
       createdAt: now,
     );
     _latestPulseTouch = touch;
@@ -717,8 +729,50 @@ class CoupleExperienceController extends ChangeNotifier {
         coupleId: _activeCoupleId!,
         track: track,
       );
+      unawaited(ensureSoundtrackTrackMeaning(track));
     }
     return track;
+  }
+
+  /// Gera (se ainda não existir) e persiste o significado romântico da faixa via OUR AI.
+  Future<SoundtrackMeaningResult> ensureSoundtrackTrackMeaning(
+    SoundtrackTrackModel track, {
+    String coupleName = 'Nosso Espaço',
+    String partnerName = 'Seu par',
+    String partnerTheme = 'blue',
+  }) async {
+    final existing = track.aiMeaningSummary?.trim() ?? '';
+    if (existing.isNotEmpty) {
+      return SoundtrackMeaningResult(summary: existing, fromAi: true);
+    }
+
+    final result = await _soundtrackAiService.generateTrackMeaning(
+      coupleId: _activeCoupleId ?? track.coupleId,
+      track: track,
+      coupleName: coupleName,
+      partnerName: partnerName,
+      partnerTheme: partnerTheme,
+      actorUid: _activeUserUid,
+    );
+
+    if (result.fromAi && result.summary.trim().isNotEmpty) {
+      final updated = track.copyWith(aiMeaningSummary: result.summary.trim());
+      _soundtrackTracks = _soundtrackTracks
+          .map((t) => t.id == updated.id ? updated : t)
+          .toList();
+      notifyListeners();
+      if (_activeCoupleId != null && _activeUserUid != null) {
+        try {
+          await _repository.saveSoundtrackTrack(
+            coupleId: _activeCoupleId!,
+            track: updated,
+          );
+        } catch (e) {
+          debugPrint('[CoupleExperience] Falha ao salvar aiMeaningSummary: $e');
+        }
+      }
+    }
+    return result;
   }
 
   Future<void> deleteSoundtrackTrack(String trackId) async {
@@ -1879,6 +1933,8 @@ class CoupleExperienceController extends ChangeNotifier {
     VisibilityScope visibility = VisibilityScope.shared,
     MemoryLocalPhotoInfo? localPhoto,
     bool clearLocalPhoto = false,
+    String? stampId,
+    bool clearStamp = false,
     required String actorUid,
     required String actorName,
   }) async {
@@ -1981,6 +2037,9 @@ class CoupleExperienceController extends ChangeNotifier {
       localPhotoOwnerUid: localPhotoOwnerUid,
       localPhotoSha256: localPhotoSha256,
       photoBase64: photoBase64,
+      stampId: clearStamp
+          ? null
+          : (stampId ?? (existingIdx >= 0 ? _memories[existingIdx].stampId : null)),
       createdByName: existingIdx >= 0
           ? _memories[existingIdx].createdByName
           : (actorName.trim().isEmpty ? 'Integrante' : actorName.trim()),
@@ -3227,6 +3286,8 @@ class CoupleExperienceController extends ChangeNotifier {
     required String message,
     String? photoBase64,
     bool clearPhotoBase64 = false,
+    String? stampId,
+    bool clearStamp = false,
     required String senderUid,
     required String senderName,
     required String recipientUid,
@@ -3264,6 +3325,8 @@ class CoupleExperienceController extends ChangeNotifier {
         message: trimmedMessage,
         photoBase64: safePhoto,
         clearPhotoBase64: clearPhotoBase64,
+        stampId: stampId,
+        clearStamp: clearStamp,
         updatedAt: now,
       );
       _openWhenLetters = List<OpenWhenLetterModel>.from(_openWhenLetters)
@@ -3276,6 +3339,7 @@ class CoupleExperienceController extends ChangeNotifier {
         customTitle: customTitle.trim(),
         message: trimmedMessage,
         photoBase64: clearPhotoBase64 ? null : safePhoto,
+        stampId: clearStamp ? null : stampId,
         senderUid: senderUid,
         senderName:
             senderName.trim().isEmpty ? 'Integrante' : senderName.trim(),

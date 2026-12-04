@@ -73,6 +73,7 @@ class CoupleMemoryModel {
     this.localPhotoOwnerUid = '',
     this.localPhotoSha256 = '',
     this.photoBase64,
+    this.stampId,
     required this.createdByName,
     required this.audit,
   });
@@ -97,6 +98,7 @@ class CoupleMemoryModel {
   /// Sincronizada entre os dois aparelhos pelo próprio Firestore (plano Spark),
   /// sem Firebase Storage. Nulo em memórias antigas ou sem foto.
   final String? photoBase64;
+  final String? stampId;
 
   bool get hasSyncedPhoto => photoBase64 != null && photoBase64!.isNotEmpty;
 
@@ -124,6 +126,8 @@ class CoupleMemoryModel {
     String? localPhotoSha256,
     String? photoBase64,
     bool clearPhotoBase64 = false,
+    String? stampId,
+    bool clearStamp = false,
     AuditMetadata? audit,
   }) {
     return CoupleMemoryModel(
@@ -144,6 +148,7 @@ class CoupleMemoryModel {
       localPhotoSha256: localPhotoSha256 ?? this.localPhotoSha256,
       photoBase64:
           clearPhotoBase64 ? null : (photoBase64 ?? this.photoBase64),
+      stampId: clearStamp ? null : (stampId ?? this.stampId),
       createdByName: createdByName,
       audit: audit ?? this.audit,
     );
@@ -182,6 +187,8 @@ class CoupleMemoryModel {
       'localPhotoOwnerUid': _clampLen(localPhotoOwnerUid, 128),
       'localPhotoSha256': _clampLen(localPhotoSha256, 64),
       'photoBase64': hasSyncedPhoto ? photoBase64 : null,
+      if (stampId != null && stampId!.trim().isNotEmpty)
+        'stampId': _clampLen(stampId!, 40),
       'createdByName': safeAuthor.isEmpty ? 'Integrante' : safeAuthor,
       'visibility': audit.visibility.firestoreValue,
       'ownerUid': audit.ownerUid,
@@ -227,6 +234,7 @@ class CoupleMemoryModel {
       localPhotoOwnerUid: data['localPhotoOwnerUid'] as String? ?? '',
       localPhotoSha256: data['localPhotoSha256'] as String? ?? '',
       photoBase64: _parsePhotoBase64(data['photoBase64']),
+      stampId: _parsePhotoBase64(data['stampId']),
       createdByName: data['createdByName'] as String? ?? 'Integrante',
       audit: AuditMetadata(
         ownerUid: ownerUid,

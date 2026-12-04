@@ -7,6 +7,7 @@ class UserProfileModel {
     required this.displayName,
     required this.email,
     this.photoUrl,
+    this.avatarBase64,
     this.coupleId,
     required this.partnerTheme,
     this.birthDateIso,
@@ -20,6 +21,7 @@ class UserProfileModel {
   final String displayName;
   final String email;
   final String? photoUrl;
+  final String? avatarBase64;
   final String? coupleId;
   final String partnerTheme; // 'blue' ou 'pink'
 
@@ -48,11 +50,16 @@ class UserProfileModel {
         (birthDateIso != null && birthDateIso!.trim().isNotEmpty)
             ? birthDateIso!.trim()
             : null;
+    final normalizedAvatar =
+        (avatarBase64 != null && avatarBase64!.trim().isNotEmpty)
+            ? avatarBase64!.trim()
+            : null;
     return {
       'uid': uid,
       'displayName': displayName,
       'email': email,
       'photoUrl': photoUrl,
+      'avatarBase64': ?normalizedAvatar,
       'coupleId': coupleId,
       'partnerTheme': partnerTheme,
       'birthDateIso': ?normalizedBirth,
@@ -65,11 +72,14 @@ class UserProfileModel {
 
   factory UserProfileModel.fromFirestore(Map<String, dynamic> data) {
     final rawBirth = (data['birthDateIso'] as String?)?.trim();
+    final rawAvatar = (data['avatarBase64'] as String?)?.trim();
     return UserProfileModel(
       uid: data['uid'] as String? ?? '',
       displayName: data['displayName'] as String? ?? 'Integrante',
       email: data['email'] as String? ?? '',
       photoUrl: data['photoUrl'] as String?,
+      avatarBase64:
+          (rawAvatar != null && rawAvatar.isNotEmpty) ? rawAvatar : null,
       coupleId: data['coupleId'] as String?,
       partnerTheme: data['partnerTheme'] as String? ?? 'blue',
       birthDateIso: (rawBirth != null && rawBirth.isNotEmpty) ? rawBirth : null,

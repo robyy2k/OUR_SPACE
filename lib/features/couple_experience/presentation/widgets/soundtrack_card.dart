@@ -130,6 +130,101 @@ class SoundtrackCard extends StatelessWidget {
     );
   }
 
+  Future<void> _showAiMeaningDialog(
+    BuildContext context,
+    SoundtrackTrackModel track,
+  ) async {
+    final existing = track.aiMeaningSummary?.trim() ?? '';
+    final future = existing.isNotEmpty
+        ? Future.value(
+            (summary: existing, fromAi: true),
+          )
+        : controller.coupleExperienceController
+            .ensureSoundtrackTrackMeaning(
+              track,
+              coupleName: controller.coupleSpace?.name ?? 'Nosso Espaço',
+              partnerName: controller.otherPartnerProfile.displayName,
+              partnerTheme:
+                  controller.activeViewer.isBlueTheme ? 'blue' : 'pink',
+            )
+            .then((r) => (summary: r.summary, fromAi: r.fromAi));
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(
+              Icons.auto_awesome_rounded,
+              color: AppColors.primaryPink,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${track.title} — ${track.artist}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: FutureBuilder<({String summary, bool fromAi})>(
+          future: future,
+          builder: (_, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text('OUR AI interpretando a música para vocês...'),
+                    ),
+                  ],
+                ),
+              );
+            }
+            final data = snap.data;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data?.summary ??
+                      'Uma música especial na trilha sonora de vocês dois.',
+                  style: const TextStyle(fontSize: 13.5, height: 1.45),
+                ),
+                if (data != null && !data.fromAi) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Modo offline: conecte-se para salvar a análise personalizada da OUR AI.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondaryOf(ctx),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showHistorySheet(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -216,7 +311,7 @@ class SoundtrackCard extends StatelessWidget {
                                               fontStyle: FontStyle.italic,
                                             ),
                                           ),
-                                        Text(
+                                         Text(
                                           'Por ${t.addedByName}',
                                           style: TextStyle(
                                             color:
@@ -224,8 +319,33 @@ class SoundtrackCard extends StatelessWidget {
                                             fontSize: 10.5,
                                           ),
                                         ),
+                                        if (t.aiMeaningSummary != null &&
+                                            t.aiMeaningSummary!.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '✨ ${t.aiMeaningSummary!}',
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: AppColors.textSecondaryOf(
+                                                ctx,
+                                              ),
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Ver significado com OUR AI',
+                                    icon: const Icon(
+                                      Icons.auto_awesome_rounded,
+                                      color: AppColors.primaryPink,
+                                      size: 19,
+                                    ),
+                                    onPressed: () =>
+                                        _showAiMeaningDialog(context, t),
                                   ),
                                   IconButton(
                                     tooltip: 'Ouvir no Spotify',
@@ -341,6 +461,27 @@ class SoundtrackCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (featured.aiMeaningSummary != null &&
+                    featured.aiMeaningSummary!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.elevatedSurfaceOf(context),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.borderOf(context)),
+                    ),
+                    child: Text(
+                      '✨ ${featured.aiMeaningSummary!}',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryOf(context),
+                        fontSize: 11.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
               ],
               const SizedBox(height: 10),
               Wrap(
@@ -361,6 +502,16 @@ class SoundtrackCard extends StatelessWidget {
                         'Ouvir no Spotify',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
+                    ),
+                  if (featured != null &&
+                      (featured.aiMeaningSummary == null ||
+                          featured.aiMeaningSummary!.isEmpty))
+                    OutlinedButton.icon(
+                      key: const ValueKey('soundtrack_ai_meaning_btn'),
+                      onPressed: () =>
+                          _showAiMeaningDialog(context, featured),
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                      label: const Text('Ver significado com OUR AI'),
                     ),
                   OutlinedButton.icon(
                     key: const ValueKey('add_soundtrack_btn'),

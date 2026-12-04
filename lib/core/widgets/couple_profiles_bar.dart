@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../features/auth_and_profile/presentation/screens/couple_account_screen.dart';
 import '../models/couple_preview_state.dart';
 import '../theme/app_colors.dart';
+import 'couple_avatar_widget.dart';
 import 'our_space_glass_card.dart';
 
 /// Barra compacta com os dois perfis do casal (Azul #397BFA e Rosa #F078B5).
@@ -40,6 +41,10 @@ class CoupleProfilesBar extends StatelessWidget {
             child: _PartnerPill(
               profile: blueProfile,
               isSelected: activeUid == blueProfile.uid,
+              showLuminousFrame: controller
+                  .coupleExperienceController
+                  .syncLevel
+                  .hasAvatarFrames,
               pastelBg: AppColors.softBlueOf(context),
               accentColor: AppColors.primaryBlue,
               tooltip: controller.isAuthenticated
@@ -73,6 +78,10 @@ class CoupleProfilesBar extends StatelessWidget {
             child: _PartnerPill(
               profile: pinkProfile,
               isSelected: activeUid == pinkProfile.uid,
+              showLuminousFrame: controller
+                  .coupleExperienceController
+                  .syncLevel
+                  .hasAvatarFrames,
               pastelBg: AppColors.softPinkOf(context),
               accentColor: AppColors.primaryPink,
               tooltip: controller.isAuthenticated
@@ -91,6 +100,7 @@ class _PartnerPill extends StatelessWidget {
   const _PartnerPill({
     required this.profile,
     required this.isSelected,
+    this.showLuminousFrame = false,
     required this.pastelBg,
     required this.accentColor,
     required this.tooltip,
@@ -99,6 +109,7 @@ class _PartnerPill extends StatelessWidget {
 
   final PartnerProfile profile;
   final bool isSelected;
+  final bool showLuminousFrame;
   final Color pastelBg;
   final Color accentColor;
   final String tooltip;
@@ -125,17 +136,16 @@ class _PartnerPill extends StatelessWidget {
           ),
           child: Row(
             children: [
-              CircleAvatar(
+              CoupleAvatarWidget(
+                cacheKey: 'bar_${profile.uid}',
+                initials: profile.initials,
+                avatarBase64: profile.avatarBase64,
                 radius: 13,
+                isBlueTheme: profile.isBlueTheme,
+                showLuminousFrame: showLuminousFrame,
+                accentColor: accentColor,
                 backgroundColor: accentColor.withValues(alpha: 0.16),
-                child: Text(
-                  profile.initials,
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                fontSize: 10.5,
               ),
               const SizedBox(width: 7),
               Expanded(

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
 import '../../../../core/utils/platform_runtime.dart';
 import '../../../../core/widgets/audit_detail_sheet.dart';
+import '../../../../core/widgets/couple_avatar_widget.dart';
 import '../../../../core/widgets/couple_profiles_bar.dart';
 import '../../../../core/widgets/demo_mode_banner.dart';
 import '../../../../core/widgets/floral_decorations.dart';
@@ -20,6 +20,7 @@ import '../../../couple_experience/data/models/daily_vibe_model.dart';
 import '../../../couple_experience/data/models/routine_status_model.dart';
 import '../../../couple_experience/presentation/widgets/flash_challenge_card.dart';
 import '../../../couple_experience/presentation/widgets/soundtrack_card.dart';
+import '../../../couple_experience/presentation/widgets/sync_level_sheet.dart';
 import '../../../couple_experience/data/models/home_layout_config_model.dart';
 import '../../../couple_experience/presentation/screens/experiences_and_activities_screen.dart';
 import '../../../couple_experience/presentation/screens/memories_and_timeline_screen.dart';
@@ -158,24 +159,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             minHeight: 31,
                           ),
                           tooltip: 'Toque Fantasma: Pensando em você',
-                          onPressed: () async {
-                            await HapticFeedback.heavyImpact();
-                            await controller.coupleExperienceController
-                                .sendPulseTouch(
-                              fromUid: controller.activeViewer.uid,
-                              fromName: controller.activeViewer.displayName,
-                              toUid: controller.companionViewer.uid,
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    '💓 Toque enviado: Pensando em você!',
-                                  ),
-                                ),
-                              );
-                            }
-                          },
+                          onPressed: () =>
+                              triggerPulseTouchAction(context, controller),
                           icon: Icon(
                             Icons.favorite_rounded,
                             color: AppColors.accentPinkOf(context),
@@ -309,23 +294,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             );
                           },
-                          icon: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: controller.isAuthenticated
-                                  ? AppColors.softBlueOf(context)
-                                  : AppColors.softPinkOf(context),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              controller.isAuthenticated
-                                  ? Icons.verified_user_rounded
-                                  : Icons.person_outline_rounded,
-                              color: controller.isAuthenticated
-                                  ? AppColors.primaryBlue
-                                  : AppColors.primaryPink,
-                              size: 16,
-                            ),
+                          icon: CoupleAvatarWidget(
+                            cacheKey: 'home_header_${controller.activeViewer.uid}',
+                            initials: controller.activeViewer.initials,
+                            avatarBase64: controller.activeViewer.avatarBase64,
+                            radius: 15,
+                            isBlueTheme: controller.activeViewer.isBlueTheme,
+                            showLuminousFrame: controller
+                                .coupleExperienceController
+                                .syncLevel
+                                .hasAvatarFrames,
+                            accentColor: controller.isAuthenticated
+                                ? AppColors.primaryBlue
+                                : AppColors.primaryPink,
+                            backgroundColor: controller.isAuthenticated
+                                ? AppColors.softBlueOf(context)
+                                : AppColors.softPinkOf(context),
+                            fontSize: 11,
                           ),
                         ),
                       ],
@@ -344,6 +329,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     final leftWidgets = <Widget>[
                     // 2. Identificação dos dois perfis
                     CoupleProfilesBar(controller: controller),
+                    const SizedBox(height: 10),
+                    _SyncLevelProgressPill(controller: controller),
                     const SizedBox(height: 14),
 
                     // 2B. Cards Visuais de Status ao Vivo (Seção 3: Azul & Rosa)
@@ -2735,6 +2722,91 @@ class _PartnerEvaluationStatusPill extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SyncLevelProgressPill extends StatelessWidget {
+  const _SyncLevelProgressPill({required this.controller});
+
+  final CoupleWorkspaceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller.coupleExperienceController,
+      builder: (context, _) {
+        final level = controller.coupleExperienceController.syncLevel;
+        final accentBlue = AppColors.accentBlueOf(context);
+        return InkWell(
+          key: const ValueKey('home_sync_level_pill'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => showSyncLevelMapDialog(context, controller),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceOf(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Row(
+              children: [
+                Text(level.emoji, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Nível ${level.level} • ${level.title}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.textPrimaryOf(context),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${level.syncPoints} pts',
+                            style: TextStyle(
+                              color: accentBlue,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: level.progressToNextLevel,
+                          minHeight: 4.5,
+                          backgroundColor:
+                              AppColors.elevatedSurfaceOf(context),
+                          color: accentBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: AppColors.textSecondaryOf(context),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

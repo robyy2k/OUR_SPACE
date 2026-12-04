@@ -51,6 +51,8 @@ abstract class CoupleAuthRepository {
     required String partnerTheme,
   });
 
+  Future<UserProfileModel> updateAvatarBase64(String? avatarBase64);
+
   Future<CoupleSpaceModel> createCoupleSpace({
     required String spaceName,
     String? nextJointDayOff,
@@ -342,6 +344,44 @@ class FirebaseCoupleAuthRepository implements CoupleAuthRepository {
           'updatedBy': user.uid,
           'updatedAt': nowTs,
         });
+      }
+      return updated;
+    } on FirebaseException catch (e) {
+      throw CoupleSpaceException(_mapFirestoreError(e), code: e.code);
+    }
+  }
+
+  @override
+  Future<UserProfileModel> updateAvatarBase64(String? avatarBase64) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const CoupleSpaceException('Usuário não autenticado.');
+    }
+    final normalized =
+        (avatarBase64 != null && avatarBase64.trim().isNotEmpty)
+            ? avatarBase64.trim()
+            : null;
+    try {
+      final nowTs = Timestamp.fromDate(DateTime.now());
+      await _firestore.collection('users').doc(user.uid).update({
+        'avatarBase64': normalized,
+        'updatedBy': user.uid,
+        'updatedAt': nowTs,
+      });
+
+      final snap = await _firestore.collection('users').doc(user.uid).get();
+      final updated = UserProfileModel.fromFirestore(snap.data()!);
+      _cachedProfile = updated;
+
+      if (updated.coupleId != null) {
+        try {
+          await _firestore
+              .collection('couples')
+              .doc(updated.coupleId!)
+              .collection('members')
+              .doc(user.uid)
+              .update({'avatarBase64': normalized});
+        } catch (_) {}
       }
       return updated;
     } on FirebaseException catch (e) {
@@ -1352,6 +1392,54 @@ class InMemoryCoupleAuthRepository implements CoupleAuthRepository {
           role: oldMember.role,
           displayName: updated.displayName,
           partnerTheme: updated.partnerTheme,
+          createdBy: oldMember.createdBy,
+          createdAt: oldMember.createdAt,
+          updatedBy: updated.uid,
+          updatedAt: DateTime.now(),
+        );
+      }
+    }
+    _emitAll();
+    return updated;
+  }
+
+  @override
+  Future<UserProfileModel> updateAvatarBase64(String? avatarBase64) async {
+    final current = _currentUser;
+    if (current == null) {
+      throw const CoupleSpaceException('Usuário não autenticado.');
+    }
+    final normalized =
+        (avatarBase64 != null && avatarBase64.trim().isNotEmpty)
+            ? avatarBase64.trim()
+            : null;
+    final updated = UserProfileModel(
+      uid: current.uid,
+      displayName: current.displayName,
+      email: current.email,
+      photoUrl: current.photoUrl,
+      avatarBase64: normalized,
+      coupleId: current.coupleId,
+      partnerTheme: current.partnerTheme,
+      birthDateIso: current.birthDateIso,
+      createdBy: current.createdBy,
+      createdAt: current.createdAt,
+      updatedBy: current.uid,
+      updatedAt: DateTime.now(),
+    );
+    _usersByUid[current.uid] = updated;
+    _currentUser = updated;
+    if (updated.coupleId != null) {
+      final key = '${updated.coupleId}_${updated.uid}';
+      final oldMember = _membersByKey[key];
+      if (oldMember != null) {
+        _membersByKey[key] = CoupleMemberModel(
+          coupleId: oldMember.coupleId,
+          userId: oldMember.userId,
+          role: oldMember.role,
+          displayName: oldMember.displayName,
+          partnerTheme: oldMember.partnerTheme,
+          avatarBase64: normalized,
           createdBy: oldMember.createdBy,
           createdAt: oldMember.createdAt,
           updatedBy: updated.uid,

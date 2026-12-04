@@ -318,9 +318,21 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
-                    "triggerHeartbeatVibration" -> {
+                    "triggerHeartbeatVibration", "triggerPulseVibration" -> {
                         try {
-                            val pattern = longArrayOf(0, 120, 90, 220)
+                            val type = if (call.method == "triggerPulseVibration") {
+                                call.argument<String>("type") ?: "heartbeat"
+                            } else {
+                                "heartbeat"
+                            }
+                            val pattern = when (type) {
+                                // Morse: ... --- ...
+                                "sos" -> longArrayOf(0, 80, 70, 80, 70, 80, 140, 220, 70, 220, 70, 220, 140, 80, 70, 80, 70, 80)
+                                // 3 pulsos suaves (Beijo Triplo)
+                                "triple_kiss" -> longArrayOf(0, 75, 95, 75, 95, 90)
+                                // Batida dupla de coração
+                                else -> longArrayOf(0, 120, 90, 220)
+                            }
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
                                 vm.defaultVibrator.vibrate(

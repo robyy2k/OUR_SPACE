@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../features/auth_and_profile/presentation/screens/couple_account_screen.dart';
 import '../../features/communication/presentation/screens/couple_chat_screen.dart';
 import '../../features/communication/presentation/screens/notifications_center_screen.dart';
 import '../../features/couple_experience/presentation/screens/experiences_and_activities_screen.dart';
+import '../../features/couple_experience/presentation/widgets/sync_level_sheet.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/finance/presentation/screens/finance_overview_screen.dart';
 import '../../features/goals/presentation/screens/goals_overview_screen.dart';
@@ -16,6 +18,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme_controller.dart';
 import '../utils/platform_runtime.dart';
 import '../widgets/christmas_snowfall_overlay.dart';
+import '../widgets/couple_avatar_widget.dart';
 import '../widgets/our_space_logo.dart';
 import '../widgets/release_notes_dialog.dart';
 import '../widgets/theme_welcome_dialog.dart';
@@ -502,21 +505,7 @@ class _DesktopSidebar extends StatelessWidget {
             label: 'Toque Fantasma',
             color: AppColors.accentPinkOf(context),
             textColor: textPrimary,
-            onTap: () async {
-              await HapticFeedback.heavyImpact();
-              await controller.coupleExperienceController.sendPulseTouch(
-                fromUid: controller.activeViewer.uid,
-                fromName: controller.activeViewer.displayName,
-                toUid: controller.companionViewer.uid,
-              );
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('💓 Toque enviado: Pensando em você!'),
-                  ),
-                );
-              }
-            },
+            onTap: () => triggerPulseTouchAction(context, controller),
           ),
           const SizedBox(height: 4),
           _SidebarActionButton(
@@ -550,6 +539,58 @@ class _DesktopSidebar extends StatelessWidget {
                 : textSecondary,
             textColor: textPrimary,
             onTap: () => showThemeWelcomeDialog(context),
+          ),
+          const SizedBox(height: 6),
+          Tooltip(
+            message: expanded ? '' : 'Conta (${controller.activeViewer.displayName})',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CoupleAccountScreen(controller: controller),
+                  ),
+                );
+              },
+              child: Container(
+                height: 44,
+                padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
+                child: Row(
+                  mainAxisAlignment: expanded
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  children: [
+                    CoupleAvatarWidget(
+                      cacheKey: 'sidebar_${controller.activeViewer.uid}',
+                      initials: controller.activeViewer.initials,
+                      avatarBase64: controller.activeViewer.avatarBase64,
+                      radius: 13,
+                      isBlueTheme: controller.activeViewer.isBlueTheme,
+                      showLuminousFrame: controller
+                          .coupleExperienceController
+                          .syncLevel
+                          .hasAvatarFrames,
+                      fontSize: 10,
+                    ),
+                    if (expanded) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          controller.activeViewer.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

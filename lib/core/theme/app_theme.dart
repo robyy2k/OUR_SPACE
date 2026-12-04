@@ -343,4 +343,87 @@ abstract final class AppTheme {
       ),
     );
   }
+
+  /// Tema Secreto Aurora Boreal (Nível 4 - 200+ pts de sintonia).
+  static ThemeData get auroraTheme {
+    final base = darkTheme;
+    const colorScheme = ColorScheme.dark(
+      primary: AppColors.auroraTeal,
+      secondary: AppColors.auroraViolet,
+      tertiary: AppColors.auroraTeal,
+      surface: AppColors.auroraBackground,
+      surfaceContainer: AppColors.auroraCardSurface,
+      surfaceContainerHigh: AppColors.auroraElevatedSurface,
+      onPrimary: AppColors.auroraBackground,
+      onSecondary: AppColors.pureWhite,
+      onSurface: AppColors.darkTextPrimary,
+      onSurfaceVariant: AppColors.darkTextSecondary,
+      outline: AppColors.auroraBorder,
+      outlineVariant: AppColors.auroraBorder,
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: AppColors.auroraBackground,
+      colorScheme: colorScheme,
+      appBarTheme: base.appBarTheme.copyWith(
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          systemNavigationBarColor: AppColors.auroraCardSurface,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.auroraCardSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(
+            color: AppColors.auroraBorder,
+            width: 1,
+          ),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.auroraCardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.auroraCardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+      ),
+      dividerColor: AppColors.auroraBorder,
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.auroraElevatedSurface,
+        selectedColor: AppColors.auroraTeal.withValues(alpha: 0.22),
+        labelStyle: const TextStyle(color: AppColors.darkTextSecondary),
+        side: const BorderSide(color: AppColors.auroraBorder),
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.auroraElevatedSurface,
+        surfaceTintColor: Colors.transparent,
+        textStyle: TextStyle(color: AppColors.darkTextPrimary),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.auroraElevatedSurface,
+        contentTextStyle: TextStyle(color: AppColors.darkTextPrimary),
+        actionTextColor: AppColors.auroraTeal,
+        behavior: SnackBarBehavior.floating,
+      ),
+      datePickerTheme: const DatePickerThemeData(
+        backgroundColor: AppColors.auroraCardSurface,
+        surfaceTintColor: Colors.transparent,
+        headerForegroundColor: AppColors.darkTextPrimary,
+      ),
+      timePickerTheme: const TimePickerThemeData(
+        backgroundColor: AppColors.auroraCardSurface,
+      ),
+    );
+  }
 }

@@ -9,6 +9,7 @@ class SoundtrackTrackModel {
     required this.artist,
     required this.spotifyUrl,
     this.dedicationNote = '',
+    this.aiMeaningSummary,
     required this.addedByUid,
     required this.addedByName,
     required this.createdAt,
@@ -20,9 +21,30 @@ class SoundtrackTrackModel {
   final String artist;
   final String spotifyUrl;
   final String dedicationNote;
+  final String? aiMeaningSummary;
   final String addedByUid;
   final String addedByName;
   final DateTime createdAt;
+
+  SoundtrackTrackModel copyWith({
+    String? aiMeaningSummary,
+    bool clearAiMeaning = false,
+  }) {
+    return SoundtrackTrackModel(
+      id: id,
+      coupleId: coupleId,
+      title: title,
+      artist: artist,
+      spotifyUrl: spotifyUrl,
+      dedicationNote: dedicationNote,
+      aiMeaningSummary: clearAiMeaning
+          ? null
+          : (aiMeaningSummary ?? this.aiMeaningSummary),
+      addedByUid: addedByUid,
+      addedByName: addedByName,
+      createdAt: createdAt,
+    );
+  }
 
   /// Normaliza um link/URI do Spotify ou gera busca automática pelo título + artista.
   static String buildSpotifyUrl({
@@ -68,6 +90,7 @@ class SoundtrackTrackModel {
   }
 
   Map<String, dynamic> toFirestoreMap({String? coupleIdOverride}) {
+    final trimmedAiMeaning = aiMeaningSummary?.trim();
     return {
       'id': id,
       'coupleId': coupleIdOverride ?? coupleId,
@@ -75,6 +98,8 @@ class SoundtrackTrackModel {
       'artist': artist.trim(),
       'spotifyUrl': spotifyUrl.trim(),
       'dedicationNote': dedicationNote.trim(),
+      if (trimmedAiMeaning != null && trimmedAiMeaning.isNotEmpty)
+        'aiMeaningSummary': trimmedAiMeaning,
       'addedByUid': addedByUid,
       'addedByName': addedByName.trim(),
       'createdAt': Timestamp.fromDate(createdAt),
@@ -82,6 +107,7 @@ class SoundtrackTrackModel {
   }
 
   Map<String, dynamic> toRestMap({String? coupleIdOverride}) {
+    final trimmedAiMeaning = aiMeaningSummary?.trim();
     return {
       'id': id,
       'coupleId': coupleIdOverride ?? coupleId,
@@ -89,6 +115,8 @@ class SoundtrackTrackModel {
       'artist': artist.trim(),
       'spotifyUrl': spotifyUrl.trim(),
       'dedicationNote': dedicationNote.trim(),
+      if (trimmedAiMeaning != null && trimmedAiMeaning.isNotEmpty)
+        'aiMeaningSummary': trimmedAiMeaning,
       'addedByUid': addedByUid,
       'addedByName': addedByName.trim(),
       'createdAt': createdAt,
@@ -111,6 +139,7 @@ class SoundtrackTrackModel {
       createdAt = DateTime.now();
     }
 
+    final rawAiMeaning = (data['aiMeaningSummary'] as String?)?.trim();
     return SoundtrackTrackModel(
       id: (data['id'] as String?) ?? id,
       coupleId: (data['coupleId'] as String?) ?? '',
@@ -118,6 +147,8 @@ class SoundtrackTrackModel {
       artist: (data['artist'] as String?) ?? '',
       spotifyUrl: (data['spotifyUrl'] as String?) ?? '',
       dedicationNote: (data['dedicationNote'] as String?) ?? '',
+      aiMeaningSummary:
+          (rawAiMeaning != null && rawAiMeaning.isNotEmpty) ? rawAiMeaning : null,
       addedByUid: (data['addedByUid'] as String?) ?? '',
       addedByName: (data['addedByName'] as String?) ?? 'Seu par',
       createdAt: createdAt,

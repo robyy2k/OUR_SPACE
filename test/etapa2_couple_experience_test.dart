@@ -8,8 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_space/app.dart';
 import 'package:our_space/core/models/couple_preview_state.dart';
 import 'package:our_space/core/models/visibility_scope.dart';
+import 'package:our_space/core/theme/app_colors.dart';
 import 'package:our_space/core/theme/app_theme.dart';
+import 'package:our_space/core/theme/app_theme_controller.dart';
 import 'package:our_space/core/utils/image_sync_codec.dart';
+import 'package:our_space/core/widgets/couple_avatar_widget.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_activity_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_memory_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_task_model.dart';
@@ -20,15 +23,18 @@ import 'package:our_space/features/couple_experience/data/models/partner_guide_m
 import 'package:our_space/features/couple_experience/data/models/shared_list_model.dart';
 import 'package:our_space/features/couple_experience/data/models/soundtrack_track_model.dart';
 import 'package:our_space/features/couple_experience/data/models/special_date_model.dart';
+import 'package:our_space/features/couple_experience/data/models/sync_level_model.dart';
 import 'package:our_space/features/couple_experience/data/models/wishlist_model.dart';
 import 'package:our_space/features/couple_experience/data/repositories/activities_repository.dart';
 import 'package:our_space/features/couple_experience/data/repositories/couple_experience_repository.dart';
 import 'package:our_space/features/couple_experience/data/repositories/lists_and_wishlist_repository.dart';
 import 'package:our_space/features/couple_experience/data/repositories/memories_repository.dart';
+import 'package:our_space/features/couple_experience/data/services/soundtrack_ai_meaning_service.dart';
 import 'package:our_space/features/couple_experience/presentation/controllers/couple_experience_controller.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/memories_and_timeline_screen.dart';
 import 'package:our_space/features/couple_experience/presentation/screens/partner_guide_screen.dart';
 import 'package:our_space/features/our_ai/data/models/our_ai_message_model.dart';
+import 'package:our_space/features/our_ai/data/repositories/our_ai_gateway_repository.dart';
 import 'package:our_space/features/our_ai/data/services/our_ai_tool_dispatcher_service.dart';
 import 'package:our_space/features/planning/presentation/screens/planning_overview_screen.dart';
 
@@ -1259,6 +1265,217 @@ void main() {
       expect(exp.soundtrackTracks, hasLength(1));
       expect(exp.featuredSoundtrackTrack?.id, first.id);
     });
+
+    test('OUR AI gera e persiste aiMeaningSummary na Trilha Sonora com cache e fallback offline', () async {
+      final bus = _FakeCoupleFirestoreBus();
+      addTearDown(bus.dispose);
+
+      final fakeGateway = _FakeSoundtrackGateway();
+      final exp = CoupleExperienceController(
+        repository: _FakeCoupleExperienceRepo(bus),
+        memoriesRepository: _FakeMemoriesRepo(bus),
+        listsAndWishlistRepository: _FakeListsAndWishlistRepo(),
+        activitiesRepository: _FakeActivitiesRepo(),
+        soundtrackAiService: SoundtrackAiMeaningService(gateway: fakeGateway),
+      );
+      addTearDown(exp.dispose);
+
+      exp.bindAuthenticatedSession(
+        userUid: 'uid_roberth',
+        coupleId: 'couple_soundtrack_ai',
+        partnerUid: 'uid_juciele',
+        coupleRelationshipStartDate: '2023-05-10',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final track = await exp.addSoundtrackTrack(
+        title: 'Ainda Bem',
+        artist: 'Marisa Monte',
+        dedicationNote: 'Nossa canção',
+        addedByUid: 'uid_roberth',
+        addedByName: 'Roberth',
+        now: DateTime(2026, 12, 4, 22, 0),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(fakeGateway.calls, 1);
+      expect(
+        exp.featuredSoundtrackTrack?.aiMeaningSummary,
+        contains('celebra o encontro'),
+      );
+
+      // Segunda consulta deve reutilizar o campo salvo sem gastar requisição de IA.
+      final cachedResult = await exp.ensureSoundtrackTrackMeaning(
+        exp.featuredSoundtrackTrack!,
+      );
+      expect(cachedResult.fromAi, isTrue);
+      expect(fakeGateway.calls, 1);
+
+      // Modo offline (falha no gateway) retorna fallback elegante sem sobrescrever.
+      fakeGateway.shouldFail = true;
+      final offlineTrack = SoundtrackTrackModel(
+        id: 'track_offline',
+        coupleId: 'couple_soundtrack_ai',
+        title: 'Partilhar',
+        artist: 'Rubel',
+        spotifyUrl: 'https://open.spotify.com/search/Partilhar%20Rubel',
+        addedByUid: 'uid_juciele',
+        addedByName: 'Juciele',
+        createdAt: DateTime(2026, 12, 4, 22, 5),
+      );
+      final offlineResult = await exp.ensureSoundtrackTrackMeaning(offlineTrack);
+      expect(offlineResult.fromAi, isFalse);
+      expect(offlineResult.summary, contains('Partilhar'));
+      expect(track.id, isNotEmpty);
+    });
+  });
+
+  group('Etapa 2 — 8. Foto de Perfil (256x256) e CoupleAvatarWidget', () {
+    test('ImageSyncCodec comprime avatar <= 256px e < 35 KB e reutiliza cache de MemoryImage', () async {
+      ImageSyncCodec.clearCache();
+      final png = await _buildTestPhotoPng(800, 600);
+      final compressed = await ImageSyncCodec.compressAvatarBytesForFirestore(png);
+
+      expect(compressed.width, lessThanOrEqualTo(256));
+      expect(compressed.height, lessThanOrEqualTo(256));
+      expect(compressed.byteLength, lessThanOrEqualTo(35 * 1024));
+
+      final p1 = ImageSyncCodec.cachedAvatarProvider(
+        cacheKey: 'user_1',
+        avatarBase64: compressed.base64Data,
+      );
+      final p2 = ImageSyncCodec.cachedAvatarProvider(
+        cacheKey: 'user_1',
+        avatarBase64: compressed.base64Data,
+      );
+      expect(p1, isNotNull);
+      expect(identical(p1, p2), isTrue);
+    });
+
+    testWidgets('CoupleAvatarWidget exibe foto real ou iniciais com moldura luminosa opcional', (tester) async {
+      final compressed = await tester.runAsync(() async {
+        final png = await _buildTestPhotoPng(128, 128);
+        return ImageSyncCodec.compressAvatarBytesForFirestore(png);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                CoupleAvatarWidget(
+                  key: const ValueKey('avatar_with_photo'),
+                  cacheKey: 'u1',
+                  initials: 'RO',
+                  avatarBase64: compressed!.base64Data,
+                  showLuminousFrame: true,
+                ),
+                CoupleAvatarWidget(
+                  key: const ValueKey('avatar_fallback'),
+                  cacheKey: 'u2',
+                  initials: 'JU',
+                  isBlueTheme: false,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('avatar_with_photo')),
+          matching: find.byType(Image),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('avatar_fallback')),
+          matching: find.text('JU'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('Etapa 2 — 9. Níveis de Sintonia, Aurora Boreal e Novos Toques Fantasma', () {
+    test('calcula os 4 níveis de sintonia corretamente (0, 50, 100 e 200 pts)', () {
+      final lvl1 = SyncLevelInfo.fromPoints(0);
+      expect(lvl1.level, 1);
+      expect(lvl1.title, 'Faísca');
+      expect(lvl1.hasAvatarFrames, isFalse);
+      expect(lvl1.hasAdvancedPulseTouches, isFalse);
+      expect(lvl1.hasStamps, isFalse);
+      expect(lvl1.hasAuroraTheme, isFalse);
+      expect(lvl1.pointsNeededForAurora, 200);
+
+      final lvl2 = SyncLevelInfo.fromPoints(50);
+      expect(lvl2.level, 2);
+      expect(lvl2.title, 'Conexão');
+      expect(lvl2.hasAvatarFrames, isTrue);
+      expect(lvl2.hasAdvancedPulseTouches, isTrue);
+      expect(lvl2.hasStamps, isFalse);
+      expect(lvl2.hasAuroraTheme, isFalse);
+      expect(lvl2.pointsNeededForAurora, 150);
+
+      final lvl3 = SyncLevelInfo.fromPoints(100);
+      expect(lvl3.level, 3);
+      expect(lvl3.title, 'Cumplicidade');
+      expect(lvl3.hasAvatarFrames, isTrue);
+      expect(lvl3.hasAdvancedPulseTouches, isTrue);
+      expect(lvl3.hasStamps, isTrue);
+      expect(lvl3.hasAuroraTheme, isFalse);
+      expect(lvl3.pointsNeededForAurora, 100);
+
+      final lvl4 = SyncLevelInfo.fromPoints(200);
+      expect(lvl4.level, 4);
+      expect(lvl4.title, 'Sintonia Máxima');
+      expect(lvl4.hasAvatarFrames, isTrue);
+      expect(lvl4.hasAdvancedPulseTouches, isTrue);
+      expect(lvl4.hasStamps, isTrue);
+      expect(lvl4.hasAuroraTheme, isTrue);
+      expect(lvl4.pointsNeededForAurora, 0);
+    });
+
+    test('Tema Aurora Boreal aplica paleta oficial e persiste no AppThemeController', () {
+      AppThemeController.instance.resetToDefault(clearStorage: false);
+      expect(AppTheme.auroraTheme.scaffoldBackgroundColor, const Color(0xFF050B14));
+      expect(AppTheme.auroraTheme.colorScheme.surfaceContainer, const Color(0xFF0C1726));
+      expect(AppTheme.auroraTheme.colorScheme.primary, const Color(0xFF2DD4BF));
+      expect(AppTheme.auroraTheme.colorScheme.secondary, const Color(0xFFA855F7));
+      expect(AppColors.auroraBorder, const Color(0xFF1E344D));
+
+      AppThemeController.instance.setVisualTheme(
+        AppVisualTheme.aurora,
+        persist: false,
+      );
+      expect(AppThemeController.instance.isAurora, isTrue);
+      expect(AppThemeController.instance.themeMode, ThemeMode.dark);
+      AppThemeController.instance.resetToDefault(clearStorage: false);
+    });
+
+    test('Toque Fantasma suporta padrões sos e triple_kiss além de heartbeat', () async {
+      final exp = CoupleExperienceController();
+      addTearDown(exp.dispose);
+
+      final sos = await exp.sendPulseTouch(
+        fromUid: 'uid_a',
+        fromName: 'Roberth',
+        toUid: 'uid_b',
+        type: 'sos',
+      );
+      expect(sos.type, 'sos');
+
+      final kiss = await exp.sendPulseTouch(
+        fromUid: 'uid_b',
+        fromName: 'Juciele',
+        toUid: 'uid_a',
+        type: 'triple_kiss',
+      );
+      expect(kiss.type, 'triple_kiss');
+    });
   });
 }
 
@@ -1539,4 +1756,34 @@ class _FakeActivitiesRepo extends ActivitiesRepository {
     required String currentUid,
   }) =>
       Stream.value(const []);
+}
+
+class _FakeSoundtrackGateway extends SimulatedOurAiGatewayRepository {
+  int calls = 0;
+  bool shouldFail = false;
+
+  @override
+  Future<OurAiGatewayResponse> respond({
+    required OurAiGatewayRequest request,
+  }) async {
+    calls += 1;
+    if (shouldFail) {
+      throw const OurAiGatewayException(
+        code: 'NETWORK_ERROR',
+        message: 'Sem internet simulado',
+      );
+    }
+    final base = await super.respond(request: request);
+    return OurAiGatewayResponse(
+      ok: true,
+      idempotentReplay: false,
+      provider: base.provider,
+      model: base.model,
+      threadKind: request.threadKind,
+      outputText:
+          'A música celebra o encontro e a cumplicidade do casal, transformando cada momento simples em uma dedicatória cheia de afeto.',
+      tokenUsage: base.tokenUsage,
+      sharedThreadPrivateFilterActive: true,
+    );
+  }
 }

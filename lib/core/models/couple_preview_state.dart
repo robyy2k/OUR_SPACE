@@ -79,6 +79,7 @@ class PartnerProfile {
     required this.roleLabel,
     required this.initials,
     required this.isBlueTheme,
+    this.avatarBase64,
   });
 
   final String uid;
@@ -86,6 +87,7 @@ class PartnerProfile {
   final String roleLabel;
   final String initials;
   final bool isBlueTheme;
+  final String? avatarBase64;
 }
 
 /// Item financeiro de resumo compatível com o Dashboard e módulos gerais.
@@ -258,14 +260,30 @@ class CoupleWorkspaceController extends ChangeNotifier {
         ..onRelationshipStartDateChanged = _handleRelationshipStartDateChanged
         ..onDailyQuestionAnswered = _handleDailyQuestionAnswered
         ..onPulseTouchReceived = (touch) {
-          unawaited(_notificationService.triggerHeartbeatVibration());
+          unawaited(_notificationService.triggerPulseVibration(touch.type));
+          final String title;
+          final String body;
+          switch (touch.type) {
+            case 'sos':
+              title = '🆘 SOS Saudade';
+              body = '${touch.fromName} mandou um SOS Saudade!';
+              break;
+            case 'triple_kiss':
+              title = '💋 Beijo Triplo';
+              body = '${touch.fromName} enviou um Beijo Triplo!';
+              break;
+            default:
+              title = '💓 Pensando em você';
+              body =
+                  '${touch.fromName} enviou um toque: Pensando em você agora';
+              break;
+          }
           unawaited(
             _notificationService.showLocalNotification(
               preferences: _notificationPreferences,
               uniqueKey: 'pulse_${touch.id}',
-              title: '💓 Pensando em você',
-              body:
-                  '${touch.fromName} enviou um toque: Pensando em você agora',
+              title: title,
+              body: body,
               channelId: PlanningNotificationService.chatChannelId,
             ),
           );
@@ -441,6 +459,7 @@ class CoupleWorkspaceController extends ChangeNotifier {
             : 'Conta Autenticada • Rosa',
         initials: _currentUser!.initials,
         isBlueTheme: _currentUser!.isBlueTheme,
+        avatarBase64: _currentUser!.avatarBase64,
       );
     }
     return _activeViewer;
@@ -919,6 +938,14 @@ class CoupleWorkspaceController extends ChangeNotifier {
     if (_activeViewer.uid == profile.uid) return;
     _activeViewer = profile;
     _syncOurAiSession();
+    notifyListeners();
+  }
+
+  /// Atualiza ou remove a foto de perfil (`avatarBase64`) do usuário logado.
+  Future<void> updateMyAvatarBase64(String? avatarBase64) async {
+    if (!isAuthenticated) return;
+    final updated = await _repository.updateAvatarBase64(avatarBase64);
+    _currentUser = updated;
     notifyListeners();
   }
 
@@ -1438,6 +1465,7 @@ class CoupleWorkspaceController extends ChangeNotifier {
           : 'Parceiro(a) • $themeLabel',
       initials: initials,
       isBlueTheme: isBlueTheme,
+      avatarBase64: member.avatarBase64,
     );
   }
 

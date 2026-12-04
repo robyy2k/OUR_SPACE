@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/couple_avatar_widget.dart';
 import '../../../../core/widgets/our_space_glass_card.dart';
 import '../../../couple_experience/presentation/screens/experiences_and_activities_screen.dart';
 import '../../../couple_experience/presentation/screens/memories_and_timeline_screen.dart';
@@ -135,18 +136,16 @@ class _CoupleChatScreenState extends State<CoupleChatScreen> {
             titleSpacing: 0,
             title: Row(
               children: [
-                CircleAvatar(
+                CoupleAvatarWidget(
+                  cacheKey: 'chat_${partner.uid}',
+                  initials: partner.initials,
+                  avatarBase64: partner.avatarBase64,
                   radius: 17,
+                  isBlueTheme: partner.isBlueTheme,
+                  accentColor: AppColors.primaryPink,
                   backgroundColor:
                       AppColors.primaryPink.withValues(alpha: 0.2),
-                  child: Text(
-                    partner.initials,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primaryPink,
-                    ),
-                  ),
+                  fontSize: 12,
                 ),
                 const SizedBox(width: 10),
                 Expanded(

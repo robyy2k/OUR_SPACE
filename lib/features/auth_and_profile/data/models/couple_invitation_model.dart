@@ -88,6 +88,7 @@ class CoupleMemberModel {
     required this.role,
     required this.displayName,
     required this.partnerTheme,
+    this.avatarBase64,
     required this.createdBy,
     required this.createdAt,
     required this.updatedBy,
@@ -99,6 +100,7 @@ class CoupleMemberModel {
   final String role; // 'creator' ou 'partner'
   final String displayName;
   final String partnerTheme;
+  final String? avatarBase64;
   final String createdBy;
   final DateTime createdAt;
   final String updatedBy;
@@ -106,12 +108,17 @@ class CoupleMemberModel {
 
   Map<String, dynamic> toFirestoreCreateMap() {
     final ts = Timestamp.fromDate(createdAt);
+    final normalizedAvatar =
+        (avatarBase64 != null && avatarBase64!.trim().isNotEmpty)
+            ? avatarBase64!.trim()
+            : null;
     return {
       'coupleId': coupleId,
       'userId': userId,
       'role': role,
       'displayName': displayName,
       'partnerTheme': partnerTheme,
+      'avatarBase64': ?normalizedAvatar,
       'createdBy': createdBy,
       'createdAt': ts,
       'updatedBy': updatedBy,
@@ -120,12 +127,15 @@ class CoupleMemberModel {
   }
 
   factory CoupleMemberModel.fromFirestore(Map<String, dynamic> data) {
+    final rawAvatar = (data['avatarBase64'] as String?)?.trim();
     return CoupleMemberModel(
       coupleId: data['coupleId'] as String? ?? '',
       userId: data['userId'] as String? ?? '',
       role: data['role'] as String? ?? 'partner',
       displayName: data['displayName'] as String? ?? 'Integrante',
       partnerTheme: data['partnerTheme'] as String? ?? 'blue',
+      avatarBase64:
+          (rawAvatar != null && rawAvatar.isNotEmpty) ? rawAvatar : null,
       createdBy: data['createdBy'] as String? ?? '',
       createdAt: CoupleInvitationModel._parseDate(data['createdAt']),
       updatedBy: data['updatedBy'] as String? ?? '',

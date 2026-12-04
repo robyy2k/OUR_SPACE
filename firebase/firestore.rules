@@ -266,11 +266,23 @@ service cloud.firestore {
       return request.auth.uid == memberId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'routineStatus',
-          'routineUpdatedAt'
+          'routineUpdatedAt',
+          'avatarBase64',
+          'avatarFrameId'
         ])
-        && request.resource.data.routineStatus is string
-        && request.resource.data.routineStatus.size() <= 30
-        && request.resource.data.routineUpdatedAt is timestamp;
+        && (!('routineStatus' in request.resource.data)
+          || (request.resource.data.routineStatus is string
+            && request.resource.data.routineStatus.size() <= 30))
+        && (!('routineUpdatedAt' in request.resource.data)
+          || request.resource.data.routineUpdatedAt is timestamp)
+        && (!('avatarBase64' in request.resource.data)
+          || request.resource.data.avatarBase64 == null
+          || (request.resource.data.avatarBase64 is string
+            && request.resource.data.avatarBase64.size() <= 60000))
+        && (!('avatarFrameId' in request.resource.data)
+          || request.resource.data.avatarFrameId == null
+          || (request.resource.data.avatarFrameId is string
+            && request.resource.data.avatarFrameId.size() <= 40));
     }
 
     function isValidSoundtrackTrack(coupleId, trackId) {
@@ -281,6 +293,7 @@ service cloud.firestore {
           'artist',
           'spotifyUrl',
           'dedicationNote',
+          'aiMeaningSummary',
           'addedByUid',
           'addedByName',
           'createdAt'
@@ -302,6 +315,10 @@ service cloud.firestore {
         && request.resource.data.spotifyUrl.size() <= 500
         && request.resource.data.dedicationNote is string
         && request.resource.data.dedicationNote.size() <= 240
+        && (!('aiMeaningSummary' in request.resource.data)
+          || request.resource.data.aiMeaningSummary == null
+          || (request.resource.data.aiMeaningSummary is string
+            && request.resource.data.aiMeaningSummary.size() <= 600))
         && request.resource.data.addedByUid is string
         && request.resource.data.addedByUid.size() >= 1
         && request.resource.data.addedByUid.size() <= 128
@@ -333,6 +350,7 @@ service cloud.firestore {
           'displayName',
           'email',
           'photoUrl',
+          'avatarBase64',
           'coupleId',
           'partnerTheme',
           'birthDateIso',
@@ -347,6 +365,10 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.email is string
         && request.resource.data.partnerTheme in ['blue', 'pink']
+        && (!('avatarBase64' in request.resource.data)
+          || request.resource.data.avatarBase64 == null
+          || (request.resource.data.avatarBase64 is string
+            && request.resource.data.avatarBase64.size() <= 60000))
         && (!('birthDateIso' in request.resource.data)
           || request.resource.data.birthDateIso == null
           || (request.resource.data.birthDateIso is string
@@ -362,6 +384,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'displayName',
           'photoUrl',
+          'avatarBase64',
           'coupleId',
           'partnerTheme',
           'birthDateIso',
@@ -376,6 +399,10 @@ service cloud.firestore {
         && request.resource.data.displayName.size() >= 2
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.partnerTheme in ['blue', 'pink']
+        && (!('avatarBase64' in request.resource.data)
+          || request.resource.data.avatarBase64 == null
+          || (request.resource.data.avatarBase64 is string
+            && request.resource.data.avatarBase64.size() <= 60000))
         && (!('birthDateIso' in request.resource.data)
           || request.resource.data.birthDateIso == null
           || (request.resource.data.birthDateIso is string
@@ -1709,6 +1736,7 @@ service cloud.firestore {
             'localPhotoOwnerUid',
             'localPhotoSha256',
             'photoBase64',
+            'stampId',
             'createdByName',
             'visibility',
             'ownerUid',
@@ -1754,6 +1782,10 @@ service cloud.firestore {
             || request.resource.data.photoBase64 == null
             || (request.resource.data.photoBase64 is string
               && request.resource.data.photoBase64.size() <= 450000))
+          && (!('stampId' in request.resource.data)
+            || request.resource.data.stampId == null
+            || (request.resource.data.stampId is string
+              && request.resource.data.stampId.size() <= 40))
           && request.resource.data.createdByName.size() <= 80;
 
         allow update: if isCoupleMember(coupleId)
@@ -1806,7 +1838,11 @@ service cloud.firestore {
           && (!('photoBase64' in request.resource.data)
             || request.resource.data.photoBase64 == null
             || (request.resource.data.photoBase64 is string
-              && request.resource.data.photoBase64.size() <= 450000));
+              && request.resource.data.photoBase64.size() <= 450000))
+          && (!('stampId' in request.resource.data)
+            || request.resource.data.stampId == null
+            || (request.resource.data.stampId is string
+              && request.resource.data.stampId.size() <= 40));
 
         allow delete: if isCoupleMember(coupleId)
           && (
@@ -2592,6 +2628,7 @@ service cloud.firestore {
             'customTitle',
             'message',
             'photoBase64',
+            'stampId',
             'senderUid',
             'senderName',
             'recipientUid',
@@ -2620,6 +2657,10 @@ service cloud.firestore {
             || request.resource.data.photoBase64 == null
             || (request.resource.data.photoBase64 is string
               && request.resource.data.photoBase64.size() <= 450000))
+          && (!('stampId' in request.resource.data)
+            || request.resource.data.stampId == null
+            || (request.resource.data.stampId is string
+              && request.resource.data.stampId.size() <= 40))
           && request.resource.data.senderName is string
           && request.resource.data.senderName.size() >= 1
           && request.resource.data.senderName.size() <= 80
@@ -2646,6 +2687,10 @@ service cloud.firestore {
                 || request.resource.data.photoBase64 == null
                 || (request.resource.data.photoBase64 is string
                   && request.resource.data.photoBase64.size() <= 450000))
+              && (!('stampId' in request.resource.data)
+                || request.resource.data.stampId == null
+                || (request.resource.data.stampId is string
+                  && request.resource.data.stampId.size() <= 40))
             )
             ||
             (

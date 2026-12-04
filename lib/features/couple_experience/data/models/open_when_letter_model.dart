@@ -38,6 +38,7 @@ class OpenWhenLetterModel {
     this.customTitle = '',
     required this.message,
     this.photoBase64,
+    this.stampId,
     required this.senderUid,
     required this.senderName,
     required this.recipientUid,
@@ -53,6 +54,7 @@ class OpenWhenLetterModel {
   final String customTitle;
   final String message;
   final String? photoBase64;
+  final String? stampId;
   final String senderUid;
   final String senderName;
   final String recipientUid;
@@ -76,6 +78,8 @@ class OpenWhenLetterModel {
     String? message,
     String? photoBase64,
     bool clearPhotoBase64 = false,
+    String? stampId,
+    bool clearStamp = false,
     bool? isOpened,
     DateTime? openedAt,
     DateTime? updatedAt,
@@ -88,6 +92,7 @@ class OpenWhenLetterModel {
       message: message ?? this.message,
       photoBase64:
           clearPhotoBase64 ? null : (photoBase64 ?? this.photoBase64),
+      stampId: clearStamp ? null : (stampId ?? this.stampId),
       senderUid: senderUid,
       senderName: senderName,
       recipientUid: recipientUid,
@@ -116,6 +121,8 @@ class OpenWhenLetterModel {
       'customTitle': _clampLen(customTitle, 120),
       'message': _clampLen(message, 2500),
       'photoBase64': hasSyncedPhoto ? photoBase64 : null,
+      if (stampId != null && stampId!.trim().isNotEmpty)
+        'stampId': _clampLen(stampId!, 40),
       'senderUid': senderUid,
       'senderName': _clampLen(senderName, 80),
       'recipientUid': recipientUid,
@@ -135,6 +142,7 @@ class OpenWhenLetterModel {
     final createdAt = _parseTs(data['createdAt']) ?? DateTime.now();
     final updatedAt = _parseTs(data['updatedAt']) ?? createdAt;
     final rawPhoto = (data['photoBase64'] as String?)?.trim();
+    final rawStamp = (data['stampId'] as String?)?.trim();
     return OpenWhenLetterModel(
       id: data['id'] as String? ?? docId,
       coupleId: data['coupleId'] as String? ?? '',
@@ -142,6 +150,7 @@ class OpenWhenLetterModel {
       customTitle: data['customTitle'] as String? ?? '',
       message: data['message'] as String? ?? '',
       photoBase64: (rawPhoto != null && rawPhoto.isNotEmpty) ? rawPhoto : null,
+      stampId: (rawStamp != null && rawStamp.isNotEmpty) ? rawStamp : null,
       senderUid: data['senderUid'] as String? ?? '',
       senderName: data['senderName'] as String? ?? 'Seu par',
       recipientUid: data['recipientUid'] as String? ?? '',

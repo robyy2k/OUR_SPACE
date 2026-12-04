@@ -100,6 +100,17 @@ class _PinnedDeviceAuthRepository implements CoupleAuthRepository {
   }
 
   @override
+  Future<UserProfileModel> updateAvatarBase64(String? avatarBase64) async {
+    final current = _localUser;
+    if (current == null) {
+      throw const CoupleSpaceException('Sessão expirada.');
+    }
+    final updated = await _shared.updateAvatarBase64(avatarBase64);
+    setSessionUser(updated);
+    return updated;
+  }
+
+  @override
   Future<void> sendPasswordResetEmail(String email) =>
       _shared.sendPasswordResetEmail(email);
 
