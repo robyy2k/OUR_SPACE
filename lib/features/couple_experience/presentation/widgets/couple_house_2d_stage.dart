@@ -16,6 +16,54 @@ enum ChibiDirection { front, back, left, right }
 /// Poses animadas dos bonequinhos durante a rotina na casa.
 enum ChibiPose { idle, walking, sitting, coffee, reading, waving, hugging }
 
+/// Âncoras (em fração do footprint do móvel) onde o bonequinho deve sentar ou
+/// deitar. A cama de solteiro possui um único slot centralizado; camas de casal
+/// e sofás de 2+ tiles oferecem slots esquerdo/direito para o casal.
+List<Offset> getSeatAnchorOffsets(HouseFurnitureItem furniture) {
+  if (furniture.interaction != FurnitureInteraction.rest) {
+    return const [Offset(0.5, 0.5)];
+  }
+  if (furniture.heightTiles >= 2) {
+    if (furniture.widthTiles >= 2) {
+      // Cama de casal (2×2): um slot sobre cada travesseiro/colchão.
+      return const [Offset(0.27, 0.68), Offset(0.73, 0.68)];
+    }
+    // Cama de solteiro (1×2): um único slot centralizado no colchão.
+    return const [Offset(0.5, 0.74)];
+  }
+  if (furniture.widthTiles >= 2) {
+    // Sofá de 2 tiles: assentos esquerdo e direito.
+    return const [Offset(0.28, 0.62), Offset(0.72, 0.62)];
+  }
+  // Poltrona / assento de 1 tile: slot centralizado.
+  return const [Offset(0.5, 0.62)];
+}
+
+/// Offset fracionário do assento `slotIndex`, limitado ao número de slots.
+Offset getSeatAnchorOffset(
+  HouseFurnitureItem furniture, {
+  int slotIndex = 0,
+}) {
+  final anchors = getSeatAnchorOffsets(furniture);
+  final safeSlot = slotIndex.clamp(0, anchors.length - 1);
+  return anchors[safeSlot];
+}
+
+/// Converte a âncora fracionária do assento em coordenada de tile
+/// (`(col + fração)`, `(row + fração)`), pronta para ser desenhada.
+Offset seatTileCenterFor(
+  HouseFurnitureItem furniture,
+  int anchorX,
+  int anchorY, {
+  int slotIndex = 0,
+}) {
+  final anchor = getSeatAnchorOffset(furniture, slotIndex: slotIndex);
+  return Offset(
+    anchorX + anchor.dx * furniture.widthTiles,
+    anchorY + anchor.dy * furniture.heightTiles,
+  );
+}
+
 /// Cache global do spritesheet `assets/room_sprites/Pixel_Interiors/Interior.png`.
 class InteriorSpriteCache {
   InteriorSpriteCache._();
@@ -116,6 +164,13 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
   ChibiPose _blueGoalPose = ChibiPose.idle;
   ChibiPose _pinkGoalPose = ChibiPose.idle;
 
+  // Assento (cama/sofá) associado a cada bonequinho enquanto descansa.
+  String? _blueSeatItemId;
+  String? _pinkSeatItemId;
+  int _blueSeatSlot = 0;
+  int _pinkSeatSlot = 0;
+  double _pinkPauseTimer = 0.0;
+
   int _walkTick = 0;
   double _animTime = 0.0;
 
@@ -210,6 +265,8 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
     required bool isBlue,
     required (int, int) goalTile,
     ChibiPose arrivalPose = ChibiPose.idle,
+    String? seatItemId,
+    int seatSlot = 0,
   }) {
     final walkable = _currentWalkableGrid();
     final cur = isBlue ? _blueTile : _pinkTile;
@@ -222,9 +279,13 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
     if (isBlue) {
       _bluePath = path;
       _blueGoalPose = arrivalPose;
+      _blueSeatItemId = seatItemId;
+      _blueSeatSlot = seatSlot;
     } else {
       _pinkPath = path;
       _pinkGoalPose = arrivalPose;
+      _pinkSeatItemId = seatItemId;
+      _pinkSeatSlot = seatSlot;
     }
   }
 
@@ -267,6 +328,8 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
       _bluePath = [];
       _bluePose = ChibiPose.hugging;
       _blueDir = ChibiDirection.front;
+      _blueSeatItemId = null;
+      _pinkSeatItemId = null;
       _hugTimer = 3.4;
       _blueBubble = 'Te amo! ❤️';
       _pinkBubble = 'Saudade! 💕';
@@ -353,84 +416,87 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
         ? (diff.dx >= 0 ? ChibiDirection.right : ChibiDirection.left)
         : (diff.dy >= 0 ? ChibiDirection.front : ChibiDirection.back);
 
+    final reached = dist <= stepDist;
+    final nextPos = reached ? target : cur + (diff / dist) * stepDist;
+
+    // Desvio suave com prioridade para o bonequinho azul (usuário): a parceira
+    // pausa quando o próximo passo cruzaria a célula/posição do azul. O timer
+    // evita deadlock caso ele fique parado no caminho por muito tempo.
+    if (!isBlue && _hugTimer <= 0) {
+      final blueNext = _bluePath.isNotEmpty ? _bluePath.first : null;
+      final blueCell = (
+        _blueTile.dx.floor(),
+        _blueTile.dy.floor(),
+      );
+      final wouldCross = blueNext == nextNode || blueCell == nextNode;
+      final tooClose = (nextPos - _blueTile).distance < 0.52;
+      if (wouldCross || tooClose) {
+        _pinkPauseTimer += stepDist / 2.15;
+        if (_pinkPauseTimer < 1.4) {
+          _pinkDir = dir;
+          _pinkPose = ChibiPose.walking;
+          return;
+        }
+      } else {
+        _pinkPauseTimer = 0.0;
+      }
+    }
+
     if (isBlue) {
       _blueDir = dir;
       _bluePose = ChibiPose.walking;
-      if (dist <= stepDist) {
+      if (reached) {
         _blueTile = target;
         _bluePath.removeAt(0);
       } else {
-        _blueTile = cur + (diff / dist) * stepDist;
+        _blueTile = nextPos;
       }
     } else {
       _pinkDir = dir;
       _pinkPose = ChibiPose.walking;
-      if (dist <= stepDist) {
+      if (reached) {
         _pinkTile = target;
         _pinkPath.removeAt(0);
       } else {
-        _pinkTile = cur + (diff / dist) * stepDist;
+        _pinkTile = nextPos;
       }
     }
   }
 
-  void _pickNextAutonomousTargets() {
-    final walkable = _currentWalkableGrid();
-    final equipped = widget.equippedItemIds
-        .map(findHouseItemById)
-        .whereType<HouseFurnitureItem>()
-        .where((i) => !i.isRugItem)
+  /// Escolhe um tile walkable adjacente ao móvel para o assento `slotIndex`,
+  /// evitando tiles já reservados pelo outro bonequinho.
+  (int, int)? _adjacentTileForSeat(
+    List<List<bool>> walkable,
+    HouseFurnitureItem item,
+    int tx,
+    int ty,
+    int slotIndex,
+    Set<(int, int)> used,
+  ) {
+    final adjacent = findAdjacentWalkableTiles(walkable, item, tx, ty)
+        .where((t) => !used.contains(t))
         .toList();
+    if (adjacent.isEmpty) return null;
+    final anchor = seatTileCenterFor(
+      item,
+      tx,
+      ty,
+      slotIndex: slotIndex,
+    );
+    adjacent.sort((a, b) {
+      final da = (Offset(a.$1 + 0.5, a.$2 + 0.5) - anchor).distanceSquared;
+      final db = (Offset(b.$1 + 0.5, b.$2 + 0.5) - anchor).distanceSquared;
+      return da.compareTo(db);
+    });
+    return adjacent.first;
+  }
 
-    if (equipped.isNotEmpty && _rng.nextDouble() < 0.72) {
-      final item = equipped[_rng.nextInt(equipped.length)];
-      final (tx, ty) = widget.houseState.tileForItem(item, level: widget.level);
-      final adj = findAdjacentWalkableTiles(walkable, item, tx, ty);
-      if (adj.isNotEmpty) {
-        final pose = switch (item.interaction) {
-          FurnitureInteraction.rest => ChibiPose.sitting,
-          FurnitureInteraction.coffee => ChibiPose.coffee,
-          FurnitureInteraction.read => ChibiPose.reading,
-          FurnitureInteraction.admire => ChibiPose.waving,
-          FurnitureInteraction.none => ChibiPose.idle,
-        };
-        _routeChibi(isBlue: true, goalTile: adj.first, arrivalPose: pose);
-        _routeChibi(
-          isBlue: false,
-          goalTile: adj.length > 1 ? adj[1] : adj.first,
-          arrivalPose: pose,
-        );
-
-        switch (item.interaction) {
-          case FurnitureInteraction.coffee:
-            _blueBubble = 'Café? ☕';
-            _pinkBubble = 'Sim! 🍰';
-            break;
-          case FurnitureInteraction.read:
-            _blueBubble = 'Lendo 📖';
-            _pinkBubble = null;
-            break;
-          case FurnitureInteraction.admire:
-            _pinkBubble = 'Nossa foto! 🥰';
-            _blueBubble = null;
-            break;
-          case FurnitureInteraction.rest:
-            _blueBubble = 'Descansando 💤';
-            _pinkBubble = null;
-            break;
-          case FurnitureInteraction.none:
-            _blueBubble = null;
-            _pinkBubble = null;
-            break;
-        }
-        return;
-      }
-    }
-
-    // Passeio autônomo incluindo o Hall Superior (forçando subida/descida pela escada!)
-    _blueBubble = null;
-    _pinkBubble = null;
-    const candidateTiles = [
+  /// Reserva um tile de passeio livre, sempre diferente do tile do parceiro.
+  (int, int)? _pickWanderGoal(
+    List<List<bool>> walkable,
+    Set<(int, int)> used,
+  ) {
+    const candidates = [
       (3, 7), // Quarto
       (5, 7), // Perto da passagem
       (8, 2), // Hall Superior esquerda (obriga subir escada!)
@@ -439,19 +505,175 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
       (13, 8), // Sala inferior direita
       (15, 6), // Sala direita
     ];
-    final valid = candidateTiles.where((t) => walkable[t.$2][t.$1]).toList();
-    if (valid.isNotEmpty) {
-      _routeChibi(
-        isBlue: true,
-        goalTile: valid[_rng.nextInt(valid.length)],
-        arrivalPose: ChibiPose.idle,
-      );
-      _routeChibi(
-        isBlue: false,
-        goalTile: valid[_rng.nextInt(valid.length)],
-        arrivalPose: ChibiPose.idle,
-      );
+    var valid = candidates
+        .where((t) => walkable[t.$2][t.$1] && !used.contains(t))
+        .toList();
+    if (valid.isEmpty) {
+      // Fallback: qualquer célula caminhável ainda não reservada.
+      valid = [
+        for (var r = 1; r < kHouseGridRows - 1; r++)
+          for (var c = 1; c < kHouseGridCols - 1; c++)
+            if (walkable[r][c] && !used.contains((c, r))) (c, r),
+      ];
     }
+    if (valid.isEmpty) return null;
+    return valid[_rng.nextInt(valid.length)];
+  }
+
+  void _routeWander({
+    required bool isBlue,
+    required List<List<bool>> walkable,
+    required Set<(int, int)> used,
+  }) {
+    final goal = _pickWanderGoal(walkable, used);
+    if (goal == null) return;
+    used.add(goal);
+    _routeChibi(isBlue: isBlue, goalTile: goal);
+  }
+
+  void _pickNextAutonomousTargets() {
+    final walkable = _currentWalkableGrid();
+    final equipped = widget.equippedItemIds
+        .map(findHouseItemById)
+        .whereType<HouseFurnitureItem>()
+        .where((i) => !i.isRugItem && !i.isWallItem)
+        .toList();
+    final interactive = equipped
+        .where((i) => i.interaction != FurnitureInteraction.none)
+        .toList();
+
+    // Reserva de destino: cada bonequinho escolhe um (col,row) diferente.
+    final used = <(int, int)>{};
+
+    if (interactive.isNotEmpty && _rng.nextDouble() < 0.72) {
+      final item = interactive[_rng.nextInt(interactive.length)];
+      final (tx, ty) = widget.houseState.tileForItem(item, level: widget.level);
+
+      if (item.interaction == FurnitureInteraction.rest) {
+        final seatCount = getSeatAnchorOffsets(item).length;
+        var blueSeated = false;
+        var pinkSeated = false;
+
+        if (seatCount >= 2) {
+          final blueSeat = _adjacentTileForSeat(
+            walkable,
+            item,
+            tx,
+            ty,
+            0,
+            used,
+          );
+          if (blueSeat != null) {
+            used.add(blueSeat);
+            blueSeated = true;
+            _routeChibi(
+              isBlue: true,
+              goalTile: blueSeat,
+              arrivalPose: ChibiPose.sitting,
+              seatItemId: item.id,
+              seatSlot: 0,
+            );
+          }
+          final pinkSeat = _adjacentTileForSeat(
+            walkable,
+            item,
+            tx,
+            ty,
+            1,
+            used,
+          );
+          if (pinkSeat != null) {
+            used.add(pinkSeat);
+            pinkSeated = true;
+            _routeChibi(
+              isBlue: false,
+              goalTile: pinkSeat,
+              arrivalPose: ChibiPose.sitting,
+              seatItemId: item.id,
+              seatSlot: 1,
+            );
+          }
+        } else {
+          // Cama de solteiro/poltrona: apenas um slot centralizado.
+          final seat = _adjacentTileForSeat(walkable, item, tx, ty, 0, used);
+          if (seat != null) {
+            used.add(seat);
+            final blueSits = _rng.nextBool();
+            blueSeated = blueSits;
+            pinkSeated = !blueSits;
+            _routeChibi(
+              isBlue: blueSits,
+              goalTile: seat,
+              arrivalPose: ChibiPose.sitting,
+              seatItemId: item.id,
+              seatSlot: 0,
+            );
+          }
+        }
+
+        _blueBubble = blueSeated ? 'Descansando 💤' : null;
+        _pinkBubble = pinkSeated ? 'Descansando 💤' : null;
+
+        // Quem não conseguiu assento continua passeando, sem sobrepor o outro.
+        if (!blueSeated) {
+          _routeWander(isBlue: true, walkable: walkable, used: used);
+        }
+        if (!pinkSeated) {
+          _routeWander(isBlue: false, walkable: walkable, used: used);
+        }
+        return;
+      }
+
+      final pose = switch (item.interaction) {
+        FurnitureInteraction.rest => ChibiPose.sitting,
+        FurnitureInteraction.coffee => ChibiPose.coffee,
+        FurnitureInteraction.read => ChibiPose.reading,
+        FurnitureInteraction.admire => ChibiPose.waving,
+        FurnitureInteraction.none => ChibiPose.idle,
+      };
+      final blueGoal = _adjacentTileForSeat(walkable, item, tx, ty, 0, used);
+      if (blueGoal != null) {
+        used.add(blueGoal);
+        _routeChibi(isBlue: true, goalTile: blueGoal, arrivalPose: pose);
+      }
+      final pinkGoal = _adjacentTileForSeat(walkable, item, tx, ty, 0, used);
+      if (pinkGoal != null) {
+        used.add(pinkGoal);
+        _routeChibi(isBlue: false, goalTile: pinkGoal, arrivalPose: pose);
+      } else {
+        _routeWander(isBlue: false, walkable: walkable, used: used);
+      }
+
+      switch (item.interaction) {
+        case FurnitureInteraction.coffee:
+          _blueBubble = 'Café? ☕';
+          _pinkBubble = 'Sim! 🍰';
+          break;
+        case FurnitureInteraction.read:
+          _blueBubble = 'Lendo 📖';
+          _pinkBubble = null;
+          break;
+        case FurnitureInteraction.admire:
+          _pinkBubble = 'Nossa foto! 🥰';
+          _blueBubble = null;
+          break;
+        case FurnitureInteraction.rest:
+          _blueBubble = 'Descansando 💤';
+          _pinkBubble = null;
+          break;
+        case FurnitureInteraction.none:
+          _blueBubble = null;
+          _pinkBubble = null;
+          break;
+      }
+      return;
+    }
+
+    // Passeio autônomo incluindo o Hall Superior (forçando subida/descida pela escada!)
+    _blueBubble = null;
+    _pinkBubble = null;
+    _routeWander(isBlue: true, walkable: walkable, used: used);
+    _routeWander(isBlue: false, walkable: walkable, used: used);
   }
 
   Rect _computeBoardRect(double w, double h) {
@@ -719,6 +941,10 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                     pinkDir: _pinkDir,
                     bluePose: _bluePose,
                     pinkPose: _pinkPose,
+                    blueSeatItemId: _blueSeatItemId,
+                    pinkSeatItemId: _pinkSeatItemId,
+                    blueSeatSlot: _blueSeatSlot,
+                    pinkSeatSlot: _pinkSeatSlot,
                     walkFrame: (_walkTick ~/ 8) % 4,
                     blueCharacter: widget.blueCharacter,
                     pinkCharacter: widget.pinkCharacter,
@@ -1053,6 +1279,10 @@ class _CoupleHouse2DPainter extends CustomPainter {
     required this.pinkDir,
     required this.bluePose,
     required this.pinkPose,
+    required this.blueSeatItemId,
+    required this.pinkSeatItemId,
+    required this.blueSeatSlot,
+    required this.pinkSeatSlot,
     required this.walkFrame,
     required this.blueCharacter,
     required this.pinkCharacter,
@@ -1082,6 +1312,10 @@ class _CoupleHouse2DPainter extends CustomPainter {
   final ChibiDirection pinkDir;
   final ChibiPose bluePose;
   final ChibiPose pinkPose;
+  final String? blueSeatItemId;
+  final String? pinkSeatItemId;
+  final int blueSeatSlot;
+  final int pinkSeatSlot;
   final int walkFrame;
   final CharacterConfig blueCharacter;
   final CharacterConfig pinkCharacter;
@@ -1097,6 +1331,48 @@ class _CoupleHouse2DPainter extends CustomPainter {
 
   Offset _tileCenter(double tx, double ty, double tw, double th) =>
       Offset(board.left + tx * tw, board.top + ty * th);
+
+  /// Centro visual do bonequinho. Enquanto descansa (`sitting`), usa a âncora
+  /// exata do colchão/assento do móvel; caso contrário, fica sobre o tile.
+  Offset _chibiCenterFor({
+    required Offset tilePos,
+    required ChibiPose pose,
+    required String? seatItemId,
+    required int seatSlot,
+    required double tw,
+    required double th,
+    required List<List<HouseTileType>> map,
+  }) {
+    if (seatItemId != null && pose == ChibiPose.sitting) {
+      final seatItem = findHouseItemById(seatItemId);
+      if (seatItem != null) {
+        final (tx, ty) = houseState.tileForItem(seatItem, level: level);
+        final seat = seatTileCenterFor(seatItem, tx, ty, slotIndex: seatSlot);
+        return Offset(board.left + seat.dx * tw, board.top + seat.dy * th);
+      }
+    }
+    return _tileCenter(tilePos.dx, tilePos.dy, tw, th) +
+        Offset(0, _stairStepOffsetY(tilePos, map));
+  }
+
+  /// Garante que o bonequinho sentado seja desenhado DEPOIS do móvel, para
+  /// não ser coberto pelo sprite da cama/sofá no teste de profundidade.
+  double _chibiBottomY({
+    required Offset center,
+    required ChibiPose pose,
+    required String? seatItemId,
+    required double th,
+    required double bias,
+  }) {
+    if (seatItemId != null && pose == ChibiPose.sitting) {
+      final seatItem = findHouseItemById(seatItemId);
+      if (seatItem != null) {
+        final (_, ty) = houseState.tileForItem(seatItem, level: level);
+        return board.top + (ty + seatItem.heightTiles) * th + bias;
+      }
+    }
+    return center.dy + 4;
+  }
 
   /// Deslocamento vertical suave ao subir/descer a escada central (`rows 3..4, cols 9..10`).
   double _stairStepOffsetY(Offset tilePos, List<List<HouseTileType>> map) {
@@ -1185,11 +1461,56 @@ class _CoupleHouse2DPainter extends CustomPainter {
       );
     }
 
-    final blueCenter = _tileCenter(blueTile.dx, blueTile.dy, tw, th) +
-        Offset(0, _stairStepOffsetY(blueTile, map));
+    var blueCenter = _chibiCenterFor(
+      tilePos: blueTile,
+      pose: bluePose,
+      seatItemId: blueSeatItemId,
+      seatSlot: blueSeatSlot,
+      tw: tw,
+      th: th,
+      map: map,
+    );
+    var pinkCenter = _chibiCenterFor(
+      tilePos: pinkTile,
+      pose: pinkPose,
+      seatItemId: pinkSeatItemId,
+      seatSlot: pinkSeatSlot,
+      tw: tw,
+      th: th,
+      map: map,
+    );
+
+    // Repulsão suave: se os dois cruzarem na mesma célula, empurra os centros
+    // visuais para lados opostos para nunca desenhar um bonequinho por cima do outro.
+    if (!hugging) {
+      final blueSeated = blueSeatItemId != null && bluePose == ChibiPose.sitting;
+      final pinkSeated = pinkSeatItemId != null && pinkPose == ChibiPose.sitting;
+      final delta = pinkCenter - blueCenter;
+      final dist = delta.distance;
+      final minDist = math.min(tw, th) * 0.62;
+      if (dist > 0.01 && dist < minDist) {
+        final normal = delta / dist;
+        if (blueSeated && !pinkSeated) {
+          pinkCenter = blueCenter + normal * minDist;
+        } else if (pinkSeated && !blueSeated) {
+          blueCenter = pinkCenter - normal * minDist;
+        } else {
+          final push = (minDist - dist) * 0.5;
+          blueCenter -= normal * push;
+          pinkCenter += normal * push;
+        }
+      }
+    }
+
     renderables.add(
       _YRenderable(
-        bottomY: blueCenter.dy + 4,
+        bottomY: _chibiBottomY(
+          center: blueCenter,
+          pose: bluePose,
+          seatItemId: blueSeatItemId,
+          th: th,
+          bias: 0.2,
+        ),
         draw: () => PixelChibiPainter.drawChibi(
           canvas,
           center: blueCenter,
@@ -1203,11 +1524,15 @@ class _CoupleHouse2DPainter extends CustomPainter {
       ),
     );
 
-    final pinkCenter = _tileCenter(pinkTile.dx, pinkTile.dy, tw, th) +
-        Offset(0, _stairStepOffsetY(pinkTile, map));
     renderables.add(
       _YRenderable(
-        bottomY: pinkCenter.dy + 4,
+        bottomY: _chibiBottomY(
+          center: pinkCenter,
+          pose: pinkPose,
+          seatItemId: pinkSeatItemId,
+          th: th,
+          bias: 0.3,
+        ),
         draw: () => PixelChibiPainter.drawChibi(
           canvas,
           center: pinkCenter,

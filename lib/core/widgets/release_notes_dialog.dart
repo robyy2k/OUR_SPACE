@@ -45,7 +45,7 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                             ),
                           ),
                           Text(
-                            'Versão 2.0.0',
+                            'Versão 2.0.4',
                             style: TextStyle(
                               color: accentPink,
                               fontSize: 12,
@@ -62,6 +62,13 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                   child: SingleChildScrollView(
                     child: Column(
                       children: [
+                        const _ReleaseItemRow(
+                          emoji: '🛏️',
+                          title: 'Bonequinhos Aconchegados na Cama & Sofá',
+                          description:
+                              'Agora os bonequinhos sentam exatamente sobre o colchão/assento, cada um no seu espaço, sem sobrepor o parceiro e sem travar no caminho!',
+                          accent: AppColors.christmasEmerald,
+                        ),
                         const _ReleaseItemRow(
                           emoji: '🏡',
                           title: 'Nova Casa 2D em Pixel Art',
