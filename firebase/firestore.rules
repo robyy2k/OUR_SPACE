@@ -262,14 +262,8 @@ service cloud.firestore {
           || request.resource.data.isCustom is bool);
     }
 
-    function isValidCoupleMemberRoutineUpdate(memberId) {
+    function isValidCoupleMemberFields(memberId) {
       return request.auth.uid == memberId
-        && (!('coupleId' in resource.data)
-          || request.resource.data.coupleId == resource.data.coupleId)
-        && (!('userId' in resource.data)
-          || request.resource.data.userId == resource.data.userId)
-        && (!('role' in resource.data)
-          || request.resource.data.role == resource.data.role)
         && (!('routineStatus' in request.resource.data)
           || (request.resource.data.routineStatus is string
             && request.resource.data.routineStatus.size() <= 30))
@@ -287,10 +281,57 @@ service cloud.firestore {
           || request.resource.data.avatarFrame == null
           || (request.resource.data.avatarFrame is string
             && request.resource.data.avatarFrame.size() <= 40))
+        && (!('characterConfig' in request.resource.data)
+          || request.resource.data.characterConfig == null
+          || (request.resource.data.characterConfig is map
+            && request.resource.data.characterConfig.size() <= 16))
         && (!('updatedBy' in request.resource.data)
           || request.resource.data.updatedBy == request.auth.uid)
         && (!('updatedAt' in request.resource.data)
           || request.resource.data.updatedAt is timestamp);
+    }
+
+    function isValidCoupleMemberCreate(coupleId, memberId) {
+      return isValidCoupleMemberFields(memberId)
+        && request.resource.data.keys().hasOnly([
+          'coupleId',
+          'userId',
+          'role',
+          'routineStatus',
+          'routineUpdatedAt',
+          'avatarBase64',
+          'avatarFrameId',
+          'avatarFrame',
+          'characterConfig',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && (!('coupleId' in request.resource.data)
+          || request.resource.data.coupleId == coupleId)
+        && (!('userId' in request.resource.data)
+          || request.resource.data.userId == memberId)
+        && (!('role' in request.resource.data)
+          || request.resource.data.role in ['creator', 'partner']);
+    }
+
+    function isValidCoupleMemberRoutineUpdate(memberId) {
+      return isValidCoupleMemberFields(memberId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'routineStatus',
+          'routineUpdatedAt',
+          'avatarBase64',
+          'avatarFrameId',
+          'avatarFrame',
+          'characterConfig',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && (!('coupleId' in resource.data)
+          || request.resource.data.coupleId == resource.data.coupleId)
+        && (!('userId' in resource.data)
+          || request.resource.data.userId == resource.data.userId)
+        && (!('role' in resource.data)
+          || request.resource.data.role == resource.data.role);
     }
 
     function isValidSoundtrackTrack(coupleId, trackId) {
@@ -408,6 +449,7 @@ service cloud.firestore {
           'coupleId',
           'partnerTheme',
           'birthDateIso',
+          'characterConfig',
           'createdBy',
           'createdAt',
           'updatedBy',
@@ -427,6 +469,10 @@ service cloud.firestore {
           || request.resource.data.birthDateIso == null
           || (request.resource.data.birthDateIso is string
             && request.resource.data.birthDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('characterConfig' in request.resource.data)
+          || request.resource.data.characterConfig == null
+          || (request.resource.data.characterConfig is map
+            && request.resource.data.characterConfig.size() <= 16))
         && (
           request.resource.data.coupleId == null ||
           isCoupleMemberAfter(request.resource.data.coupleId)
@@ -434,6 +480,21 @@ service cloud.firestore {
 
       allow update: if isSignedIn()
         && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'photoUrl',
+          'avatarBase64',
+          'avatarFrameId',
+          'avatarFrame',
+          'coupleId',
+          'partnerTheme',
+          'birthDateIso',
+          'characterConfig',
+          'fcmToken',
+          'fcmUpdatedAt',
+          'updatedBy',
+          'updatedAt'
+        ])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
         && (!('displayName' in request.resource.data)
@@ -458,6 +519,10 @@ service cloud.firestore {
           || request.resource.data.birthDateIso == null
           || (request.resource.data.birthDateIso is string
             && request.resource.data.birthDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('characterConfig' in request.resource.data)
+          || request.resource.data.characterConfig == null
+          || (request.resource.data.characterConfig is map
+            && request.resource.data.characterConfig.size() <= 16))
         && (!('fcmToken' in request.resource.data)
           || request.resource.data.fcmToken == null
           || (request.resource.data.fcmToken is string
@@ -2922,10 +2987,13 @@ service cloud.firestore {
       match /members/{memberId} {
         allow get, list: if isCoupleMember(coupleId);
 
-        allow create, delete: if false;
+        allow create: if isCoupleMember(coupleId)
+          && isValidCoupleMemberCreate(coupleId, memberId);
 
         allow update: if isCoupleMember(coupleId)
           && isValidCoupleMemberRoutineUpdate(memberId);
+
+        allow delete: if false;
       }
 
       // =======================================================================

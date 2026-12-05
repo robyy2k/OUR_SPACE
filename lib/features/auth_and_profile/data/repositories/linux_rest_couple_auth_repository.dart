@@ -208,6 +208,51 @@ class LinuxRestCoupleAuthRepository implements CoupleAuthRepository {
   }
 
   @override
+  Future<UserProfileModel> updateCharacterConfig(
+    Map<String, dynamic> characterConfig,
+  ) async {
+    final current = _cachedProfile;
+    if (current == null) throw StateError('Usuário não autenticado.');
+    final now = DateTime.now();
+    final updated = UserProfileModel(
+      uid: current.uid,
+      displayName: current.displayName,
+      email: current.email,
+      photoUrl: current.photoUrl,
+      avatarBase64: current.avatarBase64,
+      characterConfig: Map<String, dynamic>.from(characterConfig),
+      partnerTheme: current.partnerTheme,
+      coupleId: current.coupleId,
+      birthDateIso: current.birthDateIso,
+      createdBy: current.createdBy,
+      createdAt: current.createdAt,
+      updatedBy: current.uid,
+      updatedAt: now,
+    );
+    await _db.setDocument(
+      'users/${current.uid}',
+      {
+        'characterConfig': characterConfig,
+        'updatedBy': current.uid,
+        'updatedAt': now,
+      },
+      updateMaskFields: const ['characterConfig', 'updatedBy', 'updatedAt'],
+    );
+    if (current.coupleId != null) {
+      try {
+        await _db.setDocument(
+          'couples/${current.coupleId!}/members/${current.uid}',
+          {'characterConfig': characterConfig},
+          updateMaskFields: const ['characterConfig'],
+        );
+      } catch (_) {}
+    }
+    _cachedProfile = updated;
+    _profileController.add(updated);
+    return updated;
+  }
+
+  @override
   Future<CoupleSpaceModel> createCoupleSpace({
     required String spaceName,
     String? nextJointDayOff,

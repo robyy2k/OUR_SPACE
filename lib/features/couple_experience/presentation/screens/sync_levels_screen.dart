@@ -4,11 +4,12 @@ import '../../../../core/models/couple_preview_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
 import '../../../../core/widgets/couple_avatar_widget.dart';
-import '../../data/models/couple_tree_model.dart';
-import '../widgets/couple_cozy_room_stage.dart';
+import '../../data/models/couple_house_model.dart';
+import '../widgets/couple_avatar_editor_sheet.dart';
+import '../widgets/couple_house_2d_stage.dart';
 
-/// Tela de Níveis de Sintonia, Cantinho Isométrico 2.5D do Casal (estilo Pocket Love)
-/// e Loja Progressiva com 57 móveis e decorações em 8 slots + prévia ao vivo.
+/// Tela de Níveis de Sintonia, Casa 2D Top-Down em Pixel Art com Bonequinhos Vivos
+/// e Loja de Móveis com Animação de Entrega (`DeliveryUnboxingAnimation`).
 class SyncLevelsScreen extends StatefulWidget {
   const SyncLevelsScreen({
     super.key,
@@ -22,29 +23,30 @@ class SyncLevelsScreen extends StatefulWidget {
 }
 
 class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
-  TreeStoreCategory _selectedCategory = TreeStoreCategory.wall;
+  HouseFurnitureCategory _selectedCategory =
+      HouseFurnitureCategory.bedsAndSofas;
   bool _christmasOnly = false;
   String? _previewItemId;
+  String? _newlyPurchasedItemId;
+  int _purchaseCounter = 0;
 
   List<String> _effectiveEquippedWithPreview(List<String> base) {
     final pid = _previewItemId;
     if (pid == null) return base;
-    final previewItem = findTreeItemById(pid);
+    final previewItem = findHouseItemById(pid);
     if (previewItem == null) return base;
     final next = List<String>.from(base);
-    if (previewItem.slot.singleSelect) {
-      next.removeWhere((id) => findTreeItemById(id)?.slot == previewItem.slot);
-    }
-    if (!next.contains(previewItem.id)) {
-      next.add(previewItem.id);
-    }
+    next.removeWhere(
+      (id) => findHouseItemById(id)?.category == previewItem.category,
+    );
+    next.add(previewItem.id);
     return next;
   }
 
-  Future<void> _handleBuyOrEquip(CoupleTreeItem item) async {
+  Future<void> _handleBuyOrEquip(HouseFurnitureItem item) async {
     final exp = widget.controller.coupleExperienceController;
     final level = exp.syncLevel;
-    final tree = exp.treeCustomization;
+    final house = exp.treeCustomization;
     final actorUid = widget.controller.activeViewer.uid;
 
     if (level.level < item.minLevel) {
@@ -58,7 +60,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
       return;
     }
 
-    if (tree.isUnlocked(item.id)) {
+    if (house.isUnlocked(item.id)) {
       await exp.toggleEquipTreeItem(item, actorUid: actorUid);
       if (mounted) setState(() => _previewItemId = null);
       return;
@@ -78,10 +80,14 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
 
     final ok = await exp.buyTreeItem(item, actorUid: actorUid);
     if (ok && mounted) {
-      setState(() => _previewItemId = null);
+      setState(() {
+        _previewItemId = null;
+        _newlyPurchasedItemId = item.id;
+        _purchaseCounter++;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${item.name} comprado e equipado no cantinho!'),
+          content: Text('${item.name} entregue e instalado na casa!'),
         ),
       );
     }
@@ -92,28 +98,29 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(
-        title: const Text('Níveis & Cantinho do Casal'),
+        title: const Text('Níveis & Nossa Casa'),
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([
+          widget.controller,
           widget.controller.coupleExperienceController,
           AppThemeController.instance,
         ]),
         builder: (context, _) {
           final exp = widget.controller.coupleExperienceController;
           final level = exp.syncLevel;
-          final tree = exp.treeCustomization;
+          final house = exp.treeCustomization;
           final available = exp.availableSyncPoints;
           final themeCtrl = AppThemeController.instance;
           final accentBlue = AppColors.accentBlueOf(context);
           final accentPink = AppColors.accentPinkOf(context);
 
           final previewItem =
-              _previewItemId != null ? findTreeItemById(_previewItemId!) : null;
+              _previewItemId != null ? findHouseItemById(_previewItemId!) : null;
           final stageEquipped =
-              _effectiveEquippedWithPreview(tree.equippedItemIds);
+              _effectiveEquippedWithPreview(house.equippedItemIds);
 
-          final categoryItems = kCoupleTreeCatalog.where((i) {
+          final categoryItems = kCoupleHouseCatalog.where((i) {
             if (_christmasOnly && !i.isChristmasItem) return false;
             return _christmasOnly ? true : i.category == _selectedCategory;
           }).toList();
@@ -252,22 +259,28 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // 2. Cantinho Isométrico 2.5D do Casal (8 Slots Interativos & 57 Itens)
-              CoupleCozyRoomStage(
+              // 2. Casa 2D Top-Down em Pixel Art com Bonequinhos Vivos
+              CoupleHouse2DStage(
                 level: level.level,
                 equippedItemIds: stageEquipped,
-                selectedCategory: _selectedCategory,
-                onSlotSelected: (cat) {
-                  setState(() {
-                    _christmasOnly = false;
-                    _selectedCategory = cat;
-                  });
-                },
                 blueName: blue.displayName,
                 pinkName: pink.displayName,
+                blueCharacter: blue.characterConfig ??
+                    const CharacterConfig(outfitColorIndex: 0),
+                pinkCharacter: pink.characterConfig ??
+                    const CharacterConfig(
+                      hairStyleIndex: 1,
+                      outfitStyleIndex: 1,
+                      outfitColorIndex: 1,
+                    ),
                 blueAvatarBase64: blue.avatarBase64,
                 pinkAvatarBase64: pink.avatarBase64,
-                avatarFrameId: themeCtrl.avatarFrameId,
+                newlyPurchasedItemId: _newlyPurchasedItemId,
+                purchaseCounter: _purchaseCounter,
+                onOpenCharacterEditor: () => showCoupleAvatarEditorSheet(
+                  context,
+                  controller: widget.controller,
+                ),
               ),
 
               if (previewItem != null) ...[
@@ -302,7 +315,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                       TextButton(
                         onPressed: () => _handleBuyOrEquip(previewItem),
                         child: Text(
-                          tree.isUnlocked(previewItem.id)
+                          house.isUnlocked(previewItem.id)
                               ? 'Equipar'
                               : 'Comprar (${previewItem.cost} pts)',
                         ),
@@ -317,12 +330,12 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ],
               const SizedBox(height: 14),
 
-              // 3. Loja & Estúdio do Cantinho (57 itens em 8 slots)
+              // 3. Loja de Móveis & Decorações Pixel Art
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      'Loja do Cantinho (${kCoupleTreeCatalog.length} itens)',
+                      'Loja da Casa (${kCoupleHouseCatalog.length} móveis)',
                       style: TextStyle(
                         color: AppColors.textPrimaryOf(context),
                         fontSize: 15,
@@ -346,10 +359,10 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                   height: 38,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: TreeStoreCategory.values.length,
+                    itemCount: HouseFurnitureCategory.values.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (ctx, idx) {
-                      final cat = TreeStoreCategory.values[idx];
+                      final cat = HouseFurnitureCategory.values[idx];
                       final selected = _selectedCategory == cat;
                       return ChoiceChip(
                         label: Text(
@@ -368,13 +381,13 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ],
 
               ...categoryItems.map((item) {
-                final unlocked = tree.isUnlocked(item.id);
-                final equipped = tree.isEquipped(item.id);
+                final unlocked = house.isUnlocked(item.id);
+                final equipped = house.isEquipped(item.id);
                 final levelLocked = level.level < item.minLevel;
                 final isPreviewing = _previewItemId == item.id;
 
                 return Container(
-                  key: ValueKey('tree_item_${item.id}'),
+                  key: ValueKey('house_item_${item.id}'),
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
@@ -398,7 +411,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                     },
                     child: Row(
                       children: [
-                        CoupleRoomItemThumbnail(item: item, size: 44),
+                        HouseItemThumbnail(item: item, size: 46),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -446,7 +459,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                                     ? 'Desbloqueia no Nível ${item.minLevel} • ${item.cost} pts'
                                     : unlocked
                                         ? (equipped
-                                            ? 'Equipado no cantinho'
+                                            ? 'Instalado na casa'
                                             : 'Comprado • Toque para prévia ou equipar')
                                         : 'Nível ${item.minLevel}+ • ${item.cost} pts (toque p/ prévia)',
                                 style: TextStyle(
@@ -523,28 +536,28 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                 icon: Icons.favorite_rounded,
                 title: 'Nível 1 • Faísca (0–49 pts)',
                 description:
-                    'Estúdio Inicial no Cantinho do Casal, Toque Fantasma Batida de Coração e primeiros móveis/itens natalinos.',
+                    'Quarto Aconchegante Inicial na Casa 2D, Toque Fantasma Batida de Coração e primeiros móveis.',
                 unlocked: true,
               ),
               _RewardLevelCard(
                 icon: Icons.bolt_rounded,
                 title: 'Nível 2 • Conexão (50–99 pts)',
                 description:
-                    'Sala & Café no Cantinho, Molduras Luminosas de Avatar e Toque Fantasma SOS Saudade.',
+                    'Expande para Quarto + Sala de Estar & Café, Molduras Luminosas de Avatar e SOS Saudade.',
                 unlocked: level.level >= 2,
               ),
               _RewardLevelCard(
                 icon: Icons.auto_awesome_rounded,
                 title: 'Nível 3 • Cumplicidade (100–199 pts)',
                 description:
-                    'Duplex Panorâmico com luzes no Cantinho, Selos especiais de Memórias & Cartinhas e Beijo Triplo.',
+                    'Casa Ampliada com Biblioteca, Selos especiais de Memórias & Cartinhas e Beijo Triplo.',
                 unlocked: level.level >= 3,
               ),
               _RewardLevelCard(
                 icon: Icons.nights_stay_rounded,
                 title: 'Nível 4 • Sintonia Máxima (200+ pts)',
                 description:
-                    'Cobertura dos Sonhos no Cantinho, Lareira/Aurora e Tema Secreto Aurora Boreal.',
+                    'Casa Completa dos Sonhos com Varanda/Jardim de Inverno e Tema Secreto Aurora Boreal.',
                 unlocked: level.level >= 4,
               ),
 

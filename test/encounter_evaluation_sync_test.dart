@@ -83,6 +83,13 @@ class _PinnedDeviceAuthRepository implements CoupleAuthRepository {
   }
 
   @override
+  Future<UserProfileModel> updateCharacterConfig(
+    Map<String, dynamic> characterConfig,
+  ) async {
+    return _shared.updateCharacterConfig(characterConfig);
+  }
+
+  @override
   Future<UserProfileModel> updateProfile({
     required String displayName,
     required String partnerTheme,

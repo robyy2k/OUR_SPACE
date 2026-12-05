@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/models/visibility_scope.dart';
 import '../../../../core/services/linux_firestore_rest_client.dart';
 import '../../../../core/utils/platform_runtime.dart';
-import '../models/couple_tree_model.dart';
+import '../models/couple_house_model.dart';
 import '../models/daily_question_model.dart';
 import '../models/daily_vibe_model.dart';
 import '../models/flash_challenge_model.dart';
@@ -988,20 +988,20 @@ class CoupleExperienceRepository {
   }
 
   // =========================================================================
-  // ÁRVORE DO CASAL & ECONOMIA DE PONTOS (/couples/{coupleId}/tree_customization)
+  // CASA 2D DO CASAL & ECONOMIA DE PONTOS (/couples/{coupleId}/tree_customization)
   // =========================================================================
 
-  Stream<CoupleTreeCustomizationModel> watchTreeCustomization(String coupleId) {
+  Stream<CoupleHouseStateModel> watchTreeCustomization(String coupleId) {
     if (isLinuxDesktopRuntime) {
       return LinuxFirestoreRestClient.instance
           .watchCollection('couples/$coupleId/tree_customization')
           .map((docs) {
-        if (docs.isEmpty) return CoupleTreeCustomizationModel.defaults();
+        if (docs.isEmpty) return CoupleHouseStateModel.defaults();
         final mainDoc = docs.firstWhere(
           (d) => d['id'] == 'main',
           orElse: () => docs.first,
         );
-        return CoupleTreeCustomizationModel.fromFirestore(mainDoc);
+        return CoupleHouseStateModel.fromFirestore(mainDoc);
       });
     }
     return _db
@@ -1013,15 +1013,15 @@ class CoupleExperienceRepository {
         .map((snap) {
       final data = snap.data();
       if (!snap.exists || data == null) {
-        return CoupleTreeCustomizationModel.defaults();
+        return CoupleHouseStateModel.defaults();
       }
-      return CoupleTreeCustomizationModel.fromFirestore(data);
+      return CoupleHouseStateModel.fromFirestore(data);
     });
   }
 
   Future<void> saveTreeCustomization({
     required String coupleId,
-    required CoupleTreeCustomizationModel tree,
+    required CoupleHouseStateModel tree,
     int? syncPoints,
     int? availableSyncPoints,
   }) async {

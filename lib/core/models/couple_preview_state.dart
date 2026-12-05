@@ -9,6 +9,7 @@ import '../../features/auth_and_profile/data/repositories/couple_auth_repository
 import '../../features/communication/data/models/in_app_notification_model.dart';
 import '../../features/communication/presentation/controllers/communication_controller.dart';
 import '../../features/couple_experience/data/models/couple_activity_model.dart';
+import '../../features/couple_experience/data/models/couple_house_model.dart';
 import '../../features/couple_experience/data/models/couple_memory_model.dart';
 import '../../features/couple_experience/data/models/shared_list_model.dart';
 import '../../features/couple_experience/data/models/wishlist_model.dart';
@@ -80,6 +81,7 @@ class PartnerProfile {
     required this.initials,
     required this.isBlueTheme,
     this.avatarBase64,
+    this.characterConfig,
   });
 
   final String uid;
@@ -88,6 +90,7 @@ class PartnerProfile {
   final String initials;
   final bool isBlueTheme;
   final String? avatarBase64;
+  final CharacterConfig? characterConfig;
 }
 
 /// Item financeiro de resumo compatível com o Dashboard e módulos gerais.
@@ -999,6 +1002,14 @@ class CoupleWorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Atualiza a configuração do bonequinho pixel art (`characterConfig`) do usuário logado.
+  Future<void> updateMyCharacterConfig(CharacterConfig config) async {
+    if (!isAuthenticated) return;
+    final updated = await _repository.updateCharacterConfig(config.toMap());
+    _currentUser = updated;
+    notifyListeners();
+  }
+
   void _syncOurAiSession() {
     final resolvedCoupleId = isAuthenticated
         ? (_coupleSpace?.coupleId ?? _currentUser?.coupleId)
@@ -1515,6 +1526,12 @@ class CoupleWorkspaceController extends ChangeNotifier {
                 : (_partnerUserProfile?.uid == member.userId
                     ? _partnerUserProfile?.avatarBase64
                     : null));
+    final Map<String, dynamic>? resolvedCharMap = member.characterConfig ??
+        (member.userId == _currentUser?.uid
+            ? _currentUser?.characterConfig
+            : (_partnerUserProfile?.uid == member.userId
+                ? _partnerUserProfile?.characterConfig
+                : null));
     return PartnerProfile(
       uid: member.userId,
       displayName: member.displayName,
@@ -1524,6 +1541,9 @@ class CoupleWorkspaceController extends ChangeNotifier {
       initials: initials,
       isBlueTheme: isBlueTheme,
       avatarBase64: resolvedAvatar,
+      characterConfig: resolvedCharMap != null
+          ? CharacterConfig.fromMap(resolvedCharMap)
+          : null,
     );
   }
 

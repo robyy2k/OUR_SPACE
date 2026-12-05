@@ -8,6 +8,7 @@ class UserProfileModel {
     required this.email,
     this.photoUrl,
     this.avatarBase64,
+    this.characterConfig,
     this.coupleId,
     required this.partnerTheme,
     this.birthDateIso,
@@ -22,6 +23,7 @@ class UserProfileModel {
   final String email;
   final String? photoUrl;
   final String? avatarBase64;
+  final Map<String, dynamic>? characterConfig;
   final String? coupleId;
   final String partnerTheme; // 'blue' ou 'pink'
 
@@ -60,6 +62,7 @@ class UserProfileModel {
       'email': email,
       'photoUrl': photoUrl,
       'avatarBase64': ?normalizedAvatar,
+      if (characterConfig != null) 'characterConfig': characterConfig,
       'coupleId': coupleId,
       'partnerTheme': partnerTheme,
       'birthDateIso': ?normalizedBirth,
@@ -80,6 +83,9 @@ class UserProfileModel {
       photoUrl: data['photoUrl'] as String?,
       avatarBase64:
           (rawAvatar != null && rawAvatar.isNotEmpty) ? rawAvatar : null,
+      characterConfig: data['characterConfig'] is Map
+          ? Map<String, dynamic>.from(data['characterConfig'] as Map)
+          : null,
       coupleId: data['coupleId'] as String?,
       partnerTheme: data['partnerTheme'] as String? ?? 'blue',
       birthDateIso: (rawBirth != null && rawBirth.isNotEmpty) ? rawBirth : null,

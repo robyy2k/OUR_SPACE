@@ -202,7 +202,7 @@ void main() {
   );
 
   testWidgets(
-    '7. Modal de Nota de Atualização (v1.5.0) exibe novidades e persiste release_notes_seen_v1_5_0',
+    '7. Modal de Nota de Atualização (v2.0.0) exibe novidades e persiste release_notes_seen_v2_0_0',
     (tester) async {
       AppThemeController.instance.resetToDefault(clearStorage: true);
       expect(AppThemeController.instance.hasSeenReleaseNotes, isFalse);
@@ -226,8 +226,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Novidades do OUR SPACE'), findsOneWidget);
-      expect(find.text('Versão 1.5.0'), findsOneWidget);
-      expect(find.text('Novo Cantinho Isométrico do Casal'), findsOneWidget);
+      expect(find.text('Versão 2.0.0'), findsOneWidget);
+      expect(find.text('Nova Casa 2D em Pixel Art'), findsOneWidget);
       expect(find.text('Níveis de Sintonia & Desbloqueios'), findsOneWidget);
       await tester.tap(find.text('Entendi, vamos lá!'));
       await tester.pumpAndSettle();

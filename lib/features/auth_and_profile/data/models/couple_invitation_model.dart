@@ -89,6 +89,7 @@ class CoupleMemberModel {
     required this.displayName,
     required this.partnerTheme,
     this.avatarBase64,
+    this.characterConfig,
     required this.createdBy,
     required this.createdAt,
     required this.updatedBy,
@@ -101,6 +102,7 @@ class CoupleMemberModel {
   final String displayName;
   final String partnerTheme;
   final String? avatarBase64;
+  final Map<String, dynamic>? characterConfig;
   final String createdBy;
   final DateTime createdAt;
   final String updatedBy;
@@ -119,6 +121,7 @@ class CoupleMemberModel {
       'displayName': displayName,
       'partnerTheme': partnerTheme,
       'avatarBase64': ?normalizedAvatar,
+      if (characterConfig != null) 'characterConfig': characterConfig,
       'createdBy': createdBy,
       'createdAt': ts,
       'updatedBy': updatedBy,
@@ -136,6 +139,9 @@ class CoupleMemberModel {
       partnerTheme: data['partnerTheme'] as String? ?? 'blue',
       avatarBase64:
           (rawAvatar != null && rawAvatar.isNotEmpty) ? rawAvatar : null,
+      characterConfig: data['characterConfig'] is Map
+          ? Map<String, dynamic>.from(data['characterConfig'] as Map)
+          : null,
       createdBy: data['createdBy'] as String? ?? '',
       createdAt: CoupleInvitationModel._parseDate(data['createdAt']),
       updatedBy: data['updatedBy'] as String? ?? '',

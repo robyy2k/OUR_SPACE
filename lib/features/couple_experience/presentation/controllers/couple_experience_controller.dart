@@ -8,7 +8,7 @@ import '../../../../core/models/visibility_scope.dart';
 import '../../data/models/couple_activity_model.dart';
 import '../../data/models/couple_memory_model.dart';
 import '../../data/models/couple_task_model.dart';
-import '../../data/models/couple_tree_model.dart';
+import '../../data/models/couple_house_model.dart';
 import '../../data/models/daily_question_model.dart';
 import '../../data/models/daily_vibe_model.dart';
 import '../../data/models/flash_challenge_model.dart';
@@ -165,7 +165,7 @@ class CoupleExperienceController extends ChangeNotifier {
   StreamSubscription<Map<String, PartnerRoutineStatus>>? _routineStatusesSub;
   StreamSubscription<List<FlashChallengeModel>>? _flashChallengesSub;
   StreamSubscription<List<SoundtrackTrackModel>>? _soundtrackSub;
-  StreamSubscription<CoupleTreeCustomizationModel>? _treeSub;
+  StreamSubscription<CoupleHouseStateModel>? _treeSub;
 
   void Function(PulseTouchEvent touch)? onPulseTouchReceived;
   DateTime? _pulseSessionStartedAt;
@@ -174,8 +174,8 @@ class CoupleExperienceController extends ChangeNotifier {
   final Map<String, PartnerRoutineStatus> _routineStatusByUid = {};
   List<FlashChallengeModel> _flashChallenges = <FlashChallengeModel>[];
   List<SoundtrackTrackModel> _soundtrackTracks = <SoundtrackTrackModel>[];
-  CoupleTreeCustomizationModel _treeCustomization =
-      CoupleTreeCustomizationModel.defaults();
+  CoupleHouseStateModel _treeCustomization =
+      CoupleHouseStateModel.defaults();
   int _syncPoints = 40;
   int _availableSyncPoints = 40;
   final Set<String> _rebasedCoupleIds = <String>{};
@@ -188,7 +188,7 @@ class CoupleExperienceController extends ChangeNotifier {
       _flashChallenges.where((c) => c.isCompleted).length;
   int get dailyQuestionAwardedCount =>
       _dailyQuestionsByDateKey.values.where((s) => s.pointsAwarded).length;
-  CoupleTreeCustomizationModel get treeCustomization => _treeCustomization;
+  CoupleHouseStateModel get treeCustomization => _treeCustomization;
   int get spentSyncPoints => _treeCustomization.spentSyncPoints;
   int get availableSyncPoints => _availableSyncPoints;
   List<SoundtrackTrackModel> get soundtrackTracks =>
@@ -647,7 +647,7 @@ class CoupleExperienceController extends ChangeNotifier {
   /// Compra um item da Loja Progressiva da Árvore usando `availableSyncPoints`
   /// (sem reduzir `syncPoints` acumulado nem regredir de nível) e já o equipa.
   Future<bool> buyTreeItem(
-    CoupleTreeItem item, {
+    HouseFurnitureItem item, {
     required String actorUid,
   }) async {
     if (syncLevel.level < item.minLevel) return false;
@@ -686,114 +686,15 @@ class CoupleExperienceController extends ChangeNotifier {
 
   /// Equipa ou desequipa um item já comprado na Árvore do Casal.
   Future<void> toggleEquipTreeItem(
-    CoupleTreeItem item, {
+    HouseFurnitureItem item, {
     required String actorUid,
   }) async {
     if (!_treeCustomization.isUnlocked(item.id)) return;
-    final currentlyEquipped = _treeCustomization.isEquipped(item.id);
     final nextEquipped = _equipItemInList(
       _treeCustomization.equippedItemIds,
       item,
-      equip: item.slot.singleSelect ? true : !currentlyEquipped,
+      equip: true,
     );
-    final nextTree = _treeCustomization.copyWith(
-      equippedItemIds: nextEquipped,
-      updatedBy: actorUid,
-      updatedAt: DateTime.now(),
-    );
-    _treeCustomization = nextTree;
-    notifyListeners();
-
-    if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.saveTreeCustomization(
-        coupleId: _activeCoupleId!,
-        tree: nextTree,
-        syncPoints: syncPoints,
-        availableSyncPoints: availableSyncPoints,
-      );
-    }
-  }
-
-  /// Adiciona ou move um enfeite 3D posicionado nos galhos, topo ou base.
-  Future<void> placeOrMoveTreeOrnament(
-    PlacedTreeOrnament ornament, {
-    required String actorUid,
-  }) async {
-    final nextPlaced = List<PlacedTreeOrnament>.from(
-      _treeCustomization.placedOrnaments,
-    );
-    final idx = nextPlaced.indexWhere(
-      (o) => o.instanceId == ornament.instanceId,
-    );
-    if (idx >= 0) {
-      nextPlaced[idx] = ornament;
-    } else {
-      if (nextPlaced.length >= 120) return;
-      nextPlaced.add(ornament);
-    }
-
-    final nextTree = _treeCustomization.copyWith(
-      placedOrnaments: nextPlaced,
-      updatedBy: actorUid,
-      updatedAt: DateTime.now(),
-    );
-    _treeCustomization = nextTree;
-    notifyListeners();
-
-    if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.saveTreeCustomization(
-        coupleId: _activeCoupleId!,
-        tree: nextTree,
-        syncPoints: syncPoints,
-        availableSyncPoints: availableSyncPoints,
-      );
-    }
-  }
-
-  /// Remove um enfeite 3D posicionado e o devolve para a bandeja ("Guardar").
-  Future<void> removePlacedTreeOrnament(
-    String instanceId, {
-    required String actorUid,
-  }) async {
-    final nextPlaced = _treeCustomization.placedOrnaments
-        .where((o) => o.instanceId != instanceId)
-        .toList();
-    final nextTree = _treeCustomization.copyWith(
-      placedOrnaments: nextPlaced,
-      updatedBy: actorUid,
-      updatedAt: DateTime.now(),
-    );
-    _treeCustomization = nextTree;
-    notifyListeners();
-
-    if (_activeCoupleId != null && _activeUserUid != null) {
-      await _repository.saveTreeCustomization(
-        coupleId: _activeCoupleId!,
-        tree: nextTree,
-        syncPoints: syncPoints,
-        availableSyncPoints: availableSyncPoints,
-      );
-    }
-  }
-
-  /// Equipa automaticamente os itens comprados de maior nível em cada slot do cantinho.
-  Future<void> autoDecoratePlacedOrnaments({
-    required String actorUid,
-  }) async {
-    final nextEquipped = List<String>.from(_treeCustomization.equippedItemIds);
-    for (final slot in TreeItemSlot.values) {
-      final unlockedForSlot = _treeCustomization.unlockedItemIds
-          .map(findTreeItemById)
-          .whereType<CoupleTreeItem>()
-          .where((i) => i.slot == slot)
-          .toList();
-      if (unlockedForSlot.isNotEmpty) {
-        unlockedForSlot.sort((a, b) => b.cost.compareTo(a.cost));
-        nextEquipped.removeWhere((id) => findTreeItemById(id)?.slot == slot);
-        nextEquipped.add(unlockedForSlot.first.id);
-      }
-    }
-
     final nextTree = _treeCustomization.copyWith(
       equippedItemIds: nextEquipped,
       updatedBy: actorUid,
@@ -814,20 +715,12 @@ class CoupleExperienceController extends ChangeNotifier {
 
   static List<String> _equipItemInList(
     List<String> current,
-    CoupleTreeItem item, {
+    HouseFurnitureItem item, {
     required bool equip,
   }) {
     final next = List<String>.from(current);
-    if (item.slot.singleSelect) {
-      next.removeWhere((id) => findTreeItemById(id)?.slot == item.slot);
-      if (equip) next.add(item.id);
-      return next;
-    }
-    if (equip) {
-      if (!next.contains(item.id)) next.add(item.id);
-    } else {
-      next.remove(item.id);
-    }
+    next.removeWhere((id) => findHouseItemById(id)?.category == item.category);
+    if (equip) next.add(item.id);
     return next;
   }
 

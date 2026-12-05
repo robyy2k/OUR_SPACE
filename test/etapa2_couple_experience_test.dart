@@ -18,7 +18,7 @@ import 'package:our_space/features/auth_and_profile/data/repositories/couple_aut
 import 'package:our_space/features/couple_experience/data/models/couple_activity_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_memory_model.dart';
 import 'package:our_space/features/couple_experience/data/models/couple_task_model.dart';
-import 'package:our_space/features/couple_experience/data/models/couple_tree_model.dart';
+import 'package:our_space/features/couple_experience/data/models/couple_house_model.dart';
 import 'package:our_space/features/couple_experience/data/models/daily_question_model.dart';
 import 'package:our_space/features/couple_experience/data/models/daily_vibe_model.dart';
 import 'package:our_space/features/couple_experience/data/models/home_layout_config_model.dart';
@@ -1579,12 +1579,12 @@ void main() {
     });
   });
 
-  group('Etapa 2 — 11. Economia Dual, +25 pts Pergunta do Dia e Cantinho Isométrico', () {
+  group('Etapa 2 — 11. Economia Dual, +25 pts Pergunta do Dia e Casa 2D Pixel Art', () {
     test('Pergunta do Dia rende +25 pts ao ser respondida pelos dois e loja desconta apenas availableSyncPoints', () async {
-      expect(kCoupleTreeCatalog.length, 57);
+      expect(kCoupleHouseCatalog.length, greaterThanOrEqualTo(24));
       expect(
-        kCoupleTreeCatalog.where((i) => i.isChristmasItem).length,
-        greaterThanOrEqualTo(10),
+        kCoupleHouseCatalog.where((i) => i.isChristmasItem).length,
+        greaterThanOrEqualTo(3),
       );
 
       final bus = _FakeCoupleFirestoreBus();
@@ -1620,7 +1620,7 @@ void main() {
 
       // Bloqueia compra de item Nível 2 enquanto está no Nível 1 (40 pts)
       final lvl2Item =
-          kCoupleTreeCatalog.firstWhere((i) => i.id == 'corner_snow_pine_gifts');
+          kCoupleHouseCatalog.firstWhere((i) => i.id == 'bed_double_pink');
       final blocked = await exp.buyTreeItem(lvl2Item, actorUid: 'uid_a');
       expect(blocked, isFalse);
 
@@ -1637,17 +1637,17 @@ void main() {
       expect(exp.syncPoints, 65);
       expect(exp.availableSyncPoints, 65);
 
-      // Compra item Nível 1 (35 pts) -> syncPoints permanece 65, availableSyncPoints cai para 30
-      final pineItem =
-          kCoupleTreeCatalog.firstWhere((i) => i.id == 'corner_xmas_pine_lit');
-      final bought = await exp.buyTreeItem(pineItem, actorUid: 'uid_a');
+      // Compra item Nível 1 (30 pts) -> syncPoints permanece 65, availableSyncPoints cai para 35
+      final bedItem =
+          kCoupleHouseCatalog.firstWhere((i) => i.id == 'bed_double_blue');
+      final bought = await exp.buyTreeItem(bedItem, actorUid: 'uid_a');
       expect(bought, isTrue);
       expect(exp.syncPoints, 65);
-      expect(exp.availableSyncPoints, 30);
-      expect(exp.treeCustomization.isEquipped('corner_xmas_pine_lit'), isTrue);
+      expect(exp.availableSyncPoints, 35);
+      expect(exp.treeCustomization.isEquipped('bed_double_blue'), isTrue);
     });
 
-    testWidgets('SyncLevelsScreen exibe Cantinho Isométrico, 8 slots, prévia ao vivo e miniaturas vetoriais', (tester) async {
+    testWidgets('SyncLevelsScreen exibe Casa 2D Pixel Art, bonequinhos vivos, editor e entrega de móvel', (tester) async {
       final ws = CoupleWorkspaceController();
 
       await tester.pumpWidget(
@@ -1658,34 +1658,49 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Níveis & Cantinho do Casal'), findsOneWidget);
+      expect(find.text('Níveis & Nossa Casa'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('couple_cozy_room_stage')),
+        find.byKey(const ValueKey('couple_house_2d_stage')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('cozy_room_hud_hint')), findsOneWidget);
-      expect(find.byKey(const ValueKey('room_slot_frame')), findsOneWidget);
-      expect(find.byKey(const ValueKey('room_slot_corner')), findsOneWidget);
+      expect(find.byKey(const ValueKey('house_2d_hud_hint')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('house_wall_couple_photos')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('open_character_editor_btn')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('wallet_available_points')), findsOneWidget);
 
-      // Tocar diretamente no slot do Canto Direito seleciona a categoria Canto Direito
-      await tester.tap(find.byKey(const ValueKey('room_slot_corner')));
+      // Abre o editor de bonequinho pixel art
+      await tester.tap(find.byKey(const ValueKey('open_character_editor_btn')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(
+        find.byKey(const ValueKey('character_editor_preview')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('save_character_config_btn')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
-      final pineFinder =
-          find.byKey(const ValueKey('tree_item_corner_xmas_pine_lit'));
+      // Prévia e compra de móvel na loja
+      final bedFinder = find.byKey(const ValueKey('house_item_bed_double_blue'));
       await tester.scrollUntilVisible(
-        pineFinder,
+        bedFinder,
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
-      expect(
-        find.text('Pinheiro de Natal Iluminado Completo'),
-        findsOneWidget,
-      );
+      expect(find.text('Cama de Casal Azul'), findsOneWidget);
 
-      await tester.tap(pineFinder);
+      await tester.tap(bedFinder);
       await tester.pump();
       final previewBannerFinder = find.byKey(
         const ValueKey('tree_live_preview_banner'),
@@ -1697,6 +1712,15 @@ void main() {
       );
       await tester.pump();
       expect(previewBannerFinder, findsOneWidget);
+
+      // Compra o móvel pela prévia e dispara animação de entrega
+      await tester.tap(find.text('Comprar (30 pts)'));
+      await tester.pump();
+      expect(ws.coupleExperienceController.availableSyncPoints, 10);
+      expect(
+        ws.coupleExperienceController.treeCustomization.isEquipped('bed_double_blue'),
+        isTrue,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       ws.dispose();
@@ -1855,8 +1879,8 @@ class _FakeCoupleFirestoreBus {
   final Map<String, Map<String, dynamic>> dailyQuestionsByDate = {};
   final Map<String, Map<String, dynamic>> dailyVibesByUid = {};
   final Map<String, Map<String, dynamic>> soundtrackById = {};
-  CoupleTreeCustomizationModel treeCustomization =
-      CoupleTreeCustomizationModel.defaults();
+  CoupleHouseStateModel treeCustomization =
+      CoupleHouseStateModel.defaults();
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool failWrites = false;
 
@@ -2070,8 +2094,8 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
   }
 
   @override
-  Stream<CoupleTreeCustomizationModel> watchTreeCustomization(String coupleId) {
-    return Stream<CoupleTreeCustomizationModel>.multi((ctrl) {
+  Stream<CoupleHouseStateModel> watchTreeCustomization(String coupleId) {
+    return Stream<CoupleHouseStateModel>.multi((ctrl) {
       ctrl.add(bus.treeCustomization);
       final sub = bus.onChanged.listen((_) => ctrl.add(bus.treeCustomization));
       ctrl.onCancel = sub.cancel;
@@ -2081,7 +2105,7 @@ class _FakeCoupleExperienceRepo extends CoupleExperienceRepository {
   @override
   Future<void> saveTreeCustomization({
     required String coupleId,
-    required CoupleTreeCustomizationModel tree,
+    required CoupleHouseStateModel tree,
     int? syncPoints,
     int? availableSyncPoints,
   }) async {

@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme_controller.dart';
 import 'our_space_logo.dart';
 
-/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.5.0").
+/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v2.0.0").
 Future<void> showReleaseNotesDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
@@ -45,7 +45,7 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                             ),
                           ),
                           Text(
-                            'Versão 1.5.0',
+                            'Versão 2.0.0',
                             style: TextStyle(
                               color: accentPink,
                               fontSize: 12,
@@ -64,9 +64,9 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                       children: [
                         const _ReleaseItemRow(
                           emoji: '🏡',
-                          title: 'Novo Cantinho Isométrico do Casal',
+                          title: 'Nova Casa 2D em Pixel Art',
                           description:
-                              'Decore o quarto isométrico de vocês dois com 57 móveis, pisos, janelas, lareira, árvore de Natal iluminada, pets e quadro com as fotos reais de vocês na parede!',
+                              'Casa Top-Down em pixel art nítido com bonequinhos vivos personalizáveis, quadros com fotos reais do casal na parede e animação de entrega ao comprar móveis novos!',
                           accent: AppColors.christmasEmerald,
                         ),
                         _ReleaseItemRow(
