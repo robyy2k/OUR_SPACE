@@ -347,17 +347,39 @@ service cloud.firestore {
     }
 
     function isValidTreeCustomization() {
-      return (!('equippedItems' in request.resource.data)
+      return request.resource.data.keys().hasOnly([
+          'equippedItems',
+          'equippedItemIds',
+          'unlockedTreeItems',
+          'spentSyncPoints',
+          'updatedBy',
+          'updatedAt',
+          'selectedTreeModel',
+          'placedOrnaments'
+        ])
+        && (!('equippedItems' in request.resource.data)
           || (request.resource.data.equippedItems is map
             && request.resource.data.equippedItems.size() <= 50))
+        && (!('equippedItemIds' in request.resource.data)
+          || (request.resource.data.equippedItemIds is list
+            && request.resource.data.equippedItemIds.size() <= 100))
         && (!('unlockedTreeItems' in request.resource.data)
           || (request.resource.data.unlockedTreeItems is list
             && request.resource.data.unlockedTreeItems.size() <= 100))
         && (!('spentSyncPoints' in request.resource.data)
           || (request.resource.data.spentSyncPoints is int
             && request.resource.data.spentSyncPoints >= 0))
+        && (!('updatedBy' in request.resource.data)
+          || (request.resource.data.updatedBy is string
+            && request.resource.data.updatedBy.size() <= 128))
         && (!('updatedAt' in request.resource.data)
-          || request.resource.data.updatedAt is timestamp);
+          || request.resource.data.updatedAt is timestamp)
+        && (!('selectedTreeModel' in request.resource.data)
+          || (request.resource.data.selectedTreeModel is string
+            && request.resource.data.selectedTreeModel.size() <= 80))
+        && (!('placedOrnaments' in request.resource.data)
+          || (request.resource.data.placedOrnaments is list
+            && request.resource.data.placedOrnaments.size() <= 120));
     }
 
     // =========================================================================

@@ -23,4 +23,12 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(WEBKIT2GTK webkit2gtk-4.1)
+if(WEBKIT2GTK_FOUND)
+  target_compile_definitions(${BINARY_NAME} PRIVATE HAVE_WEBKIT2GTK=1)
+  target_include_directories(${BINARY_NAME} PRIVATE ${WEBKIT2GTK_INCLUDE_DIRS})
+  target_link_libraries(${BINARY_NAME} PRIVATE ${WEBKIT2GTK_LIBRARIES})
+endif()
+
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

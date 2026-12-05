@@ -535,11 +535,82 @@ const List<String> kDefaultStarterTreeItems = [
   'companion_initials_plaque',
 ];
 
+/// Enfeite 3D posicionado manualmente pelo casal em um galho, no topo ou no chão.
+class PlacedTreeOrnament {
+  const PlacedTreeOrnament({
+    required this.instanceId,
+    required this.itemId,
+    this.meshIndex = 0,
+    required this.x,
+    required this.y,
+    required this.z,
+    this.scale = 1.0,
+    this.rotationY = 0.0,
+  });
+
+  final String instanceId;
+  final String itemId;
+  final int meshIndex;
+  final double x;
+  final double y;
+  final double z;
+  final double scale;
+  final double rotationY;
+
+  PlacedTreeOrnament copyWith({
+    String? instanceId,
+    String? itemId,
+    int? meshIndex,
+    double? x,
+    double? y,
+    double? z,
+    double? scale,
+    double? rotationY,
+  }) {
+    return PlacedTreeOrnament(
+      instanceId: instanceId ?? this.instanceId,
+      itemId: itemId ?? this.itemId,
+      meshIndex: meshIndex ?? this.meshIndex,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      z: z ?? this.z,
+      scale: scale ?? this.scale,
+      rotationY: rotationY ?? this.rotationY,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'instanceId': instanceId,
+        'itemId': itemId,
+        'meshIndex': meshIndex,
+        'x': x,
+        'y': y,
+        'z': z,
+        'scale': scale,
+        'rotationY': rotationY,
+      };
+
+  factory PlacedTreeOrnament.fromMap(Map<String, dynamic> map) {
+    return PlacedTreeOrnament(
+      instanceId: (map['instanceId'] as String?) ?? '',
+      itemId: (map['itemId'] as String?) ?? '',
+      meshIndex: (map['meshIndex'] as num?)?.toInt() ?? 0,
+      x: (map['x'] as num?)?.toDouble() ?? 0.0,
+      y: (map['y'] as num?)?.toDouble() ?? 0.0,
+      z: (map['z'] as num?)?.toDouble() ?? 0.0,
+      scale: (map['scale'] as num?)?.toDouble() ?? 1.0,
+      rotationY: (map['rotationY'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
 /// Estado persistido da árvore do casal em `/couples/{coupleId}/tree_customization/main`.
 class CoupleTreeCustomizationModel {
   const CoupleTreeCustomizationModel({
     this.unlockedItemIds = kDefaultStarterTreeItems,
     this.equippedItemIds = kDefaultStarterTreeItems,
+    this.selectedTreeModel = 'species_young_oak',
+    this.placedOrnaments = const [],
     this.spentSyncPoints = 0,
     this.updatedBy = '',
     required this.updatedAt,
@@ -547,6 +618,8 @@ class CoupleTreeCustomizationModel {
 
   final List<String> unlockedItemIds;
   final List<String> equippedItemIds;
+  final String selectedTreeModel;
+  final List<PlacedTreeOrnament> placedOrnaments;
   final int spentSyncPoints;
   final String updatedBy;
   final DateTime updatedAt;
@@ -567,6 +640,8 @@ class CoupleTreeCustomizationModel {
   CoupleTreeCustomizationModel copyWith({
     List<String>? unlockedItemIds,
     List<String>? equippedItemIds,
+    String? selectedTreeModel,
+    List<PlacedTreeOrnament>? placedOrnaments,
     int? spentSyncPoints,
     String? updatedBy,
     DateTime? updatedAt,
@@ -574,6 +649,8 @@ class CoupleTreeCustomizationModel {
     return CoupleTreeCustomizationModel(
       unlockedItemIds: unlockedItemIds ?? this.unlockedItemIds,
       equippedItemIds: equippedItemIds ?? this.equippedItemIds,
+      selectedTreeModel: selectedTreeModel ?? this.selectedTreeModel,
+      placedOrnaments: placedOrnaments ?? this.placedOrnaments,
       spentSyncPoints: spentSyncPoints ?? this.spentSyncPoints,
       updatedBy: updatedBy ?? this.updatedBy,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -584,6 +661,8 @@ class CoupleTreeCustomizationModel {
     return {
       'unlockedTreeItems': unlockedItemIds,
       'equippedItemIds': equippedItemIds,
+      'selectedTreeModel': selectedTreeModel,
+      'placedOrnaments': placedOrnaments.map((o) => o.toMap()).toList(),
       'spentSyncPoints': spentSyncPoints,
       'updatedBy': updatedBy,
       'updatedAt': Timestamp.fromDate(updatedAt),
@@ -594,6 +673,8 @@ class CoupleTreeCustomizationModel {
     return {
       'unlockedTreeItems': unlockedItemIds,
       'equippedItemIds': equippedItemIds,
+      'selectedTreeModel': selectedTreeModel,
+      'placedOrnaments': placedOrnaments.map((o) => o.toMap()).toList(),
       'spentSyncPoints': spentSyncPoints,
       'updatedBy': updatedBy,
       'updatedAt': updatedAt,
@@ -612,6 +693,24 @@ class CoupleTreeCustomizationModel {
     final equipped = List<String>.from(
       data['equippedItemIds'] as List? ?? kDefaultStarterTreeItems,
     );
+    final speciesFromEquipped = equipped.firstWhere(
+      (id) => id.startsWith('species_'),
+      orElse: () => 'species_young_oak',
+    );
+    final selectedTreeModel =
+        (data['selectedTreeModel'] as String?)?.trim().isNotEmpty == true
+            ? (data['selectedTreeModel'] as String).trim()
+            : speciesFromEquipped;
+    final rawPlaced = data['placedOrnaments'] as List? ?? const [];
+    final placedOrnaments = rawPlaced
+        .whereType<Map>()
+        .map(
+          (m) => PlacedTreeOrnament.fromMap(
+            Map<String, dynamic>.from(m),
+          ),
+        )
+        .where((o) => o.itemId.isNotEmpty)
+        .toList();
     final rawUpdated = data['updatedAt'];
     final updatedAt = rawUpdated is Timestamp
         ? rawUpdated.toDate()
@@ -621,6 +720,8 @@ class CoupleTreeCustomizationModel {
     return CoupleTreeCustomizationModel(
       unlockedItemIds: unlocked,
       equippedItemIds: equipped,
+      selectedTreeModel: selectedTreeModel,
+      placedOrnaments: placedOrnaments,
       spentSyncPoints: (data['spentSyncPoints'] as num?)?.toInt() ?? 0,
       updatedBy: (data['updatedBy'] as String?) ?? '',
       updatedAt: updatedAt,

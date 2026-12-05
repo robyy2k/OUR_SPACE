@@ -1666,8 +1666,28 @@ void main() {
       );
       expect(find.byKey(const ValueKey('tree_3d_hud_hint')), findsOneWidget);
       expect(find.byKey(const ValueKey('wallet_available_points')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Céu & Atmosfera'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
       expect(find.text('Céu & Atmosfera'), findsOneWidget);
       expect(find.text('Tronco & Copa'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('purchased_ornaments_tray')),
+        -150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('purchased_ornaments_tray')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('auto_decorate_button')),
+        findsOneWidget,
+      );
 
       final pineFinder = find.byKey(const ValueKey('tree_item_species_xmas_pine'));
       await tester.scrollUntilVisible(
@@ -1693,6 +1713,37 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       ws.dispose();
+    });
+
+    test('placedOrnaments e selectedTreeModel serializam, posicionam, removem e auto-decoram', () async {
+      final exp = CoupleExperienceController();
+      addTearDown(exp.dispose);
+
+      const orn = PlacedTreeOrnament(
+        instanceId: 'orn_1',
+        itemId: 'ornament_xmas_balls',
+        meshIndex: 2,
+        x: 0.45,
+        y: 1.8,
+        z: -0.35,
+        scale: 1.0,
+        rotationY: 0.7,
+      );
+      await exp.placeOrMoveTreeOrnament(orn, actorUid: 'u1');
+      expect(exp.treeCustomization.placedOrnaments.length, 1);
+      expect(exp.treeCustomization.placedOrnaments.first.x, 0.45);
+
+      final roundTrip = CoupleTreeCustomizationModel.fromFirestore(
+        exp.treeCustomization.toRestMap(),
+      );
+      expect(roundTrip.placedOrnaments.length, 1);
+      expect(roundTrip.placedOrnaments.first.instanceId, 'orn_1');
+
+      await exp.removePlacedTreeOrnament('orn_1', actorUid: 'u1');
+      expect(exp.treeCustomization.placedOrnaments, isEmpty);
+
+      await exp.autoDecoratePlacedOrnaments(actorUid: 'u1');
+      expect(exp.treeCustomization.placedOrnaments, isNotEmpty);
     });
   });
 

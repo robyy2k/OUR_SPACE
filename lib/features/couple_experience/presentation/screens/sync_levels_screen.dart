@@ -27,6 +27,9 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
   TreeStoreCategory _selectedCategory = TreeStoreCategory.species;
   bool _christmasOnly = false;
   String? _previewItemId;
+  CoupleTreeItem? _placingItem;
+  String? _selectedPlacedInstanceId;
+  String? _selectedPlacedItemId;
 
   String get _coupleInitials {
     final a = widget.controller.bluePartnerProfile.initials;
@@ -271,11 +274,103 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // 2. Palco Interativo 3D da Árvore do Casal (6 Camadas & 54 Itens)
+              // 2. Palco Interativo 3D da Árvore do Casal (Blender GLB + Raycaster)
               CoupleTree3DStage(
                 level: level.level,
                 equippedItemIds: stageEquipped,
+                selectedTreeModel: previewItem != null &&
+                        previewItem.slot == TreeItemSlot.species
+                    ? previewItem.id
+                    : tree.selectedTreeModel,
+                placedOrnaments: tree.placedOrnaments,
                 coupleInitials: _coupleInitials,
+                activePlacingItem: _placingItem,
+                onCancelPlacing: () => setState(() => _placingItem = null),
+                onOrnamentPlaced: (orn) async {
+                  final actorUid = widget.controller.activeViewer.uid;
+                  await exp.placeOrMoveTreeOrnament(orn, actorUid: actorUid);
+                  if (mounted) {
+                    setState(() {
+                      _placingItem = null;
+                      _selectedPlacedInstanceId = orn.instanceId;
+                      _selectedPlacedItemId = orn.itemId;
+                    });
+                  }
+                },
+                onOrnamentSelected: (instanceId, itemId) {
+                  setState(() {
+                    _selectedPlacedInstanceId = instanceId;
+                    _selectedPlacedItemId = itemId;
+                  });
+                },
+              ),
+
+              if (_selectedPlacedInstanceId != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  key: const ValueKey('placed_ornament_action_bar'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.badgeBlueOf(context),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: accentBlue.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.auto_awesome, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          findTreeItemById(_selectedPlacedItemId ?? '')?.name ??
+                              'Enfeite selecionado',
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          final item =
+                              findTreeItemById(_selectedPlacedItemId ?? '');
+                          if (item != null) {
+                            setState(() => _placingItem = item);
+                          }
+                        },
+                        child: const Text('Mover'),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final actorUid = widget.controller.activeViewer.uid;
+                          await exp.removePlacedTreeOrnament(
+                            _selectedPlacedInstanceId!,
+                            actorUid: actorUid,
+                          );
+                          if (mounted) {
+                            setState(() {
+                              _selectedPlacedInstanceId = null;
+                              _selectedPlacedItemId = null;
+                            });
+                          }
+                        },
+                        child: const Text('Guardar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 10),
+              // Bandeja de Enfeites Comprados (Arrastar e Soltar na Árvore 3D)
+              _buildPurchasedOrnamentTray(
+                context,
+                exp: exp,
+                tree: tree,
+                accentBlue: accentBlue,
               ),
 
               if (previewItem != null) ...[
@@ -530,6 +625,164 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildPurchasedOrnamentTray(
+    BuildContext context, {
+    required dynamic exp,
+    required CoupleTreeCustomizationModel tree,
+    required Color accentBlue,
+  }) {
+    final trayItems = tree.unlockedItemIds
+        .map(findTreeItemById)
+        .whereType<CoupleTreeItem>()
+        .where(
+          (i) =>
+              i.id != 'top_none' &&
+              i.id != 'ornament_none' &&
+              (i.slot == TreeItemSlot.top ||
+                  i.slot == TreeItemSlot.ornament ||
+                  i.slot == TreeItemSlot.companion),
+        )
+        .toList();
+
+    return Container(
+      key: const ValueKey('purchased_ornaments_tray'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.drag_indicator_rounded, size: 17, color: accentBlue),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Bandeja de Enfeites (${trayItems.length})',
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey('auto_decorate_button'),
+                onPressed: trayItems.isEmpty
+                    ? null
+                    : () async {
+                        await exp.autoDecoratePlacedOrnaments(
+                          actorUid: widget.controller.activeViewer.uid,
+                        );
+                      },
+                icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
+                label: const Text('Auto-Decorar'),
+              ),
+            ],
+          ),
+          if (trayItems.isEmpty)
+            Text(
+              'Compre enfeites, luzes ou itens natalinos na loja abaixo para arrastar e pendurar nos galhos!',
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
+                fontSize: 11.5,
+              ),
+            )
+          else ...[
+            Text(
+              'Arraste um item para a árvore 3D ou toque nele e depois no galho.',
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 74,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: trayItems.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (ctx, idx) {
+                  final item = trayItems[idx];
+                  final isPlacing = _placingItem?.id == item.id;
+                  final chip = Container(
+                    width: 88,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isPlacing
+                          ? AppColors.badgeBlueOf(context)
+                          : AppColors.elevatedSurfaceOf(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isPlacing
+                            ? accentBlue
+                            : AppColors.borderOf(context),
+                        width: isPlacing ? 1.5 : 1.0,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CoupleTreeItemThumbnail(item: item, size: 34),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.textPrimaryOf(context),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  return Draggable<CoupleTreeItem>(
+                    data: item,
+                    feedback: Material(
+                      color: Colors.transparent,
+                      child: Opacity(
+                        opacity: 0.88,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceOf(context),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: accentBlue, width: 1.5),
+                          ),
+                          child: CoupleTreeItemThumbnail(item: item, size: 42),
+                        ),
+                      ),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        setState(() {
+                          _placingItem = isPlacing ? null : item;
+                        });
+                      },
+                      child: chip,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
