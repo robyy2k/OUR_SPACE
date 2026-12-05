@@ -1,27 +1,30 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// 6 camadas arquitetônicas da Árvore Ilustrada & Loja Progressiva.
+/// 8 slots interativos do Cantinho Isométrico do Casal (57 itens no total).
 enum TreeStoreCategory {
-  sky('Céu & Atmosfera'),
-  ground('Base & Terreno'),
-  species('Tronco & Copa'),
-  top('Topo da Árvore'),
-  lightsAndOrnaments('Luzes & Enfeites'),
-  companions('Companheiros & Chão');
+  wall('Parede'),
+  floor('Piso & Tapete'),
+  window('Janela'),
+  frame('Quadro do Casal'),
+  sofa('Sofá & Cama'),
+  corner('Canto Direito'),
+  table('Mesa & Detalhes'),
+  pet('Pet & Chão');
 
   const TreeStoreCategory(this.label);
   final String label;
 }
 
-/// Slots de equipamento por camada (singleSelect substitui o item da camada;
-/// `ornament` e `companion` permitem múltiplos itens simultâneos).
+/// Slots de equipamento por camada do Cantinho Isométrico (todos singleSelect).
 enum TreeItemSlot {
-  sky(singleSelect: true),
-  ground(singleSelect: true),
-  species(singleSelect: true),
-  top(singleSelect: true),
-  ornament(singleSelect: false),
-  companion(singleSelect: false);
+  wall(singleSelect: true),
+  floor(singleSelect: true),
+  window(singleSelect: true),
+  frame(singleSelect: true),
+  sofa(singleSelect: true),
+  corner(singleSelect: true),
+  table(singleSelect: true),
+  pet(singleSelect: true);
 
   const TreeItemSlot({required this.singleSelect});
   final bool singleSelect;
@@ -49,473 +52,507 @@ class CoupleTreeItem {
   bool get isFreeStarter => cost == 0 && minLevel == 1;
 }
 
-/// Catálogo completo com 54 personalizações vetoriais (16 Nv.1, 14 Nv.2, 13 Nv.3, 11 Nv.4).
+/// Catálogo completo com 57 móveis e decorações isométricas em 8 slots.
 const List<CoupleTreeItem> kCoupleTreeCatalog = [
   // =========================================================================
-  // NÍVEL 1 — FAÍSCA (0–49 pts, 16 itens: 6 gratuitos + 10 compráveis)
+  // 1. PAREDE & PAPEL DE PAREDE (8 opções)
   // =========================================================================
   CoupleTreeItem(
-    id: 'sky_serene_morning',
-    name: 'Céu Manhã Serena',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
+    id: 'wall_white_brick',
+    name: 'Tijolinho Branco',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
     minLevel: 1,
     cost: 0,
   ),
   CoupleTreeItem(
-    id: 'ground_terracotta',
-    name: 'Vaso de Terracota Clássico',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
-    minLevel: 1,
-    cost: 0,
-  ),
-  CoupleTreeItem(
-    id: 'species_young_oak',
-    name: 'Carvalho Jovem',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
-    minLevel: 1,
-    cost: 0,
-  ),
-  CoupleTreeItem(
-    id: 'top_none',
-    name: 'Sem Topo',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
-    minLevel: 1,
-    cost: 0,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_none',
-    name: 'Sem Luzes',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 1,
-    cost: 0,
-  ),
-  CoupleTreeItem(
-    id: 'companion_initials_plaque',
-    name: 'Plaquinha com Iniciais do Casal',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 1,
-    cost: 0,
-  ),
-  CoupleTreeItem(
-    id: 'ground_flower_lawn',
-    name: 'Colina de Grama Florida',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
+    id: 'wall_nordic_wood',
+    name: 'Madeira Nórdica',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
     minLevel: 1,
     cost: 15,
   ),
   CoupleTreeItem(
-    id: 'species_ipe',
-    name: 'Ipê Amarelo',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
+    id: 'wall_night_blue',
+    name: 'Azul Noturno',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
     minLevel: 1,
     cost: 20,
   ),
   CoupleTreeItem(
-    id: 'species_xmas_pine',
-    name: 'Pinheiro Clássico Natalino',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
+    id: 'wall_xmas_pine_green',
+    name: 'Verde Pinheiro Natalino',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
     minLevel: 1,
-    cost: 20,
+    cost: 25,
     isChristmasItem: true,
   ),
   CoupleTreeItem(
-    id: 'top_xmas_star',
-    name: 'Estrela de Belém Dourada',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
-    minLevel: 1,
-    cost: 15,
-    isChristmasItem: true,
+    id: 'wall_rose',
+    name: 'Papel Rosé',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
+    minLevel: 2,
+    cost: 30,
   ),
   CoupleTreeItem(
-    id: 'ornament_xmas_balls',
-    name: 'Bolas Vermelhas & Douradas',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 1,
-    cost: 20,
-    isChristmasItem: true,
+    id: 'wall_rustic_stone',
+    name: 'Pedra Rústica',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
+    minLevel: 2,
+    cost: 40,
   ),
   CoupleTreeItem(
-    id: 'ornament_xmas_canes',
-    name: 'Bengalas Doces',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 1,
-    cost: 15,
-    isChristmasItem: true,
+    id: 'wall_starry_sky',
+    name: 'Céu Estrelado',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
+    minLevel: 3,
+    cost: 50,
   ),
   CoupleTreeItem(
-    id: 'ornament_xmas_bows',
-    name: 'Laços de Veludo Vermelho',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 1,
-    cost: 15,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'ground_xmas_snow',
-    name: 'Tapete de Neve Fofa',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
-    minLevel: 1,
-    cost: 15,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'companion_forest_mushrooms',
-    name: 'Cogumelos do Bosque',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 1,
-    cost: 15,
-  ),
-  CoupleTreeItem(
-    id: 'sky_golden_afternoon',
-    name: 'Céu Tarde Dourada',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
-    minLevel: 1,
-    cost: 15,
+    id: 'wall_aurora',
+    name: 'Aurora Boreal',
+    category: TreeStoreCategory.wall,
+    slot: TreeItemSlot.wall,
+    minLevel: 4,
+    cost: 65,
   ),
 
   // =========================================================================
-  // NÍVEL 2 — CONEXÃO (50–99 pts, 14 itens)
+  // 2. PISO & TAPETE CENTRAL (8 opções)
   // =========================================================================
   CoupleTreeItem(
-    id: 'species_cherry',
-    name: 'Cerejeira Rosa',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
-    minLevel: 2,
-    cost: 25,
+    id: 'floor_oak_wood',
+    name: 'Assoalho de Carvalho',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 1,
+    cost: 0,
   ),
   CoupleTreeItem(
-    id: 'ground_royal_ceramic',
-    name: 'Vaso Cerâmico Real',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
-    minLevel: 2,
-    cost: 25,
+    id: 'floor_cream_rug',
+    name: 'Tapete Felpudo Creme',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 1,
+    cost: 15,
   ),
   CoupleTreeItem(
-    id: 'ground_zen_garden',
-    name: 'Jardim Zen com Pedras',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
-    minLevel: 2,
+    id: 'floor_xmas_red_rug',
+    name: 'Tapete Redondo Vermelho Natalino',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 1,
     cost: 25,
+    isChristmasItem: true,
   ),
   CoupleTreeItem(
-    id: 'sky_beach_sunset',
+    id: 'floor_tatami',
+    name: 'Tatame Japonês',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 2,
+    cost: 30,
+  ),
+  CoupleTreeItem(
+    id: 'floor_starry_rug',
+    name: 'Tapete Estrelado',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 2,
+    cost: 35,
+  ),
+  CoupleTreeItem(
+    id: 'floor_marble',
+    name: 'Piso Mármore',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 3,
+    cost: 45,
+  ),
+  CoupleTreeItem(
+    id: 'floor_pink_plush',
+    name: 'Tapete Pelúcia Rosa',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 3,
+    cost: 50,
+  ),
+  CoupleTreeItem(
+    id: 'floor_winter_plaid',
+    name: 'Tapete Xadrez Inverno',
+    category: TreeStoreCategory.floor,
+    slot: TreeItemSlot.floor,
+    minLevel: 4,
+    cost: 55,
+    isChristmasItem: true,
+  ),
+
+  // =========================================================================
+  // 3. JANELA & PAISAGEM LÁ FORA (7 opções)
+  // =========================================================================
+  CoupleTreeItem(
+    id: 'window_sunny_morning',
+    name: 'Manhã Ensolarada',
+    category: TreeStoreCategory.window,
+    slot: TreeItemSlot.window,
+    minLevel: 1,
+    cost: 0,
+  ),
+  CoupleTreeItem(
+    id: 'window_beach_sunset',
     name: 'Pôr do Sol na Praia',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
+    category: TreeStoreCategory.window,
+    slot: TreeItemSlot.window,
+    minLevel: 1,
+    cost: 20,
+  ),
+  CoupleTreeItem(
+    id: 'window_soft_rain',
+    name: 'Chuva Suave na Janela',
+    category: TreeStoreCategory.window,
+    slot: TreeItemSlot.window,
     minLevel: 2,
     cost: 25,
   ),
   CoupleTreeItem(
-    id: 'sky_full_moon',
+    id: 'window_full_moon',
     name: 'Noite de Lua Cheia',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
+    category: TreeStoreCategory.window,
+    slot: TreeItemSlot.window,
     minLevel: 2,
-    cost: 25,
-  ),
-  CoupleTreeItem(
-    id: 'companion_wooden_swing',
-    name: 'Balanço de Madeira no Galho',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 2,
-    cost: 30,
-  ),
-  CoupleTreeItem(
-    id: 'companion_lovebirds',
-    name: 'Casal de Passarinhos',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 2,
-    cost: 25,
-  ),
-  CoupleTreeItem(
-    id: 'companion_xmas_gifts',
-    name: 'Pilha de Presentes Natalinos',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 2,
-    cost: 30,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'companion_xmas_stockings',
-    name: 'Meias Natalinas com Iniciais',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 2,
-    cost: 25,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_xmas_bells',
-    name: 'Sinos Dourados de Natal',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 2,
-    cost: 20,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'top_flower_crown',
-    name: 'Coroa de Flores',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
-    minLevel: 2,
-    cost: 20,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_japanese_lanterns',
-    name: 'Lanternas Japonesas',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 2,
-    cost: 30,
-  ),
-  CoupleTreeItem(
-    id: 'ground_marble_pedestal',
-    name: 'Pedestal de Mármore',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
-    minLevel: 2,
-    cost: 25,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_warm_lights',
-    name: 'Fios de Luz Branco-Quente',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 2,
-    cost: 25,
-    isChristmasItem: true,
-  ),
-
-  // =========================================================================
-  // NÍVEL 3 — CUMPLICIDADE (100–199 pts, 13 itens)
-  // =========================================================================
-  CoupleTreeItem(
-    id: 'species_jacaranda',
-    name: 'Jacarandá Roxo',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
-    minLevel: 3,
     cost: 35,
   ),
   CoupleTreeItem(
-    id: 'species_snow_pine',
-    name: 'Pinheiro Nevado Real',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
-    minLevel: 3,
-    cost: 35,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'ground_mirrored_lake',
-    name: 'Lago Espelhado',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
-    minLevel: 3,
-    cost: 35,
-  ),
-  CoupleTreeItem(
-    id: 'sky_meteor_shower',
-    name: 'Céu Chuva de Meteoros',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
-    minLevel: 3,
-    cost: 35,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_colorful_lights',
-    name: 'Pisca-Pisca Colorido Animado',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 3,
-    cost: 30,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'companion_xmas_snowman',
-    name: 'Boneco de Neve do Casal',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 3,
-    cost: 35,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_xmas_gingerbread',
-    name: 'Biscoitos de Gengibre',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 3,
-    cost: 25,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'top_xmas_santa_hat',
-    name: 'Gorro do Papai Noel',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
-    minLevel: 3,
-    cost: 25,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'companion_fireflies',
-    name: 'Vaga-lumes Dourados',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 3,
-    cost: 35,
-  ),
-  CoupleTreeItem(
-    id: 'companion_butterflies',
-    name: 'Borboletas Luminosas',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
-    minLevel: 3,
-    cost: 35,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_crystal_hearts',
-    name: 'Corações de Cristal',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 3,
-    cost: 35,
-  ),
-  CoupleTreeItem(
-    id: 'top_velvet_bow',
-    name: 'Laço Gigante no Topo',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
-    minLevel: 3,
-    cost: 30,
-    isChristmasItem: true,
-  ),
-  CoupleTreeItem(
-    id: 'companion_xmas_sleigh',
-    name: 'Trenó Miniatura no Chão',
-    category: TreeStoreCategory.companions,
-    slot: TreeItemSlot.companion,
+    id: 'window_falling_snow',
+    name: 'Neve Caindo Lá Fora',
+    category: TreeStoreCategory.window,
+    slot: TreeItemSlot.window,
     minLevel: 3,
     cost: 40,
     isChristmasItem: true,
   ),
+  CoupleTreeItem(
+    id: 'window_new_year_fireworks',
+    name: 'Fogos de Ano Novo',
+    category: TreeStoreCategory.window,
+    slot: TreeItemSlot.window,
+    minLevel: 3,
+    cost: 55,
+  ),
+  CoupleTreeItem(
+    id: 'window_aurora',
+    name: 'Aurora Boreal',
+    category: TreeStoreCategory.window,
+    slot: TreeItemSlot.window,
+    minLevel: 4,
+    cost: 65,
+  ),
 
   // =========================================================================
-  // NÍVEL 4 — SINTONIA MÁXIMA (200+ pts, 11 itens)
+  // 4. QUADRO NA PAREDE — FOTO REAL DO CASAL (5 molduras)
   // =========================================================================
   CoupleTreeItem(
-    id: 'species_crystal_mystic',
-    name: 'Árvore Mística de Cristal',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
-    minLevel: 4,
-    cost: 60,
+    id: 'frame_classic_wood',
+    name: 'Moldura Madeira Clássica',
+    category: TreeStoreCategory.frame,
+    slot: TreeItemSlot.frame,
+    minLevel: 1,
+    cost: 0,
   ),
   CoupleTreeItem(
-    id: 'species_golden_eternity',
-    name: 'Árvore Dourada da Eternidade',
-    category: TreeStoreCategory.species,
-    slot: TreeItemSlot.species,
-    minLevel: 4,
-    cost: 65,
+    id: 'frame_royal_gold',
+    name: 'Moldura Dourada Real',
+    category: TreeStoreCategory.frame,
+    slot: TreeItemSlot.frame,
+    minLevel: 2,
+    cost: 25,
   ),
   CoupleTreeItem(
-    id: 'ground_floating_island',
-    name: 'Ilha Flutuante Celeste',
-    category: TreeStoreCategory.ground,
-    slot: TreeItemSlot.ground,
-    minLevel: 4,
+    id: 'frame_double_polaroid',
+    name: 'Polaroid Dupla',
+    category: TreeStoreCategory.frame,
+    slot: TreeItemSlot.frame,
+    minLevel: 2,
+    cost: 30,
+  ),
+  CoupleTreeItem(
+    id: 'frame_xmas_holly',
+    name: 'Moldura Natalina com Azevinho',
+    category: TreeStoreCategory.frame,
+    slot: TreeItemSlot.frame,
+    minLevel: 2,
+    cost: 35,
+    isChristmasItem: true,
+  ),
+  CoupleTreeItem(
+    id: 'frame_neon_heart',
+    name: 'Neon Coração',
+    category: TreeStoreCategory.frame,
+    slot: TreeItemSlot.frame,
+    minLevel: 3,
     cost: 55,
   ),
+
+  // =========================================================================
+  // 5. CANTO PRINCIPAL — SOFÁ / CAMA / POLTRONA (7 opções)
+  // =========================================================================
   CoupleTreeItem(
-    id: 'sky_aurora_boreal',
-    name: 'Céu Aurora Boreal Animado',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
-    minLevel: 4,
-    cost: 60,
+    id: 'sofa_cozy_cream',
+    name: 'Sofá Creme Aconchegante',
+    category: TreeStoreCategory.sofa,
+    slot: TreeItemSlot.sofa,
+    minLevel: 1,
+    cost: 0,
   ),
   CoupleTreeItem(
-    id: 'sky_galaxy_nebula',
-    name: 'Galáxia & Nebulosa',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
-    minLevel: 4,
-    cost: 65,
+    id: 'sofa_emerald_green',
+    name: 'Sofá Verde Esmeralda',
+    category: TreeStoreCategory.sofa,
+    slot: TreeItemSlot.sofa,
+    minLevel: 1,
+    cost: 25,
   ),
   CoupleTreeItem(
-    id: 'top_xmas_angel',
-    name: 'Anjinho Dourado Radiante',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
-    minLevel: 4,
+    id: 'sofa_japanese_futon',
+    name: 'Futon Japonês com Almofadas',
+    category: TreeStoreCategory.sofa,
+    slot: TreeItemSlot.sofa,
+    minLevel: 2,
+    cost: 35,
+  ),
+  CoupleTreeItem(
+    id: 'sofa_reading_chair',
+    name: 'Poltrona de Leitura + Mantinha',
+    category: TreeStoreCategory.sofa,
+    slot: TreeItemSlot.sofa,
+    minLevel: 2,
+    cost: 40,
+  ),
+  CoupleTreeItem(
+    id: 'sofa_xmas_red',
+    name: 'Sofá Vermelho Natalino',
+    category: TreeStoreCategory.sofa,
+    slot: TreeItemSlot.sofa,
+    minLevel: 2,
     cost: 45,
     isChristmasItem: true,
   ),
   CoupleTreeItem(
-    id: 'top_crescent_moon',
-    name: 'Lua Crescente Estelar',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
+    id: 'sofa_cloud_bed',
+    name: 'Cama de Casal Cloud',
+    category: TreeStoreCategory.sofa,
+    slot: TreeItemSlot.sofa,
+    minLevel: 3,
+    cost: 60,
+  ),
+  CoupleTreeItem(
+    id: 'sofa_hammock',
+    name: 'Rede de Descanso',
+    category: TreeStoreCategory.sofa,
+    slot: TreeItemSlot.sofa,
     minLevel: 4,
+    cost: 65,
+  ),
+
+  // =========================================================================
+  // 6. CANTO DIREITO — ÁRVORE DE NATAL / PLANTAS / LAREIRA (8 opções)
+  // =========================================================================
+  CoupleTreeItem(
+    id: 'corner_monstera',
+    name: 'Vaso Costela-de-Adão',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 1,
+    cost: 0,
+  ),
+  CoupleTreeItem(
+    id: 'corner_mini_cherry',
+    name: 'Cerejeira Miniatura',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 1,
+    cost: 25,
+  ),
+  CoupleTreeItem(
+    id: 'corner_xmas_pine_lit',
+    name: 'Pinheiro de Natal Iluminado Completo',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 1,
+    cost: 35,
+    isChristmasItem: true,
+  ),
+  CoupleTreeItem(
+    id: 'corner_snow_pine_gifts',
+    name: 'Pinheiro Nevado com Presentes',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 2,
+    cost: 45,
+    isChristmasItem: true,
+  ),
+  CoupleTreeItem(
+    id: 'corner_bookshelf',
+    name: 'Estante de Livros & Discos',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 2,
+    cost: 40,
+  ),
+  CoupleTreeItem(
+    id: 'corner_coffee_nook',
+    name: 'Cantinho do Café',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 2,
     cost: 45,
   ),
   CoupleTreeItem(
-    id: 'top_cosmic_heart',
-    name: 'Coração Cósmico no Topo',
-    category: TreeStoreCategory.top,
-    slot: TreeItemSlot.top,
-    minLevel: 4,
-    cost: 50,
-  ),
-  CoupleTreeItem(
-    id: 'ornament_star_fruits',
-    name: 'Frutos Estelares Luminosos',
-    category: TreeStoreCategory.lightsAndOrnaments,
-    slot: TreeItemSlot.ornament,
-    minLevel: 4,
-    cost: 50,
-  ),
-  CoupleTreeItem(
-    id: 'sky_xmas_village',
-    name: 'Vila Natalina Iluminada ao Fundo',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
-    minLevel: 4,
+    id: 'corner_xmas_fireplace',
+    name: 'Lareira Aconchegante com Meias de Natal',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 3,
     cost: 55,
     isChristmasItem: true,
   ),
   CoupleTreeItem(
-    id: 'sky_couple_golden_aura',
-    name: 'Aura Dourada do Casal',
-    category: TreeStoreCategory.sky,
-    slot: TreeItemSlot.sky,
+    id: 'corner_floor_lamp',
+    name: 'Luminária de Chão',
+    category: TreeStoreCategory.corner,
+    slot: TreeItemSlot.corner,
+    minLevel: 3,
+    cost: 35,
+  ),
+
+  // =========================================================================
+  // 7. MESA DE CENTRO & DETALHES (7 opções)
+  // =========================================================================
+  CoupleTreeItem(
+    id: 'table_couple_mugs',
+    name: 'Mesa de Madeira com Canecas do Casal',
+    category: TreeStoreCategory.table,
+    slot: TreeItemSlot.table,
+    minLevel: 1,
+    cost: 0,
+  ),
+  CoupleTreeItem(
+    id: 'table_cake_candles',
+    name: 'Bolo & Velas',
+    category: TreeStoreCategory.table,
+    slot: TreeItemSlot.table,
+    minLevel: 1,
+    cost: 20,
+  ),
+  CoupleTreeItem(
+    id: 'table_gingerbread_milk',
+    name: 'Biscoitos de Gengibre & Leite',
+    category: TreeStoreCategory.table,
+    slot: TreeItemSlot.table,
+    minLevel: 1,
+    cost: 25,
+    isChristmasItem: true,
+  ),
+  CoupleTreeItem(
+    id: 'table_board_game',
+    name: 'Jogo de Tabuleiro',
+    category: TreeStoreCategory.table,
+    slot: TreeItemSlot.table,
+    minLevel: 2,
+    cost: 30,
+  ),
+  CoupleTreeItem(
+    id: 'table_xmas_gifts',
+    name: 'Pilha de Presentes Embrulhados',
+    category: TreeStoreCategory.table,
+    slot: TreeItemSlot.table,
+    minLevel: 2,
+    cost: 35,
+    isChristmasItem: true,
+  ),
+  CoupleTreeItem(
+    id: 'table_flower_bouquet',
+    name: 'Buquê de Flores',
+    category: TreeStoreCategory.table,
+    slot: TreeItemSlot.table,
+    minLevel: 3,
+    cost: 40,
+  ),
+  CoupleTreeItem(
+    id: 'table_vinyl_player',
+    name: 'Vitrola Tocando Música',
+    category: TreeStoreCategory.table,
+    slot: TreeItemSlot.table,
+    minLevel: 3,
+    cost: 45,
+  ),
+
+  // =========================================================================
+  // 8. PET & COMPANHEIROS NO CHÃO (7 opções)
+  // =========================================================================
+  CoupleTreeItem(
+    id: 'pet_sleeping_cat',
+    name: 'Gatinho Dormindo no Tapete',
+    category: TreeStoreCategory.pet,
+    slot: TreeItemSlot.pet,
+    minLevel: 1,
+    cost: 0,
+  ),
+  CoupleTreeItem(
+    id: 'pet_caramel_dog',
+    name: 'Cachorrinho Caramelo',
+    category: TreeStoreCategory.pet,
+    slot: TreeItemSlot.pet,
+    minLevel: 1,
+    cost: 25,
+  ),
+  CoupleTreeItem(
+    id: 'pet_mini_snowman',
+    name: 'Boneco de Neve Miniatura',
+    category: TreeStoreCategory.pet,
+    slot: TreeItemSlot.pet,
+    minLevel: 1,
+    cost: 30,
+    isChristmasItem: true,
+  ),
+  CoupleTreeItem(
+    id: 'pet_xmas_reindeer',
+    name: 'Rena de Pelúcia Natalina',
+    category: TreeStoreCategory.pet,
+    slot: TreeItemSlot.pet,
+    minLevel: 2,
+    cost: 40,
+    isChristmasItem: true,
+  ),
+  CoupleTreeItem(
+    id: 'pet_couple_bunnies',
+    name: 'Casal de Coelhos',
+    category: TreeStoreCategory.pet,
+    slot: TreeItemSlot.pet,
+    minLevel: 2,
+    cost: 45,
+  ),
+  CoupleTreeItem(
+    id: 'pet_floor_cushions',
+    name: 'Almofadas no Chão',
+    category: TreeStoreCategory.pet,
+    slot: TreeItemSlot.pet,
+    minLevel: 3,
+    cost: 35,
+  ),
+  CoupleTreeItem(
+    id: 'pet_floor_lanterns',
+    name: 'Lanternas no Chão',
+    category: TreeStoreCategory.pet,
+    slot: TreeItemSlot.pet,
     minLevel: 4,
-    cost: 60,
+    cost: 50,
   ),
 ];
 
@@ -527,15 +564,17 @@ CoupleTreeItem? findTreeItemById(String id) {
 }
 
 const List<String> kDefaultStarterTreeItems = [
-  'sky_serene_morning',
-  'ground_terracotta',
-  'species_young_oak',
-  'top_none',
-  'ornament_none',
-  'companion_initials_plaque',
+  'wall_white_brick',
+  'floor_oak_wood',
+  'window_sunny_morning',
+  'frame_classic_wood',
+  'sofa_cozy_cream',
+  'corner_monstera',
+  'table_couple_mugs',
+  'pet_sleeping_cat',
 ];
 
-/// Enfeite 3D posicionado manualmente pelo casal em um galho, no topo ou no chão.
+/// Enfeite/móvel posicionado (mantido para compatibilidade retroativa).
 class PlacedTreeOrnament {
   const PlacedTreeOrnament({
     required this.instanceId,
@@ -556,28 +595,6 @@ class PlacedTreeOrnament {
   final double z;
   final double scale;
   final double rotationY;
-
-  PlacedTreeOrnament copyWith({
-    String? instanceId,
-    String? itemId,
-    int? meshIndex,
-    double? x,
-    double? y,
-    double? z,
-    double? scale,
-    double? rotationY,
-  }) {
-    return PlacedTreeOrnament(
-      instanceId: instanceId ?? this.instanceId,
-      itemId: itemId ?? this.itemId,
-      meshIndex: meshIndex ?? this.meshIndex,
-      x: x ?? this.x,
-      y: y ?? this.y,
-      z: z ?? this.z,
-      scale: scale ?? this.scale,
-      rotationY: rotationY ?? this.rotationY,
-    );
-  }
 
   Map<String, dynamic> toMap() => {
         'instanceId': instanceId,
@@ -604,12 +621,13 @@ class PlacedTreeOrnament {
   }
 }
 
-/// Estado persistido da árvore do casal em `/couples/{coupleId}/tree_customization/main`.
+/// Estado persistido do Cantinho Isométrico do casal em
+/// `/couples/{coupleId}/tree_customization/main`.
 class CoupleTreeCustomizationModel {
   const CoupleTreeCustomizationModel({
     this.unlockedItemIds = kDefaultStarterTreeItems,
     this.equippedItemIds = kDefaultStarterTreeItems,
-    this.selectedTreeModel = 'species_young_oak',
+    this.selectedTreeModel = 'cozy_room_v1',
     this.placedOrnaments = const [],
     this.spentSyncPoints = 0,
     this.updatedBy = '',
@@ -636,6 +654,13 @@ class CoupleTreeCustomizationModel {
   }
 
   bool isEquipped(String itemId) => equippedItemIds.contains(itemId);
+
+  String equippedForSlot(TreeItemSlot slot, String fallbackId) {
+    for (final id in equippedItemIds) {
+      if (findTreeItemById(id)?.slot == slot) return id;
+    }
+    return fallbackId;
+  }
 
   CoupleTreeCustomizationModel copyWith({
     List<String>? unlockedItemIds,
@@ -693,22 +718,19 @@ class CoupleTreeCustomizationModel {
     final equipped = List<String>.from(
       data['equippedItemIds'] as List? ?? kDefaultStarterTreeItems,
     );
-    final speciesFromEquipped = equipped.firstWhere(
-      (id) => id.startsWith('species_'),
-      orElse: () => 'species_young_oak',
-    );
-    final selectedTreeModel =
-        (data['selectedTreeModel'] as String?)?.trim().isNotEmpty == true
-            ? (data['selectedTreeModel'] as String).trim()
-            : speciesFromEquipped;
+    // Garante que todos os 8 slots tenham um item válido do catálogo atual.
+    for (final starter in kDefaultStarterTreeItems) {
+      final slot = findTreeItemById(starter)?.slot;
+      if (slot != null &&
+          !equipped.any((id) => findTreeItemById(id)?.slot == slot)) {
+        equipped.add(starter);
+      }
+    }
+
     final rawPlaced = data['placedOrnaments'] as List? ?? const [];
     final placedOrnaments = rawPlaced
         .whereType<Map>()
-        .map(
-          (m) => PlacedTreeOrnament.fromMap(
-            Map<String, dynamic>.from(m),
-          ),
-        )
+        .map((m) => PlacedTreeOrnament.fromMap(Map<String, dynamic>.from(m)))
         .where((o) => o.itemId.isNotEmpty)
         .toList();
     final rawUpdated = data['updatedAt'];
@@ -720,7 +742,8 @@ class CoupleTreeCustomizationModel {
     return CoupleTreeCustomizationModel(
       unlockedItemIds: unlocked,
       equippedItemIds: equipped,
-      selectedTreeModel: selectedTreeModel,
+      selectedTreeModel:
+          (data['selectedTreeModel'] as String?) ?? 'cozy_room_v1',
       placedOrnaments: placedOrnaments,
       spentSyncPoints: (data['spentSyncPoints'] as num?)?.toInt() ?? 0,
       updatedBy: (data['updatedBy'] as String?) ?? '',

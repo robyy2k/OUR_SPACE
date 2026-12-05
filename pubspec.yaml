@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.4.0+17
+version: 1.5.0+18
 
 environment:
   sdk: ^3.13.7
@@ -45,7 +45,6 @@ dependencies:
   xml: ^6.6.1
   crypto: ^3.0.8
   url_launcher: ^6.3.2
-  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -70,10 +69,6 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
-  assets:
-    - assets/tree_3d/
-    - assets/tree_3d/draco/
-    - assets/models_3d/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

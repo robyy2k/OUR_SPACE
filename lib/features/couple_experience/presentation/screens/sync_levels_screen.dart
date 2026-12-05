@@ -5,12 +5,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_controller.dart';
 import '../../../../core/widgets/couple_avatar_widget.dart';
 import '../../data/models/couple_tree_model.dart';
-import '../../data/models/sync_level_model.dart';
-import '../widgets/couple_tree_3d_stage.dart';
-import '../widgets/couple_tree_canvas.dart';
+import '../widgets/couple_cozy_room_stage.dart';
 
-/// Menu completo de Níveis de Sintonia, Árvore Ilustrada 2.0 (6 camadas vetoriais)
-/// e Loja Progressiva com 54 personalizações + prévia ao vivo.
+/// Tela de Níveis de Sintonia, Cantinho Isométrico 2.5D do Casal (estilo Pocket Love)
+/// e Loja Progressiva com 57 móveis e decorações em 8 slots + prévia ao vivo.
 class SyncLevelsScreen extends StatefulWidget {
   const SyncLevelsScreen({
     super.key,
@@ -24,20 +22,9 @@ class SyncLevelsScreen extends StatefulWidget {
 }
 
 class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
-  TreeStoreCategory _selectedCategory = TreeStoreCategory.species;
+  TreeStoreCategory _selectedCategory = TreeStoreCategory.wall;
   bool _christmasOnly = false;
   String? _previewItemId;
-  CoupleTreeItem? _placingItem;
-  String? _selectedPlacedInstanceId;
-  String? _selectedPlacedItemId;
-
-  String get _coupleInitials {
-    final a = widget.controller.bluePartnerProfile.initials;
-    final b = widget.controller.pinkPartnerProfile.initials;
-    final left = a.isNotEmpty ? a[0] : 'A';
-    final right = b.isNotEmpty ? b[0] : 'B';
-    return '$left & $right';
-  }
 
   List<String> _effectiveEquippedWithPreview(List<String> base) {
     final pid = _previewItemId;
@@ -94,7 +81,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
       setState(() => _previewItemId = null);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${item.name} comprado e equipado na árvore!'),
+          content: Text('${item.name} comprado e equipado no cantinho!'),
         ),
       );
     }
@@ -105,7 +92,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(
-        title: const Text('Níveis & Árvore do Casal'),
+        title: const Text('Níveis & Cantinho do Casal'),
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([
@@ -131,10 +118,13 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
             return _christmasOnly ? true : i.category == _selectedCategory;
           }).toList();
 
+          final blue = widget.controller.bluePartnerProfile;
+          final pink = widget.controller.pinkPartnerProfile;
+
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
-              // 1. Nível Atual + Carteira de Pontos
+              // 1. Cabeçalho Compacto com Nível, Avatares e Economia Dual
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -148,46 +138,34 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                     Row(
                       children: [
                         SizedBox(
-                          width: 44,
-                          height: 28,
+                          width: 58,
+                          height: 36,
                           child: Stack(
                             children: [
                               Positioned(
                                 left: 0,
                                 child: CoupleAvatarWidget(
                                   cacheKey:
-                                      'tree_${widget.controller.bluePartnerProfile.uid}',
-                                  initials: widget
-                                      .controller
-                                      .bluePartnerProfile
-                                      .initials,
-                                  avatarBase64: widget
-                                      .controller
-                                      .bluePartnerProfile
-                                      .avatarBase64,
-                                  radius: 13,
+                                      'levels_blue_${blue.uid}_${blue.avatarBase64?.hashCode ?? 0}',
+                                  initials: blue.initials,
+                                  avatarBase64: blue.avatarBase64,
+                                  radius: 17,
                                   isBlueTheme: true,
-                                  showLuminousFrame: level.hasAvatarFrames,
-                                  fontSize: 9.5,
+                                  showLuminousFrame: level.level >= 2,
+                                  accentColor: AppColors.primaryBlue,
                                 ),
                               ),
                               Positioned(
-                                left: 18,
+                                left: 22,
                                 child: CoupleAvatarWidget(
                                   cacheKey:
-                                      'tree_${widget.controller.pinkPartnerProfile.uid}',
-                                  initials: widget
-                                      .controller
-                                      .pinkPartnerProfile
-                                      .initials,
-                                  avatarBase64: widget
-                                      .controller
-                                      .pinkPartnerProfile
-                                      .avatarBase64,
-                                  radius: 13,
+                                      'levels_pink_${pink.uid}_${pink.avatarBase64?.hashCode ?? 0}',
+                                  initials: pink.initials,
+                                  avatarBase64: pink.avatarBase64,
+                                  radius: 17,
                                   isBlueTheme: false,
-                                  showLuminousFrame: level.hasAvatarFrames,
-                                  fontSize: 9.5,
+                                  showLuminousFrame: level.level >= 2,
+                                  accentColor: AppColors.primaryPink,
                                 ),
                               ),
                             ],
@@ -199,7 +177,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Nível ${level.level} — ${level.title}',
+                                'Nível ${level.level} • ${level.title}',
                                 style: TextStyle(
                                   color: AppColors.textPrimaryOf(context),
                                   fontSize: 15,
@@ -207,7 +185,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                                 ),
                               ),
                               Text(
-                                '${level.syncPoints} pts acumulados (nunca regride)',
+                                '${level.syncPoints} pts acumulados',
                                 style: TextStyle(
                                   color: AppColors.textSecondaryOf(context),
                                   fontSize: 11.5,
@@ -274,103 +252,22 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // 2. Palco Interativo 3D da Árvore do Casal (Blender GLB + Raycaster)
-              CoupleTree3DStage(
+              // 2. Cantinho Isométrico 2.5D do Casal (8 Slots Interativos & 57 Itens)
+              CoupleCozyRoomStage(
                 level: level.level,
                 equippedItemIds: stageEquipped,
-                selectedTreeModel: previewItem != null &&
-                        previewItem.slot == TreeItemSlot.species
-                    ? previewItem.id
-                    : tree.selectedTreeModel,
-                placedOrnaments: tree.placedOrnaments,
-                coupleInitials: _coupleInitials,
-                activePlacingItem: _placingItem,
-                onCancelPlacing: () => setState(() => _placingItem = null),
-                onOrnamentPlaced: (orn) async {
-                  final actorUid = widget.controller.activeViewer.uid;
-                  await exp.placeOrMoveTreeOrnament(orn, actorUid: actorUid);
-                  if (mounted) {
-                    setState(() {
-                      _placingItem = null;
-                      _selectedPlacedInstanceId = orn.instanceId;
-                      _selectedPlacedItemId = orn.itemId;
-                    });
-                  }
-                },
-                onOrnamentSelected: (instanceId, itemId) {
+                selectedCategory: _selectedCategory,
+                onSlotSelected: (cat) {
                   setState(() {
-                    _selectedPlacedInstanceId = instanceId;
-                    _selectedPlacedItemId = itemId;
+                    _christmasOnly = false;
+                    _selectedCategory = cat;
                   });
                 },
-              ),
-
-              if (_selectedPlacedInstanceId != null) ...[
-                const SizedBox(height: 8),
-                Container(
-                  key: const ValueKey('placed_ornament_action_bar'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.badgeBlueOf(context),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: accentBlue.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.auto_awesome, size: 16),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          findTreeItemById(_selectedPlacedItemId ?? '')?.name ??
-                              'Enfeite selecionado',
-                          style: TextStyle(
-                            color: AppColors.textPrimaryOf(context),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          final item =
-                              findTreeItemById(_selectedPlacedItemId ?? '');
-                          if (item != null) {
-                            setState(() => _placingItem = item);
-                          }
-                        },
-                        child: const Text('Mover'),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          final actorUid = widget.controller.activeViewer.uid;
-                          await exp.removePlacedTreeOrnament(
-                            _selectedPlacedInstanceId!,
-                            actorUid: actorUid,
-                          );
-                          if (mounted) {
-                            setState(() {
-                              _selectedPlacedInstanceId = null;
-                              _selectedPlacedItemId = null;
-                            });
-                          }
-                        },
-                        child: const Text('Guardar'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 10),
-              // Bandeja de Enfeites Comprados (Arrastar e Soltar na Árvore 3D)
-              _buildPurchasedOrnamentTray(
-                context,
-                exp: exp,
-                tree: tree,
-                accentBlue: accentBlue,
+                blueName: blue.displayName,
+                pinkName: pink.displayName,
+                blueAvatarBase64: blue.avatarBase64,
+                pinkAvatarBase64: pink.avatarBase64,
+                avatarFrameId: themeCtrl.avatarFrameId,
               ),
 
               if (previewItem != null) ...[
@@ -403,6 +300,14 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                         ),
                       ),
                       TextButton(
+                        onPressed: () => _handleBuyOrEquip(previewItem),
+                        child: Text(
+                          tree.isUnlocked(previewItem.id)
+                              ? 'Equipar'
+                              : 'Comprar (${previewItem.cost} pts)',
+                        ),
+                      ),
+                      TextButton(
                         onPressed: () => setState(() => _previewItemId = null),
                         child: const Text('Limpar'),
                       ),
@@ -412,12 +317,12 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ],
               const SizedBox(height: 14),
 
-              // 3. Loja & Estúdio de Personalização da Árvore (54 itens vetoriais)
+              // 3. Loja & Estúdio do Cantinho (57 itens em 8 slots)
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      'Loja & Estúdio (${kCoupleTreeCatalog.length} itens)',
+                      'Loja do Cantinho (${kCoupleTreeCatalog.length} itens)',
                       style: TextStyle(
                         color: AppColors.textPrimaryOf(context),
                         fontSize: 15,
@@ -426,135 +331,187 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                     ),
                   ),
                   FilterChip(
-                    key: const ValueKey('tree_filter_christmas'),
-                    label: const Text('Natal'),
                     selected: _christmasOnly,
+                    label: const Text('Natal'),
                     onSelected: (v) => setState(() => _christmasOnly = v),
+                    selectedColor: AppColors.christmasRed.withValues(alpha: 0.22),
+                    checkmarkColor: AppColors.christmasRed,
                   ),
                 ],
               ),
               const SizedBox(height: 8),
+
               if (!_christmasOnly) ...[
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: TreeStoreCategory.values.map((cat) {
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: TreeStoreCategory.values.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (ctx, idx) {
+                      final cat = TreeStoreCategory.values[idx];
                       final selected = _selectedCategory == cat;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          key: ValueKey('tree_tab_${cat.name}'),
-                          label: Text(cat.label),
-                          selected: selected,
-                          onSelected: (_) =>
-                              setState(() => _selectedCategory = cat),
+                      return ChoiceChip(
+                        label: Text(
+                          cat.label,
+                          style: const TextStyle(fontSize: 12),
                         ),
+                        selected: selected,
+                        onSelected: (_) =>
+                            setState(() => _selectedCategory = cat),
+                        selectedColor: accentBlue.withValues(alpha: 0.2),
                       );
-                    }).toList(),
+                    },
                   ),
                 ),
                 const SizedBox(height: 10),
               ],
+
               ...categoryItems.map((item) {
-                final lockedByLevel = level.level < item.minLevel;
                 final unlocked = tree.isUnlocked(item.id);
                 final equipped = tree.isEquipped(item.id);
+                final levelLocked = level.level < item.minLevel;
                 final isPreviewing = _previewItemId == item.id;
-                final canAfford = available >= item.cost;
 
-                return InkWell(
+                return Container(
                   key: ValueKey('tree_item_${item.id}'),
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => setState(() {
-                    _previewItemId = isPreviewing ? null : item.id;
-                  }),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(11),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceOf(context),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isPreviewing
-                            ? accentPink
-                            : (equipped
-                                ? accentBlue
-                                : AppColors.borderOf(context)),
-                        width: (isPreviewing || equipped) ? 1.5 : 1.0,
-                      ),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceOf(context),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isPreviewing
+                          ? accentPink
+                          : (equipped
+                              ? accentBlue
+                              : AppColors.borderOf(context)),
+                      width: (equipped || isPreviewing) ? 1.5 : 1,
                     ),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() {
+                        _previewItemId = isPreviewing ? null : item.id;
+                      });
+                    },
                     child: Row(
                       children: [
-                        CoupleTreeItemThumbnail(item: item, size: 44),
+                        CoupleRoomItemThumbnail(item: item, size: 44),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                item.name,
-                                style: TextStyle(
-                                  color: AppColors.textPrimaryOf(context),
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      item.name,
+                                      style: TextStyle(
+                                        color: AppColors.textPrimaryOf(context),
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  if (item.isChristmasItem) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.christmasRed
+                                            .withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: const Text(
+                                        'Natal',
+                                        style: TextStyle(
+                                          color: AppColors.christmasRed,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                lockedByLevel
-                                    ? 'Desbloqueia no Nível ${item.minLevel} (toque p/ prévia)'
-                                    : (unlocked
+                                levelLocked
+                                    ? 'Desbloqueia no Nível ${item.minLevel} • ${item.cost} pts'
+                                    : unlocked
                                         ? (equipped
-                                            ? 'Equipado na árvore'
-                                            : 'Comprado • Toque p/ prévia ou equipar')
-                                        : 'Nível ${item.minLevel}+ • ${item.cost} pts (toque p/ prévia)'),
+                                            ? 'Equipado no cantinho'
+                                            : 'Comprado • Toque para prévia ou equipar')
+                                        : 'Nível ${item.minLevel}+ • ${item.cost} pts (toque p/ prévia)',
                                 style: TextStyle(
-                                  color: equipped
-                                      ? accentBlue
-                                      : AppColors.textSecondaryOf(context),
-                                  fontSize: 11.5,
+                                  color: AppColors.textSecondaryOf(context),
+                                  fontSize: 11,
                                 ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        if (lockedByLevel)
-                          Chip(
-                            label: Text(
-                              'Nv. ${item.minLevel}',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            avatar: const Icon(Icons.lock_outline_rounded, size: 14),
+                        if (levelLocked)
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 18,
+                            color: AppColors.textSecondaryOf(context),
                           )
                         else if (unlocked)
                           FilledButton.tonal(
                             onPressed: () => _handleBuyOrEquip(item),
-                            child: Text(equipped ? 'Equipado' : 'Equipar'),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              equipped ? 'Equipado' : 'Equipar',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
                           )
                         else
                           FilledButton(
+                            onPressed: () => _handleBuyOrEquip(item),
                             style: FilledButton.styleFrom(
-                              backgroundColor: canAfford
-                                  ? accentPink
+                              backgroundColor: available >= item.cost
+                                  ? accentBlue
                                   : AppColors.elevatedSurfaceOf(context),
-                              foregroundColor: canAfford
+                              foregroundColor: available >= item.cost
                                   ? Colors.white
                                   : AppColors.textSecondaryOf(context),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            onPressed: () => _handleBuyOrEquip(item),
-                            child: Text('Comprar (${item.cost})'),
+                            child: Text(
+                              'Comprar (${item.cost})',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
                           ),
                       ],
                     ),
                   ),
                 );
               }),
-              const SizedBox(height: 16),
 
-              // 4. Trilha de Recompensas dos Níveis
+              const SizedBox(height: 16),
+              // 4. Mapa de Recompensas por Nível + Molduras + Aurora Boreal
               Text(
-                'Trilha de Recompensas dos Níveis',
+                'Recompensas por Nível de Sintonia',
                 style: TextStyle(
                   color: AppColors.textPrimaryOf(context),
                   fontSize: 15,
@@ -563,57 +520,70 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ),
               const SizedBox(height: 8),
               _RewardLevelCard(
-                icon: Icons.eco_rounded,
-                title: 'Nível 1 — Faísca (0–49 pts)',
+                icon: Icons.favorite_rounded,
+                title: 'Nível 1 • Faísca (0–49 pts)',
                 description:
-                    'Broto jovem na Árvore do Casal, Toque Fantasma Batida de Coração e primeiros enfeites/itens natalinos.',
-                unlocked: level.level >= 1,
+                    'Estúdio Inicial no Cantinho do Casal, Toque Fantasma Batida de Coração e primeiros móveis/itens natalinos.',
+                unlocked: true,
+              ),
+              _RewardLevelCard(
+                icon: Icons.bolt_rounded,
+                title: 'Nível 2 • Conexão (50–99 pts)',
+                description:
+                    'Sala & Café no Cantinho, Molduras Luminosas de Avatar e Toque Fantasma SOS Saudade.',
+                unlocked: level.level >= 2,
               ),
               _RewardLevelCard(
                 icon: Icons.auto_awesome_rounded,
-                title: 'Nível 2 — Conexão (50–99 pts)',
+                title: 'Nível 3 • Cumplicidade (100–199 pts)',
                 description:
-                    'Árvore média animada, Molduras luminosas no Avatar e Toques Fantasma SOS Saudade & Beijo Triplo.',
-                unlocked: level.hasAvatarFrames,
-              ),
-              if (level.hasAvatarFrames) ...[
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: kAvatarFrameOptions.map((frame) {
-                      return ChoiceChip(
-                        label: Text(
-                          frame.label,
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        selected: themeCtrl.avatarFrameId == frame.id,
-                        onSelected: (_) => themeCtrl.setAvatarFrameId(frame.id),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-              _RewardLevelCard(
-                icon: Icons.workspace_premium_rounded,
-                title: 'Nível 3 — Cumplicidade (100–199 pts)',
-                description:
-                    'Árvore frondosa com partículas, Selos exclusivos nas Memórias e Cartinhas + luzes natalinas animadas.',
-                unlocked: level.hasStamps,
+                    'Duplex Panorâmico com luzes no Cantinho, Selos especiais de Memórias & Cartinhas e Beijo Triplo.',
+                unlocked: level.level >= 3,
               ),
               _RewardLevelCard(
                 icon: Icons.nights_stay_rounded,
-                title: 'Nível 4 — Sintonia Máxima (200+ pts)',
+                title: 'Nível 4 • Sintonia Máxima (200+ pts)',
                 description:
-                    'Árvore majestosa luminosa, itens lendários e Tema Visual Secreto Aurora Boreal.',
-                unlocked: level.hasAuroraTheme,
+                    'Cobertura dos Sonhos no Cantinho, Lareira/Aurora e Tema Secreto Aurora Boreal.',
+                unlocked: level.level >= 4,
               ),
-              if (level.hasAuroraTheme)
-                OutlinedButton.icon(
+
+              const SizedBox(height: 10),
+              if (level.level >= 2) ...[
+                Text(
+                  'Moldura do Avatar',
+                  style: TextStyle(
+                    color: AppColors.textPrimaryOf(context),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in const {
+                      'gold': 'Dourada',
+                      'neon': 'Neon',
+                      'christmas': 'Natalina',
+                      'none': 'Clássica',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: themeCtrl.avatarFrameId == entry.key,
+                        onSelected: (_) =>
+                            themeCtrl.setAvatarFrameId(entry.key),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (level.level >= 4)
+                FilledButton.icon(
                   onPressed: () => themeCtrl.setVisualTheme(
-                    AppVisualTheme.aurora,
-                    markPromptSeen: true,
+                    themeCtrl.isAurora
+                        ? AppVisualTheme.dark
+                        : AppVisualTheme.aurora,
                   ),
                   icon: const Icon(Icons.auto_awesome_rounded, size: 16),
                   label: Text(
@@ -625,164 +595,6 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildPurchasedOrnamentTray(
-    BuildContext context, {
-    required dynamic exp,
-    required CoupleTreeCustomizationModel tree,
-    required Color accentBlue,
-  }) {
-    final trayItems = tree.unlockedItemIds
-        .map(findTreeItemById)
-        .whereType<CoupleTreeItem>()
-        .where(
-          (i) =>
-              i.id != 'top_none' &&
-              i.id != 'ornament_none' &&
-              (i.slot == TreeItemSlot.top ||
-                  i.slot == TreeItemSlot.ornament ||
-                  i.slot == TreeItemSlot.companion),
-        )
-        .toList();
-
-    return Container(
-      key: const ValueKey('purchased_ornaments_tray'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.borderOf(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.drag_indicator_rounded, size: 17, color: accentBlue),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Bandeja de Enfeites (${trayItems.length})',
-                  style: TextStyle(
-                    color: AppColors.textPrimaryOf(context),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                key: const ValueKey('auto_decorate_button'),
-                onPressed: trayItems.isEmpty
-                    ? null
-                    : () async {
-                        await exp.autoDecoratePlacedOrnaments(
-                          actorUid: widget.controller.activeViewer.uid,
-                        );
-                      },
-                icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
-                label: const Text('Auto-Decorar'),
-              ),
-            ],
-          ),
-          if (trayItems.isEmpty)
-            Text(
-              'Compre enfeites, luzes ou itens natalinos na loja abaixo para arrastar e pendurar nos galhos!',
-              style: TextStyle(
-                color: AppColors.textSecondaryOf(context),
-                fontSize: 11.5,
-              ),
-            )
-          else ...[
-            Text(
-              'Arraste um item para a árvore 3D ou toque nele e depois no galho.',
-              style: TextStyle(
-                color: AppColors.textSecondaryOf(context),
-                fontSize: 11,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 74,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: trayItems.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (ctx, idx) {
-                  final item = trayItems[idx];
-                  final isPlacing = _placingItem?.id == item.id;
-                  final chip = Container(
-                    width: 88,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isPlacing
-                          ? AppColors.badgeBlueOf(context)
-                          : AppColors.elevatedSurfaceOf(context),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isPlacing
-                            ? accentBlue
-                            : AppColors.borderOf(context),
-                        width: isPlacing ? 1.5 : 1.0,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CoupleTreeItemThumbnail(item: item, size: 34),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.textPrimaryOf(context),
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-
-                  return Draggable<CoupleTreeItem>(
-                    data: item,
-                    feedback: Material(
-                      color: Colors.transparent,
-                      child: Opacity(
-                        opacity: 0.88,
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceOf(context),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: accentBlue, width: 1.5),
-                          ),
-                          child: CoupleTreeItemThumbnail(item: item, size: 42),
-                        ),
-                      ),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        setState(() {
-                          _placingItem = isPlacing ? null : item;
-                        });
-                      },
-                      child: chip,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -811,7 +623,7 @@ class _RewardLevelCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: unlocked
-              ? AppColors.accentBlueOf(context).withValues(alpha: 0.45)
+              ? AppColors.accentBlueOf(context).withValues(alpha: 0.4)
               : AppColors.borderOf(context),
         ),
       ),
@@ -837,14 +649,14 @@ class _RewardLevelCard extends StatelessWidget {
                         title,
                         style: TextStyle(
                           color: AppColors.textPrimaryOf(context),
-                          fontSize: 12.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     Icon(
                       unlocked
-                          ? Icons.lock_open_rounded
+                          ? Icons.check_circle_rounded
                           : Icons.lock_outline_rounded,
                       size: 15,
                       color: unlocked

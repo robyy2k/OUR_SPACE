@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme_controller.dart';
 import 'our_space_logo.dart';
 
-/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.4.0").
+/// Modal polido de Nota de Atualização ("Novidades do OUR SPACE v1.5.0").
 Future<void> showReleaseNotesDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
@@ -45,7 +45,7 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                             ),
                           ),
                           Text(
-                            'Versão 1.4.0',
+                            'Versão 1.5.0',
                             style: TextStyle(
                               color: accentPink,
                               fontSize: 12,
@@ -63,11 +63,25 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                     child: Column(
                       children: [
                         const _ReleaseItemRow(
-                          emoji: '🎄',
-                          title: 'Árvore 3D Real estilo Blender com Arrastar-e-Soltar',
+                          emoji: '🏡',
+                          title: 'Novo Cantinho Isométrico do Casal',
                           description:
-                              'Modelos 3D reais (.glb) com iluminação PBR, rotação 360°, bandeja de enfeites comprados e Raycaster para pendurar nos galhos, topo e base em sincronia entre os dois aparelhos.',
+                              'Decore o quarto isométrico de vocês dois com 57 móveis, pisos, janelas, lareira, árvore de Natal iluminada, pets e quadro com as fotos reais de vocês na parede!',
                           accent: AppColors.christmasEmerald,
+                        ),
+                        _ReleaseItemRow(
+                          emoji: '💬',
+                          title: '+25 Pontos na Pergunta do Dia & Desafios (máx. 3/dia)',
+                          description:
+                              'Respondam juntos a Pergunta do Dia (+25 pts) e completem até 3 Desafios Relâmpago por dia (+10 pts cada) para decorar o cantinho.',
+                          accent: accentPink,
+                        ),
+                        _ReleaseItemRow(
+                          emoji: '📸',
+                          title: 'Foto de Perfil do Casal Sincronizada & Trilha Sonora com Prévia de 30s + IA',
+                          description:
+                              'Foto dele e dela sincronizadas na Home, Chat e no quadro do cantinho, além de prévia de 30s do Spotify com significado pela OUR AI.',
+                          accent: accentBlue,
                         ),
                         _ReleaseItemRow(
                           emoji: '📸',

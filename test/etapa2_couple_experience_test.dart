@@ -1579,12 +1579,12 @@ void main() {
     });
   });
 
-  group('Etapa 2 — 11. Economia Dual, +25 pts Pergunta do Dia e Árvore Evolutiva', () {
+  group('Etapa 2 — 11. Economia Dual, +25 pts Pergunta do Dia e Cantinho Isométrico', () {
     test('Pergunta do Dia rende +25 pts ao ser respondida pelos dois e loja desconta apenas availableSyncPoints', () async {
-      expect(kCoupleTreeCatalog.length, 54);
+      expect(kCoupleTreeCatalog.length, 57);
       expect(
         kCoupleTreeCatalog.where((i) => i.isChristmasItem).length,
-        greaterThanOrEqualTo(15),
+        greaterThanOrEqualTo(10),
       );
 
       final bus = _FakeCoupleFirestoreBus();
@@ -1620,7 +1620,7 @@ void main() {
 
       // Bloqueia compra de item Nível 2 enquanto está no Nível 1 (40 pts)
       final lvl2Item =
-          kCoupleTreeCatalog.firstWhere((i) => i.id == 'species_cherry');
+          kCoupleTreeCatalog.firstWhere((i) => i.id == 'corner_snow_pine_gifts');
       final blocked = await exp.buyTreeItem(lvl2Item, actorUid: 'uid_a');
       expect(blocked, isFalse);
 
@@ -1637,17 +1637,17 @@ void main() {
       expect(exp.syncPoints, 65);
       expect(exp.availableSyncPoints, 65);
 
-      // Compra item Nível 1 (20 pts) -> syncPoints permanece 65, availableSyncPoints cai para 45
+      // Compra item Nível 1 (35 pts) -> syncPoints permanece 65, availableSyncPoints cai para 30
       final pineItem =
-          kCoupleTreeCatalog.firstWhere((i) => i.id == 'species_xmas_pine');
+          kCoupleTreeCatalog.firstWhere((i) => i.id == 'corner_xmas_pine_lit');
       final bought = await exp.buyTreeItem(pineItem, actorUid: 'uid_a');
       expect(bought, isTrue);
       expect(exp.syncPoints, 65);
-      expect(exp.availableSyncPoints, 45);
-      expect(exp.treeCustomization.isEquipped('species_xmas_pine'), isTrue);
+      expect(exp.availableSyncPoints, 30);
+      expect(exp.treeCustomization.isEquipped('corner_xmas_pine_lit'), isTrue);
     });
 
-    testWidgets('SyncLevelsScreen exibe Árvore Ilustrada, 6 camadas, prévia ao vivo e miniaturas vetoriais', (tester) async {
+    testWidgets('SyncLevelsScreen exibe Cantinho Isométrico, 8 slots, prévia ao vivo e miniaturas vetoriais', (tester) async {
       final ws = CoupleWorkspaceController();
 
       await tester.pumpWidget(
@@ -1658,45 +1658,32 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Níveis & Árvore do Casal'), findsOneWidget);
-      expect(find.byKey(const ValueKey('couple_tree_stage')), findsOneWidget);
+      expect(find.text('Níveis & Cantinho do Casal'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('reset_tree_camera_button')),
+        find.byKey(const ValueKey('couple_cozy_room_stage')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('tree_3d_hud_hint')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cozy_room_hud_hint')), findsOneWidget);
+      expect(find.byKey(const ValueKey('room_slot_frame')), findsOneWidget);
+      expect(find.byKey(const ValueKey('room_slot_corner')), findsOneWidget);
       expect(find.byKey(const ValueKey('wallet_available_points')), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Céu & Atmosfera'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-      expect(find.text('Céu & Atmosfera'), findsOneWidget);
-      expect(find.text('Tronco & Copa'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('purchased_ornaments_tray')),
-        -150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-      expect(
-        find.byKey(const ValueKey('purchased_ornaments_tray')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('auto_decorate_button')),
-        findsOneWidget,
-      );
 
-      final pineFinder = find.byKey(const ValueKey('tree_item_species_xmas_pine'));
+      // Tocar diretamente no slot do Canto Direito seleciona a categoria Canto Direito
+      await tester.tap(find.byKey(const ValueKey('room_slot_corner')));
+      await tester.pump();
+
+      final pineFinder =
+          find.byKey(const ValueKey('tree_item_corner_xmas_pine_lit'));
       await tester.scrollUntilVisible(
         pineFinder,
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
-      expect(find.text('Pinheiro Clássico Natalino'), findsOneWidget);
+      expect(
+        find.text('Pinheiro de Natal Iluminado Completo'),
+        findsOneWidget,
+      );
 
       await tester.tap(pineFinder);
       await tester.pump();
@@ -1713,37 +1700,6 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       ws.dispose();
-    });
-
-    test('placedOrnaments e selectedTreeModel serializam, posicionam, removem e auto-decoram', () async {
-      final exp = CoupleExperienceController();
-      addTearDown(exp.dispose);
-
-      const orn = PlacedTreeOrnament(
-        instanceId: 'orn_1',
-        itemId: 'ornament_xmas_balls',
-        meshIndex: 2,
-        x: 0.45,
-        y: 1.8,
-        z: -0.35,
-        scale: 1.0,
-        rotationY: 0.7,
-      );
-      await exp.placeOrMoveTreeOrnament(orn, actorUid: 'u1');
-      expect(exp.treeCustomization.placedOrnaments.length, 1);
-      expect(exp.treeCustomization.placedOrnaments.first.x, 0.45);
-
-      final roundTrip = CoupleTreeCustomizationModel.fromFirestore(
-        exp.treeCustomization.toRestMap(),
-      );
-      expect(roundTrip.placedOrnaments.length, 1);
-      expect(roundTrip.placedOrnaments.first.instanceId, 'orn_1');
-
-      await exp.removePlacedTreeOrnament('orn_1', actorUid: 'u1');
-      expect(exp.treeCustomization.placedOrnaments, isEmpty);
-
-      await exp.autoDecoratePlacedOrnaments(actorUid: 'u1');
-      expect(exp.treeCustomization.placedOrnaments, isNotEmpty);
     });
   });
 

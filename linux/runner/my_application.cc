@@ -4,21 +4,12 @@
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
-#ifdef HAVE_WEBKIT2GTK
-#include <webkit2/webkit2.h>
-#endif
 
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
-#ifdef HAVE_WEBKIT2GTK
-  GtkWidget* fixed_layer;
-  GtkWidget* webview;
-  FlMethodChannel* webview_channel;
-  gchar* current_url;
-#endif
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -27,152 +18,6 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
-
-#ifdef HAVE_WEBKIT2GTK
-static void on_webkit_js_message(WebKitUserContentManager* manager,
-                                 WebKitJavascriptResult* js_result,
-                                 gpointer user_data) {
-  MyApplication* self = MY_APPLICATION(user_data);
-  if (!self->webview_channel) return;
-  JSCValue* value = webkit_javascript_result_get_js_value(js_result);
-  if (!value) return;
-  gchar* msg = jsc_value_to_string(value);
-  if (msg) {
-    g_autoptr(FlValue) arg = fl_value_new_string(msg);
-    fl_method_channel_invoke_method(self->webview_channel, "onJsMessage", arg,
-                                    nullptr, nullptr, nullptr);
-    g_free(msg);
-  }
-}
-
-static void on_webkit_load_changed(WebKitWebView* webview,
-                                   WebKitLoadEvent load_event,
-                                   gpointer user_data) {
-  if (load_event == WEBKIT_LOAD_FINISHED) {
-    MyApplication* self = MY_APPLICATION(user_data);
-    if (self->webview_channel) {
-      fl_method_channel_invoke_method(self->webview_channel, "onPageFinished",
-                                      nullptr, nullptr, nullptr, nullptr);
-    }
-  }
-}
-
-static void ensure_linux_webview(MyApplication* self) {
-  if (self->webview) return;
-
-  WebKitUserContentManager* ucm = webkit_user_content_manager_new();
-  webkit_user_content_manager_register_script_message_handler(
-      ucm, "ourSpaceBridge");
-  g_signal_connect(ucm, "script-message-received::ourSpaceBridge",
-                   G_CALLBACK(on_webkit_js_message), self);
-
-  self->webview = webkit_web_view_new_with_user_content_manager(ucm);
-  g_object_unref(ucm);
-
-  WebKitSettings* settings =
-      webkit_web_view_get_settings(WEBKIT_WEB_VIEW(self->webview));
-  webkit_settings_set_enable_javascript(settings, TRUE);
-  webkit_settings_set_enable_webgl(settings, TRUE);
-  webkit_settings_set_hardware_acceleration_policy(
-      settings, WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS);
-
-  g_signal_connect(self->webview, "load-changed",
-                   G_CALLBACK(on_webkit_load_changed), self);
-
-  gtk_fixed_put(GTK_FIXED(self->fixed_layer), self->webview, 0, 0);
-  gtk_widget_hide(self->webview);
-}
-
-static void handle_linux_webview_call(FlMethodChannel* channel,
-                                      FlMethodCall* method_call,
-                                      gpointer user_data) {
-  MyApplication* self = MY_APPLICATION(user_data);
-  const gchar* method = fl_method_call_get_name(method_call);
-  FlValue* args = fl_method_call_get_args(method_call);
-
-  if (g_strcmp0(method, "isAvailable") == 0) {
-    g_autoptr(FlValue) res = fl_value_new_bool(TRUE);
-    fl_method_call_respond_success(method_call, res, nullptr);
-    return;
-  }
-
-  if (g_strcmp0(method, "show") == 0 && args &&
-      fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
-    ensure_linux_webview(self);
-    FlValue* url_val = fl_value_lookup_string(args, "url");
-    FlValue* x_val = fl_value_lookup_string(args, "x");
-    FlValue* y_val = fl_value_lookup_string(args, "y");
-    FlValue* w_val = fl_value_lookup_string(args, "w");
-    FlValue* h_val = fl_value_lookup_string(args, "h");
-
-    gint x = x_val ? (gint)fl_value_get_float(x_val) : 0;
-    gint y = y_val ? (gint)fl_value_get_float(y_val) : 0;
-    gint w = w_val ? (gint)fl_value_get_float(w_val) : 320;
-    gint h = h_val ? (gint)fl_value_get_float(h_val) : 300;
-    if (w < 10) w = 10;
-    if (h < 10) h = 10;
-
-    gtk_fixed_move(GTK_FIXED(self->fixed_layer), self->webview, x, y);
-    gtk_widget_set_size_request(self->webview, w, h);
-    gtk_widget_show(self->webview);
-
-    if (url_val && fl_value_get_type(url_val) == FL_VALUE_TYPE_STRING) {
-      const gchar* url = fl_value_get_string(url_val);
-      if (!self->current_url || g_strcmp0(self->current_url, url) != 0) {
-        g_free(self->current_url);
-        self->current_url = g_strdup(url);
-        webkit_web_view_load_uri(WEBKIT_WEB_VIEW(self->webview), url);
-      }
-    }
-    fl_method_call_respond_success(method_call, nullptr, nullptr);
-    return;
-  }
-
-  if (g_strcmp0(method, "updateRect") == 0 && args &&
-      fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
-    if (self->webview) {
-      FlValue* x_val = fl_value_lookup_string(args, "x");
-      FlValue* y_val = fl_value_lookup_string(args, "y");
-      FlValue* w_val = fl_value_lookup_string(args, "w");
-      FlValue* h_val = fl_value_lookup_string(args, "h");
-
-      gint x = x_val ? (gint)fl_value_get_float(x_val) : 0;
-      gint y = y_val ? (gint)fl_value_get_float(y_val) : 0;
-      gint w = w_val ? (gint)fl_value_get_float(w_val) : 320;
-      gint h = h_val ? (gint)fl_value_get_float(h_val) : 300;
-      if (w < 10) w = 10;
-      if (h < 10) h = 10;
-
-      gtk_fixed_move(GTK_FIXED(self->fixed_layer), self->webview, x, y);
-      gtk_widget_set_size_request(self->webview, w, h);
-    }
-    fl_method_call_respond_success(method_call, nullptr, nullptr);
-    return;
-  }
-
-  if (g_strcmp0(method, "hide") == 0) {
-    if (self->webview) {
-      gtk_widget_hide(self->webview);
-    }
-    fl_method_call_respond_success(method_call, nullptr, nullptr);
-    return;
-  }
-
-  if (g_strcmp0(method, "evalJs") == 0 && args &&
-      fl_value_get_type(args) == FL_VALUE_TYPE_STRING) {
-    if (self->webview) {
-      const gchar* script = fl_value_get_string(args);
-      webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(self->webview),
-                                          script, -1, nullptr, nullptr, nullptr,
-                                          nullptr, nullptr);
-    }
-    fl_method_call_respond_success(method_call, nullptr, nullptr);
-    return;
-  }
-
-  fl_method_call_respond_not_implemented(method_call, nullptr);
-}
-#endif
 
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
@@ -220,25 +65,7 @@ static void my_application_activate(GApplication* application) {
   gdk_rgba_parse(&background_color, "#000000");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
-#ifdef HAVE_WEBKIT2GTK
-  GtkWidget* overlay = gtk_overlay_new();
-  gtk_widget_show(overlay);
-  gtk_container_add(GTK_CONTAINER(overlay), GTK_WIDGET(view));
-  self->fixed_layer = gtk_fixed_new();
-  gtk_widget_show(self->fixed_layer);
-  gtk_overlay_add_overlay(GTK_OVERLAY(overlay), self->fixed_layer);
-  gtk_container_add(GTK_CONTAINER(window), overlay);
-
-  FlEngine* engine = fl_view_get_engine(view);
-  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
-  self->webview_channel = fl_method_channel_new(
-      fl_engine_get_binary_messenger(engine), "our_space/linux_webview",
-      FL_METHOD_CODEC(codec));
-  fl_method_channel_set_method_call_handler(
-      self->webview_channel, handle_linux_webview_call, self, nullptr);
-#else
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
-#endif
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
@@ -293,10 +120,6 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
-#ifdef HAVE_WEBKIT2GTK
-  g_clear_pointer(&self->current_url, g_free);
-  g_clear_object(&self->webview_channel);
-#endif
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

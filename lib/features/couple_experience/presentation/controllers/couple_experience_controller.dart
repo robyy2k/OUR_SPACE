@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -667,9 +666,6 @@ class CoupleExperienceController extends ChangeNotifier {
     final nextTree = _treeCustomization.copyWith(
       unlockedItemIds: nextUnlocked,
       equippedItemIds: nextEquipped,
-      selectedTreeModel: item.slot == TreeItemSlot.species
-          ? item.id
-          : _treeCustomization.selectedTreeModel,
       spentSyncPoints: _treeCustomization.spentSyncPoints + item.cost,
       updatedBy: actorUid,
       updatedAt: DateTime.now(),
@@ -702,9 +698,6 @@ class CoupleExperienceController extends ChangeNotifier {
     );
     final nextTree = _treeCustomization.copyWith(
       equippedItemIds: nextEquipped,
-      selectedTreeModel: item.slot == TreeItemSlot.species
-          ? item.id
-          : _treeCustomization.selectedTreeModel,
       updatedBy: actorUid,
       updatedAt: DateTime.now(),
     );
@@ -783,81 +776,26 @@ class CoupleExperienceController extends ChangeNotifier {
     }
   }
 
-  /// Distribui automaticamente os itens comprados de galho, topo e base.
+  /// Equipa automaticamente os itens comprados de maior nível em cada slot do cantinho.
   Future<void> autoDecoratePlacedOrnaments({
     required String actorUid,
   }) async {
-    final unlocked = _treeCustomization.unlockedItemIds
-        .map(findTreeItemById)
-        .whereType<CoupleTreeItem>()
-        .where(
-          (i) =>
-              i.id != 'top_none' &&
-              i.id != 'ornament_none' &&
-              (i.slot == TreeItemSlot.top ||
-                  i.slot == TreeItemSlot.ornament ||
-                  i.slot == TreeItemSlot.companion),
-        )
-        .toList();
-
-    final generated = <PlacedTreeOrnament>[];
-    var branchIdx = 0;
-    var groundIdx = 0;
-    final stamp = DateTime.now().millisecondsSinceEpoch;
-
-    for (final item in unlocked) {
-      if (item.slot == TreeItemSlot.top) {
-        generated.add(
-          PlacedTreeOrnament(
-            instanceId: 'auto_${item.id}_$stamp',
-            itemId: item.id,
-            meshIndex: 0,
-            x: 0.0,
-            y: 3.1,
-            z: 0.0,
-            scale: 1.0,
-          ),
-        );
-      } else if (item.slot == TreeItemSlot.companion) {
-        final angle = groundIdx * 1.35 + 0.4;
-        final radius = 1.25 + (groundIdx % 2) * 0.35;
-        generated.add(
-          PlacedTreeOrnament(
-            instanceId: 'auto_${item.id}_$stamp',
-            itemId: item.id,
-            meshIndex: groundIdx % 8,
-            x: double.parse((radius * _cosApprox(angle)).toStringAsFixed(3)),
-            y: 0.05,
-            z: double.parse((radius * _sinApprox(angle)).toStringAsFixed(3)),
-            scale: 1.0,
-            rotationY: -angle,
-          ),
-        );
-        groundIdx++;
-      } else {
-        for (var copy = 0; copy < 3; copy++) {
-          final angle = (branchIdx * 1.15) + copy * 2.09;
-          final y = 1.35 + ((branchIdx + copy) % 4) * 0.38;
-          final r = 0.85 - ((y - 1.3) * 0.25).clamp(0.0, 0.45);
-          generated.add(
-            PlacedTreeOrnament(
-              instanceId: 'auto_${item.id}_${copy}_$stamp',
-              itemId: item.id,
-              meshIndex: (branchIdx + copy) % 8,
-              x: double.parse((r * _cosApprox(angle)).toStringAsFixed(3)),
-              y: double.parse(y.toStringAsFixed(3)),
-              z: double.parse((r * _sinApprox(angle)).toStringAsFixed(3)),
-              scale: 1.0,
-              rotationY: angle,
-            ),
-          );
-        }
-        branchIdx++;
+    final nextEquipped = List<String>.from(_treeCustomization.equippedItemIds);
+    for (final slot in TreeItemSlot.values) {
+      final unlockedForSlot = _treeCustomization.unlockedItemIds
+          .map(findTreeItemById)
+          .whereType<CoupleTreeItem>()
+          .where((i) => i.slot == slot)
+          .toList();
+      if (unlockedForSlot.isNotEmpty) {
+        unlockedForSlot.sort((a, b) => b.cost.compareTo(a.cost));
+        nextEquipped.removeWhere((id) => findTreeItemById(id)?.slot == slot);
+        nextEquipped.add(unlockedForSlot.first.id);
       }
     }
 
     final nextTree = _treeCustomization.copyWith(
-      placedOrnaments: generated,
+      equippedItemIds: nextEquipped,
       updatedBy: actorUid,
       updatedAt: DateTime.now(),
     );
@@ -873,9 +811,6 @@ class CoupleExperienceController extends ChangeNotifier {
       );
     }
   }
-
-  static double _cosApprox(double a) => math.cos(a);
-  static double _sinApprox(double a) => math.sin(a);
 
   static List<String> _equipItemInList(
     List<String> current,
