@@ -8,6 +8,13 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/couple_avatar_widget.dart';
 import '../../data/models/couple_house_model.dart';
+import '../../data/services/house_sound_service.dart';
+
+/// Direções de visualização dos bonequinhos chibi em pixel art.
+enum ChibiDirection { front, back, left, right }
+
+/// Poses animadas dos bonequinhos durante a rotina na casa.
+enum ChibiPose { idle, walking, sitting, coffee, reading, waving, hugging }
 
 /// Cache global do spritesheet `assets/room_sprites/Pixel_Interiors/Interior.png`.
 class InteriorSpriteCache {
@@ -42,8 +49,8 @@ class InteriorSpriteCache {
 }
 
 /// Palco da Casa 2D Top-Down em Pixel Art com Matriz Única (`18 × 11` tiles),
-/// alinhamento 1:1 entre paredes/pisos/grid de "Mover Móveis", evolução
-/// arquitetônica rica (Níveis 1..4), quadros com fotos reais do casal e bonequinhos vivos.
+/// física de colisão real (`walkableGrid`), pathfinding BFS pela escada central,
+/// bonequinhos 4 direções com poses, partículas ambientais e feedback sonoro.
 class CoupleHouse2DStage extends StatefulWidget {
   const CoupleHouse2DStage({
     super.key,
@@ -87,8 +94,9 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
   late final AnimationController _ticker;
   ui.Image? _spriteSheet;
 
-  // Modo "Mover Móveis" (Drag & Drop alinhado à matriz 18×11)
+  // Modo "Mover Móveis" & Som
   bool _moveMode = false;
+  bool _soundMuted = false;
   String? _selectedItemId;
   String? _draggingItemId;
   int? _hoverTileX;
@@ -96,13 +104,18 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
   int _dragOffsetCols = 0;
   int _dragOffsetRows = 0;
 
-  // Estado autônomo dos dois bonequinhos (coordenadas contínuas em unidades de tile)
-  Offset _blueTile = const Offset(8.5, 6.8);
-  Offset _blueTarget = const Offset(10.2, 6.8);
-  Offset _pinkTile = const Offset(10.5, 8.2);
-  Offset _pinkTarget = const Offset(9.2, 6.4);
-  bool _blueFacingRight = true;
-  bool _pinkFacingRight = false;
+  // Estado autônomo dos dois bonequinhos + rotas BFS tile-a-tile
+  Offset _blueTile = const Offset(8.5, 6.5);
+  Offset _pinkTile = const Offset(10.5, 8.5);
+  List<(int, int)> _bluePath = [];
+  List<(int, int)> _pinkPath = [];
+  ChibiDirection _blueDir = ChibiDirection.front;
+  ChibiDirection _pinkDir = ChibiDirection.front;
+  ChibiPose _bluePose = ChibiPose.idle;
+  ChibiPose _pinkPose = ChibiPose.idle;
+  ChibiPose _blueGoalPose = ChibiPose.idle;
+  ChibiPose _pinkGoalPose = ChibiPose.idle;
+
   int _walkTick = 0;
   double _animTime = 0.0;
 
@@ -114,10 +127,17 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
   String? _deliveringItemId;
   Offset? _deliveryTile;
   double _deliveryProgress = 0.0;
+  bool _deliverySoundPlayed = false;
 
   DateTime _lastFrame = DateTime.now();
   final math.Random _rng = math.Random();
   double _aiTimer = 0.0;
+
+  List<List<bool>> _currentWalkableGrid() => buildWalkableGrid(
+        widget.houseState,
+        level: widget.level,
+        activeEquippedIds: widget.equippedItemIds,
+      );
 
   @override
   void initState() {
@@ -130,6 +150,7 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
         }
       });
     }
+    _ensureChibisOnWalkableTiles();
     _ticker = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 60),
@@ -148,6 +169,13 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
         _startDeliveryUnboxing(item);
       }
     }
+    // Se algum móvel foi movido ou equipado, garante que nenhum bonequinho fique preso dentro dele
+    if (widget.houseState.placedFurniture !=
+            oldWidget.houseState.placedFurniture ||
+        widget.equippedItemIds.length != oldWidget.equippedItemIds.length ||
+        widget.level != oldWidget.level) {
+      _ensureChibisOnWalkableTiles();
+    }
   }
 
   @override
@@ -156,35 +184,90 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
     super.dispose();
   }
 
+  void _ensureChibisOnWalkableTiles() {
+    final walkable = _currentWalkableGrid();
+    final bCol = _blueTile.dx.floor().clamp(0, kHouseGridCols - 1);
+    final bRow = _blueTile.dy.floor().clamp(0, kHouseGridRows - 1);
+    if (!walkable[bRow][bCol]) {
+      final safe = findNearestWalkableTile(walkable, bCol, bRow);
+      if (safe != null) {
+        _blueTile = Offset(safe.$1 + 0.5, safe.$2 + 0.5);
+        _bluePath = [];
+      }
+    }
+    final pCol = _pinkTile.dx.floor().clamp(0, kHouseGridCols - 1);
+    final pRow = _pinkTile.dy.floor().clamp(0, kHouseGridRows - 1);
+    if (!walkable[pRow][pCol]) {
+      final safe = findNearestWalkableTile(walkable, pCol, pRow);
+      if (safe != null) {
+        _pinkTile = Offset(safe.$1 + 0.5, safe.$2 + 0.5);
+        _pinkPath = [];
+      }
+    }
+  }
+
+  void _routeChibi({
+    required bool isBlue,
+    required (int, int) goalTile,
+    ChibiPose arrivalPose = ChibiPose.idle,
+  }) {
+    final walkable = _currentWalkableGrid();
+    final cur = isBlue ? _blueTile : _pinkTile;
+    final start = (
+      cur.dx.floor().clamp(0, kHouseGridCols - 1),
+      cur.dy.floor().clamp(0, kHouseGridRows - 1),
+    );
+    final path = findTilePath(walkable, start, goalTile);
+    if (path.isEmpty) return;
+    if (isBlue) {
+      _bluePath = path;
+      _blueGoalPose = arrivalPose;
+    } else {
+      _pinkPath = path;
+      _pinkGoalPose = arrivalPose;
+    }
+  }
+
   void _startDeliveryUnboxing(HouseFurnitureItem item) {
+    final walkable = _currentWalkableGrid();
     final (tx, ty) = widget.houseState.tileForItem(item, level: widget.level);
     final centerTile = Offset(
       tx + item.widthTiles * 0.5,
       ty + item.heightTiles * 0.5,
     );
+    final adj = findAdjacentWalkableTiles(walkable, item, tx, ty);
+    if (adj.isNotEmpty) {
+      _routeChibi(isBlue: true, goalTile: adj.first, arrivalPose: ChibiPose.waving);
+      _routeChibi(
+        isBlue: false,
+        goalTile: adj.length > 1 ? adj[1] : adj.first,
+        arrivalPose: ChibiPose.waving,
+      );
+    }
     setState(() {
       _deliveringItemId = item.id;
       _deliveryTile = centerTile;
       _deliveryProgress = 0.001;
-      final standY = item.isWallItem
-          ? (ty == 4 ? 5.6 : 2.5)
-          : (ty + item.heightTiles + 0.4).clamp(5.4, 9.4);
-      _blueTarget = Offset((centerTile.dx - 0.8).clamp(1.5, 16.2), standY);
-      _pinkTarget = Offset((centerTile.dx + 0.8).clamp(1.5, 16.2), standY);
+      _deliverySoundPlayed = false;
       _blueBubble = 'Novo móvel! ✨';
       _pinkBubble = 'Amei! ❤️';
     });
   }
 
   void _triggerCoupleHug() {
-    final mid = Offset(
-      ((_blueTile.dx + _pinkTile.dx) * 0.5).clamp(2.0, 15.5),
-      ((_blueTile.dy + _pinkTile.dy) * 0.5).clamp(5.5, 9.2),
-    );
+    final walkable = _currentWalkableGrid();
+    final bCol = _blueTile.dx.floor().clamp(0, kHouseGridCols - 1);
+    final bRow = _blueTile.dy.floor().clamp(0, kHouseGridRows - 1);
+    final target = findNearestWalkableTile(walkable, bCol + 1, bRow) ??
+        findNearestWalkableTile(walkable, bCol - 1, bRow) ??
+        (bCol, bRow);
+    _routeChibi(isBlue: false, goalTile: target, arrivalPose: ChibiPose.hugging);
+    HouseSoundService.instance.playHeartChime(muted: _soundMuted);
     setState(() {
-      _blueTarget = Offset(mid.dx - 0.55, mid.dy);
-      _pinkTarget = Offset(mid.dx + 0.55, mid.dy);
-      _hugTimer = 3.2;
+      _bluePath = [];
+      _bluePose = ChibiPose.hugging;
+      _blueDir = ChibiDirection.front;
+      _hugTimer = 3.4;
       _blueBubble = 'Te amo! ❤️';
       _pinkBubble = 'Saudade! 💕';
     });
@@ -202,6 +285,10 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
 
     if (_deliveringItemId != null && _deliveryProgress > 0) {
       _deliveryProgress += dt * 0.42;
+      if (_deliveryProgress >= 0.48 && !_deliverySoundPlayed) {
+        _deliverySoundPlayed = true;
+        HouseSoundService.instance.playDeliveryUnbox(muted: _soundMuted);
+      }
       if (_deliveryProgress >= 1.0) {
         _deliveringItemId = null;
         _deliveryTile = null;
@@ -215,6 +302,8 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
       _hugTimer -= dt;
       if (_hugTimer <= 0) {
         _hugTimer = 0;
+        _bluePose = ChibiPose.idle;
+        _pinkPose = ChibiPose.idle;
         if (_deliveringItemId == null) {
           _blueBubble = null;
           _pinkBubble = null;
@@ -223,22 +312,15 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
     }
 
     if (!_moveMode) {
-      _blueTile = _stepTowards(
-        _blueTile,
-        _blueTarget,
-        dt * 1.9,
-        onDir: (dx) => _blueFacingRight = dx >= 0,
-      );
-      _pinkTile = _stepTowards(
-        _pinkTile,
-        _pinkTarget,
-        dt * 1.9,
-        onDir: (dx) => _pinkFacingRight = dx >= 0,
-      );
+      _advanceChibiAlongPath(isBlue: true, stepDist: dt * 2.25);
+      _advanceChibiAlongPath(isBlue: false, stepDist: dt * 2.15);
 
-      if (_deliveringItemId == null && _hugTimer <= 0) {
+      if (_deliveringItemId == null &&
+          _hugTimer <= 0 &&
+          _bluePath.isEmpty &&
+          _pinkPath.isEmpty) {
         _aiTimer += dt;
-        if (_aiTimer > 3.6) {
+        if (_aiTimer > 3.2) {
           _aiTimer = 0.0;
           _pickNextAutonomousTargets();
         }
@@ -248,20 +330,52 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
     if (mounted) setState(() {});
   }
 
-  Offset _stepTowards(
-    Offset cur,
-    Offset target,
-    double maxStep, {
-    required ValueChanged<double> onDir,
-  }) {
+  void _advanceChibiAlongPath({required bool isBlue, required double stepDist}) {
+    final path = isBlue ? _bluePath : _pinkPath;
+    if (path.isEmpty) {
+      if (isBlue && _bluePose == ChibiPose.walking) {
+        _bluePose = _blueGoalPose;
+        _blueDir = ChibiDirection.front;
+      } else if (!isBlue && _pinkPose == ChibiPose.walking) {
+        _pinkPose = _pinkGoalPose;
+        _pinkDir = ChibiDirection.front;
+      }
+      return;
+    }
+
+    final nextNode = path.first;
+    final target = Offset(nextNode.$1 + 0.5, nextNode.$2 + 0.5);
+    final cur = isBlue ? _blueTile : _pinkTile;
     final diff = target - cur;
     final dist = diff.distance;
-    if (dist <= maxStep || dist < 0.05) return target;
-    onDir(diff.dx);
-    return cur + (diff / dist) * maxStep;
+
+    final dir = diff.dx.abs() >= diff.dy.abs()
+        ? (diff.dx >= 0 ? ChibiDirection.right : ChibiDirection.left)
+        : (diff.dy >= 0 ? ChibiDirection.front : ChibiDirection.back);
+
+    if (isBlue) {
+      _blueDir = dir;
+      _bluePose = ChibiPose.walking;
+      if (dist <= stepDist) {
+        _blueTile = target;
+        _bluePath.removeAt(0);
+      } else {
+        _blueTile = cur + (diff / dist) * stepDist;
+      }
+    } else {
+      _pinkDir = dir;
+      _pinkPose = ChibiPose.walking;
+      if (dist <= stepDist) {
+        _pinkTile = target;
+        _pinkPath.removeAt(0);
+      } else {
+        _pinkTile = cur + (diff / dist) * stepDist;
+      }
+    }
   }
 
   void _pickNextAutonomousTargets() {
+    final walkable = _currentWalkableGrid();
     final equipped = widget.equippedItemIds
         .map(findHouseItemById)
         .whereType<HouseFurnitureItem>()
@@ -271,51 +385,75 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
     if (equipped.isNotEmpty && _rng.nextDouble() < 0.72) {
       final item = equipped[_rng.nextInt(equipped.length)];
       final (tx, ty) = widget.houseState.tileForItem(item, level: widget.level);
-      final cx = tx + item.widthTiles * 0.5;
-      final targetY = item.isWallItem
-          ? (ty == 4 ? 5.6 : 2.5)
-          : (ty + item.heightTiles + 0.35).clamp(5.4, 9.3);
+      final adj = findAdjacentWalkableTiles(walkable, item, tx, ty);
+      if (adj.isNotEmpty) {
+        final pose = switch (item.interaction) {
+          FurnitureInteraction.rest => ChibiPose.sitting,
+          FurnitureInteraction.coffee => ChibiPose.coffee,
+          FurnitureInteraction.read => ChibiPose.reading,
+          FurnitureInteraction.admire => ChibiPose.waving,
+          FurnitureInteraction.none => ChibiPose.idle,
+        };
+        _routeChibi(isBlue: true, goalTile: adj.first, arrivalPose: pose);
+        _routeChibi(
+          isBlue: false,
+          goalTile: adj.length > 1 ? adj[1] : adj.first,
+          arrivalPose: pose,
+        );
 
-      _blueTarget = Offset((cx - 0.6).clamp(1.5, 16.0), targetY);
-      _pinkTarget = Offset((cx + 0.6).clamp(1.5, 16.0), targetY);
-
-      switch (item.interaction) {
-        case FurnitureInteraction.coffee:
-          _blueBubble = 'Café? ☕';
-          _pinkBubble = 'Sim! 🍰';
-          break;
-        case FurnitureInteraction.read:
-          _blueBubble = 'Lendo 📖';
-          _pinkBubble = null;
-          break;
-        case FurnitureInteraction.admire:
-          _pinkBubble = 'Nossa foto! 🥰';
-          _blueBubble = null;
-          break;
-        case FurnitureInteraction.rest:
-        case FurnitureInteraction.none:
-          _blueBubble = null;
-          _pinkBubble = null;
-          break;
+        switch (item.interaction) {
+          case FurnitureInteraction.coffee:
+            _blueBubble = 'Café? ☕';
+            _pinkBubble = 'Sim! 🍰';
+            break;
+          case FurnitureInteraction.read:
+            _blueBubble = 'Lendo 📖';
+            _pinkBubble = null;
+            break;
+          case FurnitureInteraction.admire:
+            _pinkBubble = 'Nossa foto! 🥰';
+            _blueBubble = null;
+            break;
+          case FurnitureInteraction.rest:
+            _blueBubble = 'Descansando 💤';
+            _pinkBubble = null;
+            break;
+          case FurnitureInteraction.none:
+            _blueBubble = null;
+            _pinkBubble = null;
+            break;
+        }
+        return;
       }
-    } else {
-      _blueBubble = null;
-      _pinkBubble = null;
-      const waypoints = [
-        Offset(3.2, 7.2),
-        Offset(6.5, 6.8),
-        Offset(8.5, 6.0),
-        Offset(12.0, 8.6),
-        Offset(15.2, 6.8),
-        Offset(9.8, 2.5),
-      ];
-      _blueTarget = waypoints[_rng.nextInt(waypoints.length)];
-      _pinkTarget = waypoints[_rng.nextInt(waypoints.length)];
+    }
+
+    // Passeio autônomo incluindo o Hall Superior (forçando subida/descida pela escada!)
+    _blueBubble = null;
+    _pinkBubble = null;
+    const candidateTiles = [
+      (3, 7), // Quarto
+      (5, 7), // Perto da passagem
+      (8, 2), // Hall Superior esquerda (obriga subir escada!)
+      (12, 2), // Hall Superior direita (obriga subir escada!)
+      (8, 6), // Sala esquerda
+      (13, 8), // Sala inferior direita
+      (15, 6), // Sala direita
+    ];
+    final valid = candidateTiles.where((t) => walkable[t.$2][t.$1]).toList();
+    if (valid.isNotEmpty) {
+      _routeChibi(
+        isBlue: true,
+        goalTile: valid[_rng.nextInt(valid.length)],
+        arrivalPose: ChibiPose.idle,
+      );
+      _routeChibi(
+        isBlue: false,
+        goalTile: valid[_rng.nextInt(valid.length)],
+        arrivalPose: ChibiPose.idle,
+      );
     }
   }
 
-  /// Calcula o retângulo exato da matriz `18 × 11` com células inteiras em pixels
-  /// para evitar qualquer desalinhamento sub-pixel entre paredes e grid.
   Rect _computeBoardRect(double w, double h) {
     const padX = 8.0;
     const padTop = 36.0;
@@ -502,6 +640,8 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                             level: widget.level,
                             activeEquippedIds: widget.equippedItemIds,
                           )) {
+                        HouseSoundService.instance
+                            .playWoodSnap(muted: _soundMuted);
                         widget.onMoveFurniture?.call(dragId, hx, hy);
                       }
                     }
@@ -534,6 +674,8 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                       level: widget.level,
                       activeEquippedIds: widget.equippedItemIds,
                     )) {
+                      HouseSoundService.instance
+                          .playWoodSnap(muted: _soundMuted);
                       widget.onMoveFurniture?.call(sel.id, ax, ay);
                     }
                   }
@@ -543,22 +685,20 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
 
               final (tx, ty) = _pixelToTile(details.localPosition, board);
               final tappedTile = Offset(tx + 0.5, ty + 0.5);
-              if ((tappedTile - _blueTile).distance < 1.8 ||
-                  (tappedTile - _pinkTile).distance < 1.8) {
+              if ((tappedTile - _blueTile).distance < 1.6 ||
+                  (tappedTile - _pinkTile).distance < 1.6) {
                 _triggerCoupleHug();
-              } else if (isHouseTileValid(
-                tx,
-                ty,
-                isWallItem: false,
-                level: widget.level,
-              )) {
-                setState(() => _blueTarget = tappedTile);
+              } else {
+                final walkable = _currentWalkableGrid();
+                if (walkable[ty][tx]) {
+                  _routeChibi(isBlue: true, goalTile: (tx, ty));
+                }
               }
             },
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // 1. Casa 2D (Matriz Única 18×11 + Sombras + Luzes + Móveis + Bonequinhos)
+                // 1. Casa 2D (Matriz 18×11 + Partículas + Móveis + Bonequinhos 4D)
                 CustomPaint(
                   painter: _CoupleHouse2DPainter(
                     board: board,
@@ -575,11 +715,11 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                     hoverTileY: _hoverTileY,
                     blueTile: _blueTile,
                     pinkTile: _pinkTile,
-                    blueMoving: (_blueTarget - _blueTile).distance > 0.12,
-                    pinkMoving: (_pinkTarget - _pinkTile).distance > 0.12,
-                    blueFacingRight: _blueFacingRight,
-                    pinkFacingRight: _pinkFacingRight,
-                    walkFrame: (_walkTick ~/ 10) % 2,
+                    blueDir: _blueDir,
+                    pinkDir: _pinkDir,
+                    bluePose: _bluePose,
+                    pinkPose: _pinkPose,
+                    walkFrame: (_walkTick ~/ 8) % 4,
                     blueCharacter: widget.blueCharacter,
                     pinkCharacter: widget.pinkCharacter,
                     blueBubble: _blueBubble,
@@ -592,7 +732,7 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                   child: const SizedBox.expand(),
                 ),
 
-                // 2. Quadro na célula `wallMount` exibindo fotos reais (`avatarBase64`) do casal
+                // 2. Quadro na célula `wallMount` exibindo fotos reais (`avatarBase64`)
                 if (frameFootprintRect != null)
                   Positioned(
                     left: frameFootprintRect.left + 2,
@@ -680,13 +820,34 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                   ),
                 ),
 
-                // 4. Botões "Mover Móveis" e "Meu Bonequinho"
+                // 4. Botões Som (Mute), "Mover Móveis" e "Meu Bonequinho"
                 Positioned(
                   top: 6,
                   right: 10,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Material(
+                        color: Colors.black.withValues(alpha: 0.58),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          key: const ValueKey('toggle_house_sound_btn'),
+                          customBorder: const CircleBorder(),
+                          onTap: () =>
+                              setState(() => _soundMuted = !_soundMuted),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                              _soundMuted
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Material(
                         color: _moveMode
                             ? AppColors.christmasEmerald
@@ -776,7 +937,7 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                   ),
                 ),
 
-                // 5. Barra inferior: "Guardar no Inventário" ou dica contextual
+                // 5. Barra inferior: "Guardar no Inventário" ou dica
                 Positioned(
                   bottom: 4,
                   left: 10,
@@ -842,7 +1003,7 @@ class _CoupleHouse2DStageState extends State<CoupleHouse2DStage>
                               ),
                               child: Text(
                                 _moveMode
-                                    ? 'Arraste para células verdes (chão ou parede) • Vermelho = bloqueado'
+                                    ? 'Arraste para células verdes • Vermelho = parede/móvel'
                                     : 'Toque nos bonequinhos p/ abraçar • Segure um móvel p/ mover',
                                 style: const TextStyle(
                                   color: Colors.white,
@@ -888,10 +1049,10 @@ class _CoupleHouse2DPainter extends CustomPainter {
     required this.hoverTileY,
     required this.blueTile,
     required this.pinkTile,
-    required this.blueMoving,
-    required this.pinkMoving,
-    required this.blueFacingRight,
-    required this.pinkFacingRight,
+    required this.blueDir,
+    required this.pinkDir,
+    required this.bluePose,
+    required this.pinkPose,
     required this.walkFrame,
     required this.blueCharacter,
     required this.pinkCharacter,
@@ -917,10 +1078,10 @@ class _CoupleHouse2DPainter extends CustomPainter {
   final int? hoverTileY;
   final Offset blueTile;
   final Offset pinkTile;
-  final bool blueMoving;
-  final bool pinkMoving;
-  final bool blueFacingRight;
-  final bool pinkFacingRight;
+  final ChibiDirection blueDir;
+  final ChibiDirection pinkDir;
+  final ChibiPose bluePose;
+  final ChibiPose pinkPose;
   final int walkFrame;
   final CharacterConfig blueCharacter;
   final CharacterConfig pinkCharacter;
@@ -937,6 +1098,16 @@ class _CoupleHouse2DPainter extends CustomPainter {
   Offset _tileCenter(double tx, double ty, double tw, double th) =>
       Offset(board.left + tx * tw, board.top + ty * th);
 
+  /// Deslocamento vertical suave ao subir/descer a escada central (`rows 3..4, cols 9..10`).
+  double _stairStepOffsetY(Offset tilePos, List<List<HouseTileType>> map) {
+    final c = tilePos.dx.floor().clamp(0, kHouseGridCols - 1);
+    final r = tilePos.dy.floor().clamp(0, kHouseGridRows - 1);
+    if (map[r][c] != HouseTileType.stairs) return 0.0;
+    final stepBounce = math.sin(tilePos.dy * math.pi * 4).abs() * 2.5;
+    final elevation = (4.8 - tilePos.dy).clamp(0.0, 2.0) * 2.2;
+    return -(stepBounce + elevation);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final tw = board.width / kHouseGridCols;
@@ -946,17 +1117,16 @@ class _CoupleHouse2DPainter extends CustomPainter {
     // 1. ARQUITETURA PIXEL ART DESENHADA 1:1 A PARTIR DE `map[r][c]`
     _drawMatrixArchitecture(canvas, map, tw, th);
 
-    // 2. SOMBRAS AMBIENTAIS SUAVES & FEIXES DE LUZ QUENTE DAS JANELAS
+    // 2. SOMBRAS AMBIENTAIS & FEIXES DE LUZ QUENTE COM POEIRA DOURADA
     _drawAmbientShadowsAndLightBeams(canvas, map, tw, th);
 
-    // 3. TAPETES (no chão antes do grid ou depois — desenhar antes do grid deixa o grid visível sobre tapetes!)
+    // 3. TAPETES
     for (final item in equippedItems.where((i) => i.isRugItem)) {
       _drawFurnitureItem(canvas, item, tw, th);
     }
 
-    // 4. ITENS DE PAREDE (Janela, Relógio, Moldura base do Quadro)
+    // 4. ITENS DE PAREDE
     for (final item in equippedItems.where((i) => i.isWallItem)) {
-      // Quadro do casal é renderizado com fotos reais no overlay, mas desenhamos sombra/fundo sutil
       if (item.category == HouseFurnitureCategory.frames) {
         if (moveMode && item.id == selectedItemId) {
           final (fx, fy) = houseState.tileForItem(item, level: level);
@@ -979,78 +1149,92 @@ class _CoupleHouse2DPainter extends CustomPainter {
       _drawFurnitureItem(canvas, item, tw, th);
     }
 
-    // 5. LUZES FESTIVAS (STRING LIGHTS) NO NÍVEL 4
+    // 5. LUZES FESTIVAS NO NÍVEL 4
     if (level >= 4) {
       _drawFestiveStringLights(canvas, tw, th);
     }
 
-    // 6. GRADE DE POSICIONAMENTO EXATA (somente células `floor` ou `wallMount`)
+    // 6. GRADE DE POSICIONAMENTO EXATA
     if (moveMode) {
       _drawExactMatrixGrid(canvas, map, tw, th);
     }
 
-    // 7. ORDENAÇÃO POR PROFUNDIDADE Y (Móveis sólidos + Bonequinhos)
+    // 7. ORDENAÇÃO POR `bottomY` (PÉ DO SPRITE) PARA PROFUNDIDADE REAL
     final renderables = <_YRenderable>[];
     for (final item
         in equippedItems.where((i) => !i.isRugItem && !i.isWallItem)) {
       if (item.id == deliveringItemId && deliveryProgress < 0.55) continue;
       final (tx, ty) = houseState.tileForItem(item, level: level);
-      final activeY = (item.id == draggingItemId && hoverTileY != null)
-          ? (hoverTileY! + item.heightTiles).toDouble()
-          : (ty + item.heightTiles).toDouble();
+      final activeRowBottom = (item.id == draggingItemId && hoverTileY != null)
+          ? (hoverTileY! + item.heightTiles)
+          : (ty + item.heightTiles);
+      final bottomY = board.top + activeRowBottom * th;
       renderables.add(
         _YRenderable(
-          y: activeY,
-          draw: () => _drawFurnitureItem(canvas, item, tw, th),
+          bottomY: bottomY,
+          draw: () {
+            _drawFurnitureItem(canvas, item, tw, th);
+            // Vaporzinho subindo das canecas de café na mesa
+            if (item.interaction == FurnitureInteraction.coffee) {
+              final cx = board.left + (tx + item.widthTiles * 0.5) * tw;
+              final cy = board.top + (ty + 0.35) * th;
+              _drawCoffeeSteamParticles(canvas, Offset(cx, cy));
+            }
+          },
         ),
       );
     }
 
+    final blueCenter = _tileCenter(blueTile.dx, blueTile.dy, tw, th) +
+        Offset(0, _stairStepOffsetY(blueTile, map));
     renderables.add(
       _YRenderable(
-        y: blueTile.dy,
+        bottomY: blueCenter.dy + 4,
         draw: () => PixelChibiPainter.drawChibi(
           canvas,
-          center: _tileCenter(blueTile.dx, blueTile.dy, tw, th),
+          center: blueCenter,
           config: blueCharacter,
           pixelSize: 2.0,
-          walkFrame: blueMoving ? walkFrame : -1,
-          facingRight: blueFacingRight,
+          walkFrame: bluePose == ChibiPose.walking ? walkFrame : -1,
+          direction: blueDir,
+          pose: bluePose,
           bubbleText: blueBubble,
         ),
       ),
     );
 
+    final pinkCenter = _tileCenter(pinkTile.dx, pinkTile.dy, tw, th) +
+        Offset(0, _stairStepOffsetY(pinkTile, map));
     renderables.add(
       _YRenderable(
-        y: pinkTile.dy,
+        bottomY: pinkCenter.dy + 4,
         draw: () => PixelChibiPainter.drawChibi(
           canvas,
-          center: _tileCenter(pinkTile.dx, pinkTile.dy, tw, th),
+          center: pinkCenter,
           config: pinkCharacter,
           pixelSize: 2.0,
-          walkFrame: pinkMoving ? walkFrame : -1,
-          facingRight: pinkFacingRight,
+          walkFrame: pinkPose == ChibiPose.walking ? walkFrame : -1,
+          direction: pinkDir,
+          pose: pinkPose,
           bubbleText: pinkBubble,
         ),
       ),
     );
 
-    renderables.sort((a, b) => a.y.compareTo(b.y));
+    renderables.sort((a, b) => a.bottomY.compareTo(b.bottomY));
     for (final r in renderables) {
       r.draw();
     }
 
     // 8. CORAÇÕES NO ABRAÇO
     if (hugging) {
-      final mid = _tileCenter(
-        (blueTile.dx + pinkTile.dx) * 0.5,
-        (blueTile.dy + pinkTile.dy) * 0.5,
-        tw,
-        th,
+      final mid = Offset(
+        (blueCenter.dx + pinkCenter.dx) * 0.5,
+        (blueCenter.dy + pinkCenter.dy) * 0.5,
       );
-      _drawPixelHeart(canvas, mid + const Offset(-8, -32), 1.8);
-      _drawPixelHeart(canvas, mid + const Offset(8, -40), 1.5);
+      final floatBob = math.sin(animTime * 5) * 3.0;
+      _drawPixelHeart(canvas, mid + Offset(-8, -32 - floatBob), 1.8);
+      _drawPixelHeart(canvas, mid + Offset(8, -40 + floatBob), 1.5);
     }
 
     // 9. ANIMAÇÃO DE ENTREGA DE MÓVEL NOVO
@@ -1063,8 +1247,21 @@ class _CoupleHouse2DPainter extends CustomPainter {
     }
   }
 
-  /// Desenha cada célula `(c, r)` estritamente a partir de `map[r][c]` para
-  /// garantir alinhamento 100% exato com o grid de móveis.
+  void _drawCoffeeSteamParticles(Canvas canvas, Offset origin) {
+    final p = Paint()
+      ..color = Colors.white.withValues(alpha: 0.52)
+      ..isAntiAlias = false;
+    for (var i = 0; i < 3; i++) {
+      final phase = (animTime * 0.9 + i * 0.33) % 1.0;
+      final sx = origin.dx - 4 + i * 4 + math.sin(animTime * 3 + i) * 2.0;
+      final sy = origin.dy - phase * 14.0;
+      canvas.drawRect(
+        Rect.fromLTWH(sx, sy, 2.2, 2.2),
+        p..color = Colors.white.withValues(alpha: (1.0 - phase) * 0.55),
+      );
+    }
+  }
+
   void _drawMatrixArchitecture(
     Canvas canvas,
     List<List<HouseTileType>> map,
@@ -1098,7 +1295,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       ..strokeWidth = 1.0
       ..isAntiAlias = false;
 
-    // A) Nível 4: Varanda / Jardim Interno no canto superior esquerdo (cols 0..5, rows 0..2)
     if (level >= 4) {
       final gardenDeck = Rect.fromLTWH(
         board.left + 0.5 * tw,
@@ -1132,14 +1328,12 @@ class _CoupleHouse2DPainter extends CustomPainter {
         final sp = Paint()
           ..filterQuality = FilterQuality.none
           ..isAntiAlias = false;
-        // Cerca superior da varanda
         canvas.drawImageRect(
           spriteSheet!,
           const Rect.fromLTWH(504, 214, 136, 26),
           Rect.fromLTWH(board.left + 0.6 * tw, board.top + 0.2 * th, 5.2 * tw, 0.9 * th),
           sp,
         );
-        // Canteiros floridos na varanda
         canvas.drawImageRect(
           spriteSheet!,
           const Rect.fromLTWH(336, 424, 38, 24),
@@ -1161,7 +1355,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       }
     }
 
-    // B) Passo célula a célula da matriz 18×11
     for (var r = 0; r < kHouseGridRows; r++) {
       for (var c = 0; c < kHouseGridCols; c++) {
         final type = map[r][c];
@@ -1183,9 +1376,7 @@ class _CoupleHouse2DPainter extends CustomPainter {
           );
         } else if (type == HouseTileType.wallMount ||
             (type == HouseTileType.fixedDecor && (r == 1 || r == 4))) {
-          // Faixa de parede interna de tábuas verticais com rodapé alinhado à base da célula!
           if (r == 4 && type == HouseTileType.fixedDecor) {
-            // Lareira fica sobre piso da sala na linha 4
             _drawWoodPlankFloorCell(canvas, cellRect, r, c, pFloor, pFloorSeam);
           } else {
             canvas.drawRect(cellRect, pWallPlank);
@@ -1200,7 +1391,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
               Offset(cellRect.right, cellRect.bottom - 4),
               pWallSeam,
             );
-            // Rodapé exato nos últimos 4px antes do piso!
             canvas.drawRect(
               Rect.fromLTWH(
                 cellRect.left,
@@ -1212,35 +1402,28 @@ class _CoupleHouse2DPainter extends CustomPainter {
             );
           }
         } else {
-          // `floor`, `railing`, `stairs` e `fixedDecor` de chão têm piso de madeira na base
           _drawWoodPlankFloorCell(canvas, cellRect, r, c, pFloor, pFloorSeam);
         }
       }
     }
 
-    // C) Elementos Arquitetônicos Fixos (alinhados exatamente às células de `map`)
     final pSprite = Paint()
       ..filterQuality = FilterQuality.none
       ..isAntiAlias = false;
 
     if (spriteSheet != null) {
-      // 1. Arco escuro no Hall Superior (`c=7, r=1`)
       canvas.drawImageRect(
         spriteSheet!,
         const Rect.fromLTWH(336, 200, 36, 40),
         _tileRect(7, 1, tw, th).inflate(1),
         pSprite,
       );
-
-      // 2. Estante embutida no Hall Superior (`c=9, r=1`)
       canvas.drawImageRect(
         spriteSheet!,
         const Rect.fromLTWH(336, 38, 48, 58),
         Rect.fromLTWH(board.left + 8.85 * tw, board.top + 0.65 * th, 1.3 * tw, 1.4 * th),
         pSprite,
       );
-
-      // 3. Porta arqueada de madeira (`c=14, r=1`) + Tapete de entrada (`c=14, r=2`)
       canvas.drawImageRect(
         spriteSheet!,
         const Rect.fromLTWH(384, 200, 36, 40),
@@ -1253,24 +1436,18 @@ class _CoupleHouse2DPainter extends CustomPainter {
         _tileRect(14, 2, tw, th).deflate(2),
         pSprite,
       );
-
-      // 4. Balaustrada esquerda (`cols 7..8, row 3`) — contida 100% na linha 3!
       canvas.drawImageRect(
         spriteSheet!,
         const Rect.fromLTWH(432, 214, 40, 26),
         Rect.fromLTWH(board.left + 7 * tw, board.top + 3 * th, 2 * tw, th),
         pSprite,
       );
-
-      // 5. Escadinha central de madeira (`cols 9..10, rows 3..4`) — contida 100% nas células `stairs`!
       canvas.drawImageRect(
         spriteSheet!,
         const Rect.fromLTWH(336, 246, 38, 58),
         Rect.fromLTWH(board.left + 9 * tw, board.top + 3 * th, 2 * tw, 2 * th),
         pSprite,
       );
-
-      // 6. Balaustrada direita (`cols 11..16, row 3`) — contida 100% na linha 3!
       canvas.drawImageRect(
         spriteSheet!,
         const Rect.fromLTWH(504, 214, 136, 26),
@@ -1278,9 +1455,7 @@ class _CoupleHouse2DPainter extends CustomPainter {
         pSprite,
       );
 
-      // 7. Nível 2+: Cantinho de Cozinha / Copa (`cols 15..16, rows 1..2`)
       if (level >= 2) {
-        // Armário de louças na parede/canto (`c=15, r=1..2`)
         canvas.drawImageRect(
           spriteSheet!,
           const Rect.fromLTWH(16, 387, 24, 45),
@@ -1292,14 +1467,12 @@ class _CoupleHouse2DPainter extends CustomPainter {
           ),
           pSprite,
         );
-        // Bancada com pia & cafeteira (`c=16, r=2`)
         canvas.drawImageRect(
           spriteSheet!,
           const Rect.fromLTWH(52, 396, 35, 36),
           _tileRect(16, 2, tw, th),
           pSprite,
         );
-        // Caneca de café sobre a bancada
         canvas.drawImageRect(
           spriteSheet!,
           const Rect.fromLTWH(122, 469, 12, 11),
@@ -1313,7 +1486,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
         );
       }
 
-      // 8. Nível 3+: Segunda janela panorâmica (`c=8, r=1`) se livre
       if (level >= 3 &&
           !equippedItems.any((i) =>
               i.isWallItem &&
@@ -1328,7 +1500,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       }
     }
 
-    // 9. Nível 3+: Lareira de Tijolos com Fogo Animado (`cols 14..15, row 4`)
     if (level >= 3) {
       _drawBrickFireplace(
         canvas,
@@ -1336,7 +1507,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       );
     }
 
-    // Degraus de madeira na entrada inferior (`cols 11..12, row 10`)
     final stepRect = Rect.fromLTWH(
       board.left + 11 * tw,
       board.top + 10 * th,
@@ -1374,7 +1544,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       Offset(cellRect.right, cellRect.bottom),
       pFloorSeam,
     );
-    // Junta vertical alternada entre tábuas
     if ((r + c).isEven) {
       canvas.drawLine(
         Offset(cellRect.left + cellRect.width * 0.5, cellRect.top),
@@ -1391,7 +1560,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
   }
 
   void _drawBrickFireplace(Canvas canvas, Rect rect) {
-    // Brilho quente projetado no chão da sala
     final glowPulse = 0.22 + 0.08 * math.sin(animTime * 7.5);
     canvas.drawOval(
       Rect.fromCenter(
@@ -1401,8 +1569,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       ),
       Paint()..color = const Color(0xFFFF9F1C).withValues(alpha: glowPulse),
     );
-
-    // Estrutura de tijolos
     canvas.drawRect(
       rect,
       Paint()
@@ -1415,7 +1581,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
         ..color = const Color(0xFF5C3A21)
         ..isAntiAlias = false,
     );
-    // Boca escura da lareira
     final hearth = Rect.fromCenter(
       center: Offset(rect.center.dx, rect.bottom - rect.height * 0.36),
       width: rect.width * 0.54,
@@ -1427,7 +1592,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
         ..color = const Color(0xFF221614)
         ..isAntiAlias = false,
     );
-    // Fogo pixel art animado
     final flicker = (animTime * 8).floor() % 2 == 0 ? -2.0 : 1.5;
     canvas.drawRect(
       Rect.fromCenter(
@@ -1449,6 +1613,19 @@ class _CoupleHouse2DPainter extends CustomPainter {
         ..color = const Color(0xFFFFD166)
         ..isAntiAlias = false,
     );
+
+    // Faíscas / brasas subindo da lareira
+    for (var i = 0; i < 4; i++) {
+      final p = (animTime * 1.1 + i * 0.25) % 1.0;
+      final ex = hearth.center.dx + math.sin(animTime * 4 + i * 2) * 5.0;
+      final ey = hearth.bottom - 4 - p * 18.0;
+      canvas.drawRect(
+        Rect.fromLTWH(ex, ey, 2.2, 2.2),
+        Paint()
+          ..color = const Color(0xFFFFD166).withValues(alpha: (1.0 - p) * 0.9)
+          ..isAntiAlias = false,
+      );
+    }
   }
 
   void _drawAmbientShadowsAndLightBeams(
@@ -1457,7 +1634,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
     double tw,
     double th,
   ) {
-    // Sombras suaves projetadas pelas paredes superiores e divisórias no piso
     for (var r = 1; r < kHouseGridRows; r++) {
       for (var c = 1; c < kHouseGridCols; c++) {
         if (map[r][c] != HouseTileType.floor) continue;
@@ -1468,7 +1644,8 @@ class _CoupleHouse2DPainter extends CustomPainter {
             above == HouseTileType.railing ||
             above == HouseTileType.outerWall ||
             above == HouseTileType.fixedDecor) {
-          final shadowRect = Rect.fromLTWH(rect.left, rect.top, rect.width, th * 0.36);
+          final shadowRect =
+              Rect.fromLTWH(rect.left, rect.top, rect.width, th * 0.36);
           canvas.drawRect(
             shadowRect,
             Paint()
@@ -1485,7 +1662,8 @@ class _CoupleHouse2DPainter extends CustomPainter {
 
         final leftCell = map[r][c - 1];
         if (leftCell == HouseTileType.outerWall) {
-          final sideShadow = Rect.fromLTWH(rect.left, rect.top, tw * 0.28, rect.height);
+          final sideShadow =
+              Rect.fromLTWH(rect.left, rect.top, tw * 0.28, rect.height);
           canvas.drawRect(
             sideShadow,
             Paint()
@@ -1502,7 +1680,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       }
     }
 
-    // Feixes de luz quente entrando pelas janelas equipadas
     for (final win in equippedItems.where(
       (i) => i.id == 'decor_window_blue' || i.id == 'decor_window_pink',
     )) {
@@ -1545,6 +1722,22 @@ class _CoupleHouse2DPainter extends CustomPainter {
           ],
         ).createShader(area),
     );
+
+    // Poeira dourada flutuando suavemente dentro do facho de luz
+    for (var i = 0; i < 4; i++) {
+      final p = (animTime * 0.35 + i * 0.27) % 1.0;
+      final mx = area.left +
+          (area.width * (0.2 + i * 0.22)) +
+          math.sin(animTime * 1.6 + i) * 4.0;
+      final my = area.top + p * area.height * 0.85;
+      canvas.drawRect(
+        Rect.fromLTWH(mx, my, 2.0, 2.0),
+        Paint()
+          ..color = const Color(0xFFFFF3B0)
+              .withValues(alpha: math.sin(p * math.pi) * 0.72)
+          ..isAntiAlias = false,
+      );
+    }
   }
 
   void _drawFestiveStringLights(Canvas canvas, double tw, double th) {
@@ -1554,7 +1747,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       Color(0xFF56CFE1),
       Color(0xFF80ED99),
     ];
-    // Fio luminoso no Hall Superior (`cols 7..16, row 1`) e no Quarto (`cols 1..5, row 4`)
     for (var c = 7; c <= 16; c++) {
       final pulse = 0.55 + 0.45 * math.sin(animTime * 4.0 + c);
       canvas.drawRect(
@@ -1583,8 +1775,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
     }
   }
 
-  /// Desenha o grid de posicionamento SOMENTE nas células válidas (`floor` ou `wallMount`),
-  /// sem jamais sobrepor paredes, cercas, escadas ou fora das bordas.
   void _drawExactMatrixGrid(
     Canvas canvas,
     List<List<HouseTileType>> map,
@@ -1620,7 +1810,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       }
     }
 
-    // Destaque de todas as células `widthTiles × heightTiles` sob o móvel arrastado
     if (draggingItemId != null && hoverTileX != null && hoverTileY != null) {
       final dragItem = findHouseItemById(draggingItemId!);
       if (dragItem != null) {
@@ -1688,7 +1877,6 @@ class _CoupleHouse2DPainter extends CustomPainter {
       item.heightTiles * th,
     );
 
-    // Encaixa o sprite proporcionalmente dentro de `footprint` sem vazar para paredes vizinhas
     final pad = item.isRugItem ? 1.0 : 2.0;
     final maxW = math.max(4.0, footprint.width - pad * 2);
     final maxH = math.max(4.0, footprint.height - pad * 2);
@@ -1847,13 +2035,13 @@ class _CoupleHouse2DPainter extends CustomPainter {
 }
 
 class _YRenderable {
-  _YRenderable({required this.y, required this.draw});
-  final double y;
+  _YRenderable({required this.bottomY, required this.draw});
+  final double bottomY;
   final VoidCallback draw;
 }
 
-/// Renderizador de bonequinho chibi em pixel art (`isAntiAlias = false`),
-/// reutilizado na Casa 2D e na prévia ampliada do `CoupleAvatarEditorSheet`.
+/// Renderizador de bonequinho chibi em pixel art 4 direções (`isAntiAlias = false`)
+/// com poses animadas (caminhar, sentar, tomar café, ler, acenar e abraçar).
 class PixelChibiPainter {
   static void drawChibi(
     Canvas canvas, {
@@ -1861,11 +2049,17 @@ class PixelChibiPainter {
     required CharacterConfig config,
     double pixelSize = 2.0,
     int walkFrame = -1,
-    bool facingRight = true,
+    ChibiDirection direction = ChibiDirection.front,
+    ChibiPose pose = ChibiPose.idle,
     String? bubbleText,
   }) {
     final px = pixelSize;
-    final topLeft = Offset(center.dx - 6 * px, center.dy - 14 * px);
+    final bodyBounce = (walkFrame == 1 || walkFrame == 3) ? -1 : 0;
+    final sitDrop = pose == ChibiPose.sitting ? 2 : 0;
+    final topLeft = Offset(
+      center.dx - 6 * px,
+      center.dy - (14 - bodyBounce - sitDrop) * px,
+    );
 
     void pRect(int gx, int gy, int gw, int gh, Color col) {
       canvas.drawRect(
@@ -1881,50 +2075,97 @@ class PixelChibiPainter {
       );
     }
 
+    // Sombra elíptica no chão
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(center.dx, center.dy + 2 * px),
         width: 11 * px,
         height: 4 * px,
       ),
-      Paint()..color = Colors.black.withValues(alpha: 0.25),
+      Paint()..color = Colors.black.withValues(alpha: 0.26),
     );
 
-    final legOffsetL = walkFrame == 0 ? -1 : 0;
-    final legOffsetR = walkFrame == 1 ? -1 : 0;
-    pRect(3, 12 + legOffsetL, 2, 3, const Color(0xFF2B2D42));
-    pRect(7, 12 + legOffsetR, 2, 3, const Color(0xFF2B2D42));
+    // Pernas (sentado ou caminhando em 4 fases)
+    if (pose == ChibiPose.sitting) {
+      pRect(3, 12, 6, 2, const Color(0xFF2B2D42));
+    } else {
+      final legL = walkFrame == 0 ? -1 : (walkFrame == 2 ? 1 : 0);
+      final legR = walkFrame == 2 ? -1 : (walkFrame == 0 ? 1 : 0);
+      pRect(3, 12 + legL, 2, 3, const Color(0xFF2B2D42));
+      pRect(7, 12 + legR, 2, 3, const Color(0xFF2B2D42));
+    }
 
+    // Roupa
     final outfit = config.outfitColor;
     pRect(3, 8, 6, 4, outfit);
     if (config.outfitStyleIndex == 1) {
       pRect(2, 10, 8, 3, outfit);
     } else if (config.outfitStyleIndex == 2) {
-      pRect(4, 8, 4, 1, Colors.white.withValues(alpha: 0.7));
+      pRect(4, 8, 4, 1, Colors.white.withValues(alpha: 0.72));
     }
 
-    pRect(2, 8, 1, 3, config.skinColor);
-    pRect(9, 8, 1, 3, config.skinColor);
+    // Braços (acenar / café / livro / caminhar)
+    final armSwingL = walkFrame == 2 ? -1 : 0;
+    final armSwingR = walkFrame == 0 ? -1 : 0;
+    if (pose == ChibiPose.waving || pose == ChibiPose.hugging) {
+      pRect(1, 6, 2, 3, config.skinColor);
+      pRect(9, 6, 2, 3, config.skinColor);
+    } else {
+      pRect(2, 8 + armSwingL, 1, 3, config.skinColor);
+      pRect(9, 8 + armSwingR, 1, 3, config.skinColor);
+    }
 
+    // Props na mão (caneca de café / livro aberto)
+    if (pose == ChibiPose.coffee) {
+      pRect(9, 9, 2, 2, Colors.white);
+      pRect(9, 8, 1, 1, const Color(0xFF6F4E37));
+    } else if (pose == ChibiPose.reading) {
+      pRect(4, 9, 4, 2, const Color(0xFFFFF8E7));
+      pRect(5, 9, 2, 2, const Color(0xFFD4A373));
+    }
+
+    // Cabeça Chibi
     pRect(2, 2, 8, 6, config.skinColor);
-    final eyeX = facingRight ? 4 : 3;
-    pRect(eyeX, 5, 1, 1, const Color(0xFF1D1E26));
-    pRect(eyeX + 3, 5, 1, 1, const Color(0xFF1D1E26));
 
+    // Expressão facial por direção (4 direções)
+    if (direction == ChibiDirection.front) {
+      pRect(4, 5, 1, 1, const Color(0xFF1D1E26));
+      pRect(7, 5, 1, 1, const Color(0xFF1D1E26));
+      // Bochechas rosadas fofas
+      pRect(3, 6, 1, 1, const Color(0xFFFF8FAB).withValues(alpha: 0.65));
+      pRect(8, 6, 1, 1, const Color(0xFFFF8FAB).withValues(alpha: 0.65));
+    } else if (direction == ChibiDirection.right) {
+      pRect(7, 5, 1, 1, const Color(0xFF1D1E26));
+      pRect(8, 6, 1, 1, const Color(0xFFFF8FAB).withValues(alpha: 0.65));
+    } else if (direction == ChibiDirection.left) {
+      pRect(4, 5, 1, 1, const Color(0xFF1D1E26));
+      pRect(3, 6, 1, 1, const Color(0xFFFF8FAB).withValues(alpha: 0.65));
+    }
+    // `ChibiDirection.back`: parte de trás da cabeça coberta pelo cabelo!
+
+    // Cabelo
     final hair = config.hairColor;
-    pRect(2, 1, 8, 2, hair);
-    if (config.hairStyleIndex == 1 || config.hairStyleIndex == 3) {
-      pRect(1, 2, 1, 6, hair);
-      pRect(10, 2, 1, 6, hair);
-    } else if (config.hairStyleIndex == 2) {
-      pRect(4, 0, 4, 1, hair);
-    } else if (config.hairStyleIndex == 4) {
-      pRect(3, 3, 6, 1, hair);
-    } else if (config.hairStyleIndex == 5) {
-      pRect(1, 1, 10, 3, hair);
+    if (direction == ChibiDirection.back) {
+      pRect(2, 1, 8, 6, hair);
+      if (config.hairStyleIndex == 1 || config.hairStyleIndex == 3) {
+        pRect(1, 2, 10, 7, hair);
+      }
+    } else {
+      pRect(2, 1, 8, 2, hair);
+      if (config.hairStyleIndex == 1 || config.hairStyleIndex == 3) {
+        pRect(1, 2, 1, 6, hair);
+        pRect(10, 2, 1, 6, hair);
+      } else if (config.hairStyleIndex == 2) {
+        pRect(4, 0, 4, 1, hair);
+      } else if (config.hairStyleIndex == 4) {
+        pRect(3, 3, 6, 1, hair);
+      } else if (config.hairStyleIndex == 5) {
+        pRect(1, 1, 10, 3, hair);
+      }
     }
 
-    if (config.accessoryIndex == 1) {
+    // Acessórios
+    if (config.accessoryIndex == 1 && direction != ChibiDirection.back) {
       pRect(3, 5, 3, 1, const Color(0xFF111111));
       pRect(6, 5, 3, 1, const Color(0xFF111111));
     } else if (config.accessoryIndex == 2) {
@@ -1938,6 +2179,7 @@ class PixelChibiPainter {
       pRect(9, 0, 2, 1, Colors.white);
     }
 
+    // Balão de fala
     if (bubbleText != null && bubbleText.isNotEmpty) {
       final tp = TextPainter(
         text: TextSpan(

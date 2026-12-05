@@ -1778,6 +1778,29 @@ void main() {
       await exp.storeHouseFurniture('table_small_starter', actorUid: 'u1');
       expect(exp.treeCustomization.isEquipped('table_small_starter'), isFalse);
     });
+
+    test('walkableGrid bloqueia cerca/móveis e findTilePath obriga passagem pela escada central', () {
+      final state = CoupleHouseStateModel.defaults();
+      final walkable = buildWalkableGrid(state, level: 1);
+
+      // Cerca (row 3, col 12) bloqueada; escada central (row 3, col 9..10) liberada
+      expect(walkable[3][12], isFalse);
+      expect(walkable[3][9], isTrue);
+      expect(walkable[3][10], isTrue);
+      // Mesa inicial em (11..12, 7) bloqueia movimento; tapete em (13, 8) é caminhável
+      expect(walkable[7][11], isFalse);
+      expect(walkable[8][13], isTrue);
+
+      // Rota do Hall Superior (12, 2) até a Sala (12, 6) DEVE atravessar a escada (col 9 ou 10, row 3)
+      final path = findTilePath(walkable, (12, 2), (12, 6));
+      expect(path, isNotEmpty);
+      expect(path.last, (12, 6));
+      expect(path.any((p) => p.$2 == 3 && (p.$1 == 9 || p.$1 == 10)), isTrue);
+      // Nenhum passo da rota pisa em célula não-caminhável
+      for (final step in path) {
+        expect(walkable[step.$2][step.$1], isTrue);
+      }
+    });
   });
 
   group('Etapa 2 — 12. Limite Diário de 3 Desafios e Avatar do Parceiro', () {

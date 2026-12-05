@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -218,6 +220,185 @@ class HouseFurnitureItem {
   final FurnitureInteraction interaction;
 
   bool get isFreeStarter => isStarter || (cost == 0 && minLevel == 1);
+
+  /// Móveis sólidos de chão bloqueiam o movimento dos bonequinhos; tapetes e itens de parede não.
+  bool get blocksMovement => !isWallItem && !isRugItem;
+}
+
+/// Constrói a matriz booleana `walkableGrid[row][col]` combinando `houseTileMap`
+/// com todos os móveis sólidos posicionados (`blocksMovement == true`).
+/// Apenas `floor` e `stairs` internos (rows 0..9) são caminháveis — forçando a
+/// passagem entre o Hall Superior e a Sala pela escada central.
+List<List<bool>> buildWalkableGrid(
+  CoupleHouseStateModel houseState, {
+  int level = 1,
+  List<String>? activeEquippedIds,
+}) {
+  final map = buildHouseTileMap(level: level);
+  final grid = List<List<bool>>.generate(
+    kHouseGridRows,
+    (r) => List<bool>.generate(kHouseGridCols, (c) {
+      if (r >= kHouseGridRows - 1) return false; // mantém bonequinhos dentro da casa
+      final cell = map[r][c];
+      return cell == HouseTileType.floor || cell == HouseTileType.stairs;
+    }),
+  );
+
+  final ids = activeEquippedIds ?? houseState.equippedItemIds;
+  for (final id in ids) {
+    final item = findHouseItemById(id);
+    if (item == null || !item.blocksMovement) continue;
+    final (tx, ty) = houseState.tileForItem(item, level: level);
+    for (var dy = 0; dy < item.heightTiles; dy++) {
+      for (var dx = 0; dx < item.widthTiles; dx++) {
+        final cx = tx + dx;
+        final cy = ty + dy;
+        if (cx >= 0 &&
+            cx < kHouseGridCols &&
+            cy >= 0 &&
+            cy < kHouseGridRows) {
+          grid[cy][cx] = false;
+        }
+      }
+    }
+  }
+  return grid;
+}
+
+/// Encontra o tile caminhável mais próximo de `(startX, startY)` via BFS.
+(int, int)? findNearestWalkableTile(
+  List<List<bool>> walkable,
+  int startX,
+  int startY,
+) {
+  final sx = startX.clamp(0, kHouseGridCols - 1);
+  final sy = startY.clamp(0, kHouseGridRows - 1);
+  if (walkable[sy][sx]) return (sx, sy);
+
+  final visited = List<List<bool>>.generate(
+    kHouseGridRows,
+    (_) => List<bool>.filled(kHouseGridCols, false),
+  );
+  final queue = Queue<(int, int)>()..add((sx, sy));
+  visited[sy][sx] = true;
+  const dirs = [(0, -1), (0, 1), (-1, 0), (1, 0)];
+
+  while (queue.isNotEmpty) {
+    final (cx, cy) = queue.removeFirst();
+    for (final (dx, dy) in dirs) {
+      final nx = cx + dx;
+      final ny = cy + dy;
+      if (nx < 0 ||
+          nx >= kHouseGridCols ||
+          ny < 0 ||
+          ny >= kHouseGridRows ||
+          visited[ny][nx]) {
+        continue;
+      }
+      if (walkable[ny][nx]) return (nx, ny);
+      visited[ny][nx] = true;
+      queue.add((nx, ny));
+    }
+  }
+  return null;
+}
+
+/// Retorna os tiles caminháveis imediatamente adjacentes ao retângulo de um móvel.
+List<(int, int)> findAdjacentWalkableTiles(
+  List<List<bool>> walkable,
+  HouseFurnitureItem item,
+  int anchorX,
+  int anchorY,
+) {
+  final result = <(int, int)>[];
+  final seen = <int>{};
+
+  void tryAdd(int x, int y) {
+    if (x < 0 || x >= kHouseGridCols || y < 0 || y >= kHouseGridRows) return;
+    if (!walkable[y][x]) return;
+    final key = y * kHouseGridCols + x;
+    if (seen.add(key)) result.add((x, y));
+  }
+
+  // Prioriza a frente (linha abaixo do móvel), depois laterais e topo
+  for (var dx = 0; dx < item.widthTiles; dx++) {
+    tryAdd(anchorX + dx, anchorY + item.heightTiles);
+  }
+  for (var dy = 0; dy < item.heightTiles; dy++) {
+    tryAdd(anchorX - 1, anchorY + dy);
+    tryAdd(anchorX + item.widthTiles, anchorY + dy);
+  }
+  for (var dx = 0; dx < item.widthTiles; dx++) {
+    tryAdd(anchorX + dx, anchorY - 1);
+  }
+  return result;
+}
+
+/// Calcula a menor rota ortogonal (BFS 4 direções, sem cortar quinas) sobre
+/// `walkableGrid` entre `start` e `goal`. Retorna a lista de tiles `(col, row)`
+/// incluindo o destino (ou vazia se inalcançável).
+List<(int, int)> findTilePath(
+  List<List<bool>> walkable,
+  (int, int) start,
+  (int, int) goal,
+) {
+  final safeStart = findNearestWalkableTile(walkable, start.$1, start.$2);
+  if (safeStart == null) return const [];
+  final (sx, sy) = safeStart;
+  final (gx, gy) = goal;
+  if (gx < 0 ||
+      gx >= kHouseGridCols ||
+      gy < 0 ||
+      gy >= kHouseGridRows ||
+      !walkable[gy][gx]) {
+    return const [];
+  }
+  if (sx == gx && sy == gy) return [(sx, sy)];
+
+  final parent = List<List<(int, int)?>>.generate(
+    kHouseGridRows,
+    (_) => List<(int, int)?>.filled(kHouseGridCols, null),
+  );
+  final visited = List<List<bool>>.generate(
+    kHouseGridRows,
+    (_) => List<bool>.filled(kHouseGridCols, false),
+  );
+  final queue = Queue<(int, int)>()..add((sx, sy));
+  visited[sy][sx] = true;
+  const dirs = [(0, -1), (0, 1), (-1, 0), (1, 0)];
+
+  var found = false;
+  while (queue.isNotEmpty) {
+    final (cx, cy) = queue.removeFirst();
+    if (cx == gx && cy == gy) {
+      found = true;
+      break;
+    }
+    for (final (dx, dy) in dirs) {
+      final nx = cx + dx;
+      final ny = cy + dy;
+      if (nx < 0 ||
+          nx >= kHouseGridCols ||
+          ny < 0 ||
+          ny >= kHouseGridRows ||
+          visited[ny][nx] ||
+          !walkable[ny][nx]) {
+        continue;
+      }
+      visited[ny][nx] = true;
+      parent[ny][nx] = (cx, cy);
+      queue.add((nx, ny));
+    }
+  }
+
+  if (!found) return const [];
+  final path = <(int, int)>[];
+  (int, int)? cur = (gx, gy);
+  while (cur != null && !(cur.$1 == sx && cur.$2 == sy)) {
+    path.add(cur);
+    cur = parent[cur.$2][cur.$1];
+  }
+  return path.reversed.toList();
 }
 
 /// Posição customizada de um móvel no grid, persistida em Firestore.
