@@ -1722,8 +1722,43 @@ void main() {
         isTrue,
       );
 
+      // Botão "Mover Móveis" ativa o modo de grid
+      final moveBtnFinder =
+          find.byKey(const ValueKey('toggle_move_furniture_btn'));
+      await tester.scrollUntilVisible(
+        moveBtnFinder,
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      expect(moveBtnFinder, findsOneWidget);
+      await tester.tap(moveBtnFinder);
+      await tester.pump();
+      expect(find.text('Concluir'), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox.shrink());
       ws.dispose();
+    });
+
+    test('moveHouseFurniture e storeHouseFurniture validam grid e serializam placedFurniture', () async {
+      final exp = CoupleExperienceController();
+      addTearDown(exp.dispose);
+
+      expect(isHouseTileValid(11, 7, isWallItem: false), isTrue);
+      expect(isHouseTileValid(0, 0, isWallItem: false), isFalse);
+      expect(isHouseTileValid(2, 4, isWallItem: true), isTrue);
+
+      await exp.moveHouseFurniture('table_small_starter', 9, 8, actorUid: 'u1');
+      final tableItem = findHouseItemById('table_small_starter')!;
+      expect(exp.treeCustomization.tileForItem(tableItem), (9, 8));
+
+      final roundTrip = CoupleHouseStateModel.fromFirestore(
+        exp.treeCustomization.toRestMap(),
+      );
+      expect(roundTrip.tileForItem(tableItem), (9, 8));
+
+      await exp.storeHouseFurniture('table_small_starter', actorUid: 'u1');
+      expect(exp.treeCustomization.isEquipped('table_small_starter'), isFalse);
     });
   });
 

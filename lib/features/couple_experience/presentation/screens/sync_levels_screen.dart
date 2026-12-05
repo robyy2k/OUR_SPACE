@@ -259,9 +259,10 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // 2. Casa 2D Top-Down em Pixel Art com Bonequinhos Vivos
+              // 2. Casa 2D Top-Down em Pixel Art com Planta Arquitetônica & Mover Móveis
               CoupleHouse2DStage(
                 level: level.level,
+                houseState: house,
                 equippedItemIds: stageEquipped,
                 blueName: blue.displayName,
                 pinkName: pink.displayName,
@@ -281,6 +282,20 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
                   context,
                   controller: widget.controller,
                 ),
+                onMoveFurniture: (itemId, tileX, tileY) {
+                  exp.moveHouseFurniture(
+                    itemId,
+                    tileX,
+                    tileY,
+                    actorUid: widget.controller.activeViewer.uid,
+                  );
+                },
+                onStoreFurniture: (itemId) {
+                  exp.storeHouseFurniture(
+                    itemId,
+                    actorUid: widget.controller.activeViewer.uid,
+                  );
+                },
               ),
 
               if (previewItem != null) ...[

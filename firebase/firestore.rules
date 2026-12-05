@@ -396,7 +396,8 @@ service cloud.firestore {
           'updatedBy',
           'updatedAt',
           'selectedTreeModel',
-          'placedOrnaments'
+          'placedOrnaments',
+          'placedFurniture'
         ])
         && (!('equippedItems' in request.resource.data)
           || (request.resource.data.equippedItems is map
@@ -420,7 +421,10 @@ service cloud.firestore {
             && request.resource.data.selectedTreeModel.size() <= 80))
         && (!('placedOrnaments' in request.resource.data)
           || (request.resource.data.placedOrnaments is list
-            && request.resource.data.placedOrnaments.size() <= 120));
+            && request.resource.data.placedOrnaments.size() <= 120))
+        && (!('placedFurniture' in request.resource.data)
+          || (request.resource.data.placedFurniture is list
+            && request.resource.data.placedFurniture.size() <= 80));
     }
 
     // =========================================================================

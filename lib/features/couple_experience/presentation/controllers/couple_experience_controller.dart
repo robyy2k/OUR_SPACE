@@ -713,6 +713,72 @@ class CoupleExperienceController extends ChangeNotifier {
     }
   }
 
+  /// Move um móvel equipado para o tile `(tileX, tileY)` no grid da casa e sincroniza.
+  Future<void> moveHouseFurniture(
+    String itemId,
+    int tileX,
+    int tileY, {
+    required String actorUid,
+  }) async {
+    final item = findHouseItemById(itemId);
+    if (item == null) return;
+    if (!isHouseTileValid(tileX, tileY, isWallItem: item.isWallItem)) return;
+
+    final nextPlaced = List<PlacedHouseFurniture>.from(
+      _treeCustomization.placedFurniture,
+    )..removeWhere((p) => p.itemId == itemId);
+    nextPlaced.add(
+      PlacedHouseFurniture(itemId: itemId, tileX: tileX, tileY: tileY),
+    );
+
+    final nextTree = _treeCustomization.copyWith(
+      placedFurniture: nextPlaced,
+      updatedBy: actorUid,
+      updatedAt: DateTime.now(),
+    );
+    _treeCustomization = nextTree;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveTreeCustomization(
+        coupleId: _activeCoupleId!,
+        tree: nextTree,
+        syncPoints: syncPoints,
+        availableSyncPoints: availableSyncPoints,
+      );
+    }
+  }
+
+  /// Guarda um móvel no inventário (desequipa da casa sem perder a compra).
+  Future<void> storeHouseFurniture(
+    String itemId, {
+    required String actorUid,
+  }) async {
+    final nextEquipped = List<String>.from(_treeCustomization.equippedItemIds)
+      ..remove(itemId);
+    final nextPlaced = _treeCustomization.placedFurniture
+        .where((p) => p.itemId != itemId)
+        .toList();
+
+    final nextTree = _treeCustomization.copyWith(
+      equippedItemIds: nextEquipped,
+      placedFurniture: nextPlaced,
+      updatedBy: actorUid,
+      updatedAt: DateTime.now(),
+    );
+    _treeCustomization = nextTree;
+    notifyListeners();
+
+    if (_activeCoupleId != null && _activeUserUid != null) {
+      await _repository.saveTreeCustomization(
+        coupleId: _activeCoupleId!,
+        tree: nextTree,
+        syncPoints: syncPoints,
+        availableSyncPoints: availableSyncPoints,
+      );
+    }
+  }
+
   static List<String> _equipItemInList(
     List<String> current,
     HouseFurnitureItem item, {
