@@ -722,7 +722,14 @@ class CoupleExperienceController extends ChangeNotifier {
   }) async {
     final item = findHouseItemById(itemId);
     if (item == null) return;
-    if (!isHouseTileValid(tileX, tileY, isWallItem: item.isWallItem)) return;
+    if (!_treeCustomization.canPlaceItemAt(
+      item,
+      tileX,
+      tileY,
+      level: syncLevel.level,
+    )) {
+      return;
+    }
 
     final nextPlaced = List<PlacedHouseFurniture>.from(
       _treeCustomization.placedFurniture,
@@ -785,7 +792,9 @@ class CoupleExperienceController extends ChangeNotifier {
     required bool equip,
   }) {
     final next = List<String>.from(current);
-    next.removeWhere((id) => findHouseItemById(id)?.category == item.category);
+    next.removeWhere(
+      (id) => findHouseItemById(id)?.slotGroup == item.slotGroup,
+    );
     if (equip) next.add(item.id);
     return next;
   }

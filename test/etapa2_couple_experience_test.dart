@@ -1747,6 +1747,24 @@ void main() {
       expect(isHouseTileValid(11, 7, isWallItem: false), isTrue);
       expect(isHouseTileValid(0, 0, isWallItem: false), isFalse);
       expect(isHouseTileValid(2, 4, isWallItem: true), isTrue);
+      // Cerca/balaustrada (row 3) e parede divisória (col 6, row 5) são bloqueadas
+      expect(isHouseTileValid(12, 3, isWallItem: false), isFalse);
+      expect(isHouseTileValid(6, 5, isWallItem: false), isFalse);
+
+      // Móvel 2x2 (bed_double_blue) não pode atravessar a parede divisória (col=5..6) nem sobrepor criado-mudo (3,5)
+      final doubleBed = findHouseItemById('bed_double_blue')!;
+      expect(
+        exp.treeCustomization.canPlaceItemAt(doubleBed, 5, 5, level: 1),
+        isFalse,
+      );
+      expect(
+        exp.treeCustomization.canPlaceItemAt(doubleBed, 2, 5, level: 1),
+        isFalse,
+      );
+      expect(
+        exp.treeCustomization.canPlaceItemAt(doubleBed, 1, 5, level: 1),
+        isTrue,
+      );
 
       await exp.moveHouseFurniture('table_small_starter', 9, 8, actorUid: 'u1');
       final tableItem = findHouseItemById('table_small_starter')!;

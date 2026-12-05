@@ -37,7 +37,7 @@ class _SyncLevelsScreenState extends State<SyncLevelsScreen> {
     if (previewItem == null) return base;
     final next = List<String>.from(base);
     next.removeWhere(
-      (id) => findHouseItemById(id)?.category == previewItem.category,
+      (id) => findHouseItemById(id)?.slotGroup == previewItem.slotGroup,
     );
     next.add(previewItem.id);
     return next;
