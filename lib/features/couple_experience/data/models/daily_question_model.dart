@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'daily_question_bank.dart';
 import 'special_date_model.dart';
 
 /// Categorias oficiais da Pergunta Diária do Casal (Daily Question).
@@ -37,67 +38,99 @@ class DailyQuestionPrompt {
   final String questionText;
 }
 
-/// Banco local curado de perguntas diárias para o casal (zero custo externo).
+/// Banco local de perguntas diárias para o casal (zero custo externo).
+///
+/// Combina as perguntas curadas originais (ids `dq_*`, mantidos por
+/// compatibilidade com respostas já salvas) com o banco combinatório de
+/// [DailyQuestionBank] (moldes x variáveis), totalizando milhares de
+/// perguntas únicas. A categoria íntima (picante) só entra na rotação
+/// quando o casal ativou a opção de perguntas íntimas.
 abstract final class DailyQuestionCatalog {
   static const int maxSkipsPerDay = 2;
 
-  static const List<DailyQuestionPrompt> all = [
+  /// Todas as perguntas: curadas + combinatórias, sem textos duplicados.
+  static final List<DailyQuestionPrompt> all = _buildAll();
+
+  static List<DailyQuestionPrompt> _buildAll() {
+    final seenTexts = <String>{};
+    final result = <DailyQuestionPrompt>[];
+    void add(DailyQuestionPrompt q) {
+      if (seenTexts.add(q.questionText.trim().toLowerCase())) result.add(q);
+    }
+
+    for (final q in _curated) {
+      add(q);
+    }
+    final counters = <String, int>{};
+    for (final t in DailyQuestionBank.templates) {
+      final category = DailyQuestionCategory.fromString(t.categoryValue);
+      final bOptions = t.slotB.isEmpty ? const <String>[''] : t.slotB;
+      for (final a in t.slotA) {
+        for (final b in bOptions) {
+          final text = t.pattern.replaceAll('{a}', a).replaceAll('{b}', b);
+          final n = (counters[t.categoryValue] ?? 0) + 1;
+          counters[t.categoryValue] = n;
+          add(
+            DailyQuestionPrompt(
+              id: 'dq2_${t.categoryValue}_$n',
+              category: category,
+              questionText: text,
+            ),
+          );
+        }
+      }
+    }
+    return List<DailyQuestionPrompt>.unmodifiable(result);
+  }
+
+  static const List<DailyQuestionPrompt> _curated = [
     // 1. LEVES E DIVERTIDAS (leve)
     DailyQuestionPrompt(
       id: 'dq_leve_01',
       category: DailyQuestionCategory.leve,
-      questionText:
-          'Se pudéssemos teletransportar agora para jantar em qualquer lugar do mundo, qual você escolheria?',
+      questionText: 'Se pudéssemos teletransportar agora para jantar em qualquer lugar do mundo, qual você escolheria?',
     ),
     DailyQuestionPrompt(
       id: 'dq_leve_02',
       category: DailyQuestionCategory.leve,
-      questionText:
-          'Qual hábito engraçado ou mania minha você acha mais fofo no dia a dia?',
+      questionText: 'Qual hábito engraçado ou mania minha você acha mais fofo no dia a dia?',
     ),
     DailyQuestionPrompt(
       id: 'dq_leve_03',
       category: DailyQuestionCategory.leve,
-      questionText:
-          'Se a nossa história virasse um filme ou série, qual seria o gênero e a música tema?',
+      questionText: 'Se a nossa história virasse um filme ou série, qual seria o gênero e a música tema?',
     ),
     DailyQuestionPrompt(
       id: 'dq_leve_04',
       category: DailyQuestionCategory.leve,
-      questionText:
-          'Qual seria o nosso programa perfeito para um domingo chuvoso sem nenhum compromisso?',
+      questionText: 'Qual seria o nosso programa perfeito para um domingo chuvoso sem nenhum compromisso?',
     ),
     DailyQuestionPrompt(
       id: 'dq_leve_05',
       category: DailyQuestionCategory.leve,
-      questionText:
-          'Qual comida ou sobremesa sempre melhora o seu humor instantaneamente?',
+      questionText: 'Qual comida ou sobremesa sempre melhora o seu humor instantaneamente?',
     ),
     DailyQuestionPrompt(
       id: 'dq_leve_06',
       category: DailyQuestionCategory.leve,
-      questionText:
-          'Se ganhássemos uma folga surpresa amanhã, o que você gostaria de fazer juntos?',
+      questionText: 'Se ganhássemos uma folga surpresa amanhã, o que você gostaria de fazer juntos?',
     ),
 
     // 2. ROMÂNTICAS (romantica)
     DailyQuestionPrompt(
       id: 'dq_rom_01',
       category: DailyQuestionCategory.romantica,
-      questionText:
-          'Qual foi o momento exato em que você percebeu que estava apaixonado(a) por mim?',
+      questionText: 'Qual foi o momento exato em que você percebeu que estava apaixonado(a) por mim?',
     ),
     DailyQuestionPrompt(
       id: 'dq_rom_02',
       category: DailyQuestionCategory.romantica,
-      questionText:
-          'Qual memória nossa faz você sorrir toda vez que lembra?',
+      questionText: 'Qual memória nossa faz você sorrir toda vez que lembra?',
     ),
     DailyQuestionPrompt(
       id: 'dq_rom_03',
       category: DailyQuestionCategory.romantica,
-      questionText:
-          'De qual pequeno gesto de carinho meu você mais gosta na nossa rotina?',
+      questionText: 'De qual pequeno gesto de carinho meu você mais gosta na nossa rotina?',
     ),
     DailyQuestionPrompt(
       id: 'dq_rom_04',
@@ -108,28 +141,24 @@ abstract final class DailyQuestionCatalog {
     DailyQuestionPrompt(
       id: 'dq_rom_05',
       category: DailyQuestionCategory.romantica,
-      questionText:
-          'Se pudesse reviver um encontro nosso do início ao fim, qual escolheria?',
+      questionText: 'Se pudesse reviver um encontro nosso do início ao fim, qual escolheria?',
     ),
     DailyQuestionPrompt(
       id: 'dq_rom_06',
       category: DailyQuestionCategory.romantica,
-      questionText:
-          'Qual elogio meu mais marcou você até hoje?',
+      questionText: 'Qual elogio meu mais marcou você até hoje?',
     ),
 
     // 3. PROFUNDAS E FUTURO (profunda)
     DailyQuestionPrompt(
       id: 'dq_prof_01',
       category: DailyQuestionCategory.profunda,
-      questionText:
-          'Qual sonho ou conquista você mais deseja que realizemos juntos nos próximos dois anos?',
+      questionText: 'Qual sonho ou conquista você mais deseja que realizemos juntos nos próximos dois anos?',
     ),
     DailyQuestionPrompt(
       id: 'dq_prof_02',
       category: DailyQuestionCategory.profunda,
-      questionText:
-          'Como posso apoiar você melhor quando você estiver tendo uma semana cansativa?',
+      questionText: 'Como posso apoiar você melhor quando você estiver tendo uma semana cansativa?',
     ),
     DailyQuestionPrompt(
       id: 'dq_prof_03',
@@ -140,8 +169,7 @@ abstract final class DailyQuestionCatalog {
     DailyQuestionPrompt(
       id: 'dq_prof_04',
       category: DailyQuestionCategory.profunda,
-      questionText:
-          'Qual aprendizado nosso como casal deixou nosso relacionamento mais forte?',
+      questionText: 'Qual aprendizado nosso como casal deixou nosso relacionamento mais forte?',
     ),
     DailyQuestionPrompt(
       id: 'dq_prof_05',
@@ -152,28 +180,24 @@ abstract final class DailyQuestionCatalog {
     DailyQuestionPrompt(
       id: 'dq_prof_06',
       category: DailyQuestionCategory.profunda,
-      questionText:
-          'O que traz mais sensação de paz e segurança para você dentro do nosso relacionamento?',
+      questionText: 'O que traz mais sensação de paz e segurança para você dentro do nosso relacionamento?',
     ),
 
     // 4. ÍNTIMAS (intima — somente elegíveis mediante consentimento mútuo dos dois parceiros)
     DailyQuestionPrompt(
       id: 'dq_int_01',
       category: DailyQuestionCategory.intima,
-      questionText:
-          'O que mais desperta sua química e conexão física comigo quando estamos a sós?',
+      questionText: 'O que mais desperta sua química e conexão física comigo quando estamos a sós?',
     ),
     DailyQuestionPrompt(
       id: 'dq_int_02',
       category: DailyQuestionCategory.intima,
-      questionText:
-          'Qual clima, música ou preparação deixa uma noite a dois inesquecível para você?',
+      questionText: 'Qual clima, música ou preparação deixa uma noite a dois inesquecível para você?',
     ),
     DailyQuestionPrompt(
       id: 'dq_int_03',
       category: DailyQuestionCategory.intima,
-      questionText:
-          'Existe algo novo que você gostaria de experimentar juntos em um momento íntimo?',
+      questionText: 'Existe algo novo que você gostaria de experimentar juntos em um momento íntimo?',
     ),
     DailyQuestionPrompt(
       id: 'dq_int_04',
@@ -190,8 +214,7 @@ abstract final class DailyQuestionCatalog {
     DailyQuestionPrompt(
       id: 'dq_int_06',
       category: DailyQuestionCategory.intima,
-      questionText:
-          'Como você gosta que eu demonstre desejo e atenção por você após um dia corrido?',
+      questionText: 'Como você gosta que eu demonstre desejo e atenção por você após um dia corrido?',
     ),
   ];
 
@@ -210,7 +233,14 @@ abstract final class DailyQuestionCatalog {
     return filtered.isNotEmpty ? filtered : base;
   }
 
-  /// Seleciona deterministicamente a pergunta para `(coupleId, dateKey, skipCount)`.
+  /// Seleciona deterministicamente a pergunta para `(coupleId, dateKey)`.
+  ///
+  /// Anti-repetição: os dias são divididos em ciclos do tamanho do banco
+  /// elegível e, dentro de cada ciclo, uma permutação pseudoaleatória
+  /// (semeada pelo casal e pelo ciclo) define a ordem. Assim, nenhuma
+  /// pergunta se repete até o banco inteiro ser usado (anos), e os dois
+  /// integrantes veem a mesma pergunta no mesmo dia. Pular avança para a
+  /// próxima posição da permutação, respeitando [excludedIds].
   static DailyQuestionPrompt selectForDay({
     required String coupleId,
     required String dateKey,
@@ -221,7 +251,7 @@ abstract final class DailyQuestionCatalog {
   }) {
     var pool = eligiblePrompts(
       allowIntimate: allowIntimate,
-      excludedIds: excludedIds,
+      excludedIds: const <String>{},
     );
     if (preferredCategory != null &&
         (allowIntimate || !preferredCategory.isIntimate)) {
@@ -233,13 +263,69 @@ abstract final class DailyQuestionCatalog {
       }
     }
 
-    final seedStr = '$coupleId|$dateKey|$skipCount';
+    final dayNumber = _dayNumber(dateKey);
+    final n = pool.length;
+    final cycle = dayNumber ~/ n;
+    final position = (dayNumber % n) + skipCount;
+    final seed = _hash(
+      '$coupleId|cycle:$cycle|pool:$n|'
+      'intimate:$allowIntimate|cat:${preferredCategory?.firestoreValue}',
+    );
+    for (var attempt = 0; attempt < n; attempt++) {
+      final index = _permute((position + attempt) % n, n, seed);
+      final candidate = pool[index];
+      if (!excludedIds.contains(candidate.id)) return candidate;
+    }
+    return pool[_permute(position % n, n, seed)];
+  }
+
+  /// Dias desde a época Unix para `YYYY-MM-DD` (fallback: hash da chave).
+  static int _dayNumber(String dateKey) {
+    final parts = dateKey.split('-');
+    if (parts.length == 3) {
+      final y = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      final d = int.tryParse(parts[2]);
+      if (y != null && m != null && d != null) {
+        return DateTime.utc(y, m, d).millisecondsSinceEpoch ~/
+            Duration.millisecondsPerDay;
+      }
+    }
+    return _hash(dateKey) % 100000;
+  }
+
+  static int _hash(String input) {
     var hash = 2166136261;
-    for (var i = 0; i < seedStr.length; i++) {
-      hash ^= seedStr.codeUnitAt(i);
+    for (var i = 0; i < input.length; i++) {
+      hash ^= input.codeUnitAt(i);
       hash = (hash * 16777619) & 0x7FFFFFFF;
     }
-    return pool[hash % pool.length];
+    return hash;
+  }
+
+  /// Permutação pseudoaleatória de `0..n-1` (rede de Feistel com
+  /// cycle-walking): cada posição do ciclo mapeia para um índice único.
+  static int _permute(int value, int n, int seed) {
+    if (n <= 1) return 0;
+    var bits = 0;
+    while ((1 << bits) < n) {
+      bits++;
+    }
+    final half = (bits + 1) ~/ 2;
+    final mask = (1 << half) - 1;
+    var x = value;
+    do {
+      var left = (x >> half) & mask;
+      var right = x & mask;
+      for (var round = 0; round < 6; round++) {
+        final f = _hash('$seed|$round|$right') & mask;
+        final next = left ^ f;
+        left = right;
+        right = next;
+      }
+      x = (left << half) | right;
+    } while (x >= n);
+    return x;
   }
 }
 
@@ -362,11 +448,8 @@ class DailyQuestionSessionModel {
 
   DateTime? get civilDate => CivilDateUtils.parseIso(dateKey);
 
-  int get remainingSkips =>
-      (DailyQuestionCatalog.maxSkipsPerDay - skipCount).clamp(
-        0,
-        DailyQuestionCatalog.maxSkipsPerDay,
-      );
+  int get remainingSkips => (DailyQuestionCatalog.maxSkipsPerDay - skipCount)
+      .clamp(0, DailyQuestionCatalog.maxSkipsPerDay);
 
   bool get canSkip => remainingSkips > 0 && answers.length < 2;
 
@@ -413,10 +496,7 @@ class DailyQuestionSessionModel {
   }
 
   /// Verifica se ambos os parceiros já responderam, liberando a revelação simultânea.
-  bool isRevealedForCouple({
-    required String viewerUid,
-    String? partnerUid,
-  }) {
+  bool isRevealedForCouple({required String viewerUid, String? partnerUid}) {
     if (!hasAnswered(viewerUid)) return false;
     final resolvedPartnerUid = _resolveEffectivePartnerUid(
       viewerUid: viewerUid,
@@ -446,8 +526,9 @@ class DailyQuestionSessionModel {
     );
 
     final viewerAns = answers[viewerUid];
-    final partnerAns =
-        resolvedPartnerUid.isNotEmpty ? answers[resolvedPartnerUid] : null;
+    final partnerAns = resolvedPartnerUid.isNotEmpty
+        ? answers[resolvedPartnerUid]
+        : null;
 
     final viewerAnswered =
         viewerAns != null && viewerAns.answerText.trim().isNotEmpty;
@@ -459,11 +540,10 @@ class DailyQuestionSessionModel {
     final partnerConsent = resolvedPartnerUid.isNotEmpty
         ? (effectiveConsents[resolvedPartnerUid] == true)
         : (effectiveConsents.entries
-                .where(
-                  (e) =>
-                      isValidPartnerUid(e.key, viewerUid) && e.value == true,
-                )
-                .isNotEmpty);
+              .where(
+                (e) => isValidPartnerUid(e.key, viewerUid) && e.value == true,
+              )
+              .isNotEmpty);
 
     return DailyQuestionViewSnapshot(
       dateKey: dateKey,
@@ -568,7 +648,7 @@ class DailyQuestionSessionModel {
     final updatedAt = rawUpdated is Timestamp
         ? rawUpdated.toDate()
         : (rawUpdated is String ? DateTime.tryParse(rawUpdated) : null) ??
-            DateTime.now();
+              DateTime.now();
 
     return DailyQuestionSessionModel(
       dateKey: (data['dateKey'] as String?) ?? docId,

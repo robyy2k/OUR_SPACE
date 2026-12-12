@@ -45,7 +45,7 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                             ),
                           ),
                           Text(
-                            'Versão 2.0.4',
+                            'Versão 2.1.0',
                             style: TextStyle(
                               color: accentPink,
                               fontSize: 12,
@@ -62,6 +62,13 @@ Future<void> showReleaseNotesDialog(BuildContext context) async {
                   child: SingleChildScrollView(
                     child: Column(
                       children: [
+                        const _ReleaseItemRow(
+                          emoji: '💌',
+                          title: 'Pergunta do Dia Sem Repetir por Anos',
+                          description:
+                              'O banco saltou de 24 para mais de 2.500 perguntas (leves, românticas, profundas e íntimas/picantes para quem ativou a opção). A rotação agora percorre o banco inteiro antes de repetir qualquer pergunta.',
+                          accent: AppColors.christmasEmerald,
+                        ),
                         const _ReleaseItemRow(
                           emoji: '🛏️',
                           title: 'Bonequinhos Aconchegados na Cama & Sofá',

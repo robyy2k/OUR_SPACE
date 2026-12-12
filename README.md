@@ -10,7 +10,7 @@ Aplicativo multiplataforma (**Android** e **Linux Desktop**) desenvolvido em **F
   - **Modo Mover Móveis & Entrega**: arraste móveis no grid com validação multi-tile, guarde itens no inventário e acompanhe a animação de entrega ao comprar novos móveis.
   - **Quadros com Fotos Reais**: exibe as fotos de perfil (`avatarBase64`) do casal diretamente nas molduras da parede.
 - **Níveis de Sintonia & Economia Dual**:
-  - Acumule pontos nos **Desafios Relâmpago (24h, máx. 3/dia, +10 pts)** e na **Pergunta Diária com Sigilo Mútuo (+25 pts)** para evoluir do Nível 1 ao 4 e comprar móveis na loja sem regredir de nível.
+  - Acumule pontos nos **Desafios Relâmpago (24h, máx. 3/dia, +10 pts)** e na **Pergunta Diária com Sigilo Mútuo (+25 pts)** — banco com mais de 2.500 perguntas (leves, românticas, profundas e íntimas/picantes com opt-in do casal) e rotação anti-repetição que percorre o banco inteiro antes de repetir para evoluir do Nível 1 ao 4 e comprar móveis na loja sem regredir de nível.
 - **Toque Fantasma & Status de Rotina**:
   - Envie toques (*Batida de Coração*, *SOS Saudade*, *Beijo Triplo*) com padrão de vibração nativo no Android e notificação em tempo real, além de status rápido de disponibilidade (*Livre*, *No trabalho*, *Em deslocamento*, *Modo descanso*).
 - **Trilha Sonora do Casal (Spotify + OUR AI)**:
